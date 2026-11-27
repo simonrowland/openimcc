@@ -6,12 +6,16 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 
 from openimcc.model import _d066_core_content_digests, load_datapack
 
-
-ROOT = Path(__file__).resolve().parents[1]
 PACKS = ROOT / "src/openimcc/data/packs"
 BASE = PACKS / "imcc-sf04-d066-v4.json"
 DESTINATION = PACKS / "imcc-sf04-d066-mqm-candidate-v1.json"
