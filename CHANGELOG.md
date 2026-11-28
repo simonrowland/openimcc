@@ -8,8 +8,9 @@
   pair-approximation Gibbs block on the free-oxide pool. The binary activities
   are fixed and unfitted; the default pack and outputs are unchanged.
 - At Hashimoto's starting composition, the Fe/Si flux preference changes from
-  +1.19 to +0.50 dex. The evolved Markova panel VI residues remain Mg-first,
-  so this model does not fix the Markova sign.
+  +1.19 to +0.50 dex. For the transcribed Markova
+  panel VI residues, the model still favors Mg loss. The transcribed table
+  indicates Si-first loss, but it has not been checked against page images.
 - `equilibrate()` returns the typed `unsupported_nonconvex_model` refusal when
   both MgO and SiO2 are present because its crystal path does not carry the
   candidate block; Mg-free states run normally.
@@ -46,7 +47,8 @@
   1.5e−13 dex. The candidate corrects only about 10% of the SiO₂ bias in
   SiO₂-poor Mg melts (Arutyunyan's signed residual −0.377 → −0.337 dex);
   A shifts large enough to remove all of that bias would over-move a(MgO).
-  The high-temperature Markova residue-path sign flip remains.
+  For the transcribed high-temperature Markova residues, the model still
+  favors Mg loss. That table has not been checked against page images.
 
 ### MgO–SiO2 minimal-associate candidate
 

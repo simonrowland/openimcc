@@ -57,8 +57,11 @@ Table 5 starting composition changes the predicted Fe/Si preference from
 `+1.19` to `+0.50` dex. The previously reported Markova panel VI diagnostics
 at the evolved residue compositions are Mg-first at `+1.18` and `+2.51` dex.
 Replaying the gas calculation with this candidate's OpenIMCC-standard
-activities gives `+1.16` and `+2.49` dex; both calculations remain Mg-first,
-so the Markova sign is not fixed by this model. These are model diagnostics,
+activities gives `+1.16` and `+2.49` dex; both calculations remain Mg-first.
+The Markova compositions come from a table transcription that has not been
+checked against the page images, so these values and the observed direction of
+loss are provisional. The calculation treats the charge as fully liquid, and
+crystal saturation is unresolved. These are model diagnostics,
 not fitted binary activities or independent validation of the gas calculation.
 
 ## Full residual replay

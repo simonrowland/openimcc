@@ -1057,7 +1057,8 @@ FIT-source rows (n=511) improve in median |dex| from 0.336 to 0.324, and
 combined held-out RMS (n=13) improves 0.272 → 0.247; all 12 Zaitsev rows
 improve, with no melt-activity cell worsening by more than 0.05 dex. The 111
 default-replay mismatches are excluded; faithful rows agree within 1.5e−13
-dex. The Markova high-temperature sign flip remains. See [the silicate
+dex. For the transcribed high-temperature Markova residues, the model still
+favors MgO loss; that table has not been checked against page images. See [the silicate
 candidate report](docs/silicate-candidate.md) for held-out and residue-path
 results.
 

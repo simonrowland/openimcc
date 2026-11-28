@@ -86,7 +86,11 @@ KEMS-MS2000-044 are unchanged, while all 12 Zaitsev rows improve.
 
 ## Residue-path and scored checks
 
-Markova (1984) residual-melt compositions are diagnostics, not fit targets. The
+Markova (1984) residual-melt compositions are diagnostics, not fit targets.
+Their table transcription has not been checked against the page images, so the
+values below and the observed direction of loss are provisional. The
+calculation treats the charge as fully liquid, and crystal saturation is
+unresolved. The
 Mg/Si vapour flux ratio sums each Mg- and Si-bearing gas-species flux,
 proportional to `p/√M` and weighted by its atom count. Positive
 `log₁₀[(J_Mg/J_Si)/(x_Mg/x_Si)]` favors MgO loss.
@@ -101,8 +105,8 @@ proportional to `p/√M` and weighted by its atom count. Positive
 | 2156 | 0.003378 → 0.003258 | 1338 → 1382 | +2.418 → +2.432 |
 | 2233 | 0.0004802 → 0.0004798 | 49,819 → 49,859 | +3.379 → +3.379 |
 
-The high-temperature Markova sign flip remains: the model still predicts MgO
-loss above 2050 K. No bead-composition extract was available to recompute the
+For those provisional compositions, the model still favors MgO loss above
+2050 K. No bead-composition extract was available to recompute the
 Mendybaev (2013) direction.
 
 On the full 84,107-row scored set, no melt-activity cell worsens by more than
