@@ -11,8 +11,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+# Put this checkout's source first, even when it is already on sys.path behind
+# another installed copy, so the builder always reads the packs it writes.
+sys.path[:] = [entry for entry in sys.path if Path(entry or ".").resolve() != SRC]
+sys.path.insert(0, str(SRC))
 
 from openimcc.model import _d066_core_content_digests, load_datapack
 

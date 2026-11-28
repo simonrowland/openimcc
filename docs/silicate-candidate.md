@@ -105,8 +105,8 @@ proportional to `p/√M` and weighted by its atom count. Positive
 | 2156 | 0.003378 → 0.003258 | 1338 → 1382 | +2.418 → +2.432 |
 | 2233 | 0.0004802 → 0.0004798 | 49,819 → 49,859 | +3.379 → +3.379 |
 
-For those provisional compositions, the model still favors MgO loss above
-2050 K. No bead-composition extract was available to recompute the
+For each of those provisional compositions, at every sampled temperature, the
+model favors MgO loss. No bead-composition extract was available to recompute the
 Mendybaev (2013) direction.
 
 On the full 84,107-row scored set, no melt-activity cell worsens by more than
