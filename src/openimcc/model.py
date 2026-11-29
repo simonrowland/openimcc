@@ -2751,10 +2751,10 @@ def evaluate(
         kernel's `y` vector; pass the previous result's active entries after
         taking their natural logs to continue a time-stepped solve.
     profile:
-        Optional named profile (``"openimcc"``, ``"published"``, or
-        ``"sr-candidate"``, ``"sr-candidate-v1"``, ``"p2o5-candidate"``, or
-        ``"cao-aluminate-candidate"``, ``"silicate-candidate"``, or
-        ``"mgsio-candidate"``), or a loaded
+        Optional named profile (``"openimcc"``, ``"published"``,
+        ``"sr-candidate"``, ``"sr-candidate-v1"``, ``"p2o5-candidate"``,
+        ``"cao-aluminate-candidate"``, ``"silicate-candidate"``,
+        ``"mgsio-candidate"``, or ``"mqm-candidate"``), or a loaded
         :class:`openimcc.profiles.Profile`.
         It cannot be combined with ``pack``.
 
@@ -3024,7 +3024,9 @@ def evaluate(
     # cutoff accepts the measured 3.947e-6 rounding residual but still
     # refuses a composition at X=0.50001.
     alkali_mol = sum(
-        float(vector[parent_oxides.index(name)]) for name in ("Na2O", "K2O")
+        float(vector[parent_oxides.index(name)])
+        for name in ("Na2O", "K2O")
+        if name in parent_oxides
     )
     envelope_parent_oxides = tuple(
         name for name in parent_oxides if name not in extension_parents
@@ -3279,8 +3281,10 @@ def evaluate(
             # that root back to the requested vector. The factors are
             # dimensionless, the basis is recomputed at each intermediate
             # composition, and the final factor 1 restores the exact input.
-            silica_index = parent_oxides.index("SiO2")
-            if vector[silica_index] > 0.0:
+            silica_index = (
+                parent_oxides.index("SiO2") if "SiO2" in parent_oxides else None
+            )
+            if silica_index is not None and vector[silica_index] > 0.0:
                 y_stage = None
                 silica_factors = (10.0, 8.0, 6.0, 4.0, 2.0, 1.0)
                 for silica_stage, factor in enumerate(silica_factors, start=1):
