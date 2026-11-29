@@ -664,6 +664,18 @@ def _inventory_parent_moles(
     return parent_moles, oxygen
 
 
+def _require_mqm_candidate_scope(
+    parent_names: Sequence[str], parent_moles: np.ndarray, base_datapack: Any
+) -> None:
+    if (
+        base_datapack.mqm_candidate is not None
+        and _effectively_binary_pair_moles(
+            parent_names, parent_moles, "MgO", "SiO2"
+        ) is None
+    ):
+        raise ImccMQMCandidateOutOfScopeError()
+
+
 def _active_inner_once(
     parent_moles: np.ndarray,
     temperature_K: float,
@@ -679,6 +691,7 @@ def _active_inner_once(
     composition_ln_k: Mapping[str, float] | None = None,
 ) -> _LiquidState:
     parent_names = _redox_parent_names(redox_pack)
+    _require_mqm_candidate_scope(parent_names, parent_moles, base_datapack)
     redox_rows = _redox_complex_rows(redox_pack)
     if exclude_fe_redox:
         fe_parent_names = {
@@ -2493,13 +2506,7 @@ def _evaluate_redox_with_packs(
         redox_pack,
         require_oxygen=mode == "closed",
     )
-    if (
-        base_datapack.mqm_candidate is not None
-        and _effectively_binary_pair_moles(
-            parent_names, parent_moles, "MgO", "SiO2"
-        ) is None
-    ):
-        raise ImccMQMCandidateOutOfScopeError()
+    _require_mqm_candidate_scope(parent_names, parent_moles, base_datapack)
     if warm_start is None:
         y_seed = None
     else:

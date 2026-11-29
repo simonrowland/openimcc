@@ -14,6 +14,7 @@ import openimcc.redox as redox_module
 
 from openimcc import (
     ImccComponentOutsideDomainError,
+    ImccMQMCandidateOutOfScopeError,
     ImccRefusal,
     ImccTOutsideDatapackDomainError,
     PackStandardNotice,
@@ -24,6 +25,7 @@ from openimcc import (
     RedoxResult,
     evaluate_redox,
     load_datapack,
+    load_profile,
 )
 import openimcc.kernel as kernel_module
 from openimcc.kernel import active_residual_jacobian, solve_active_warm
@@ -357,6 +359,30 @@ def test_evaluate_redox_accepts_frozen_thermochemistry_rows() -> None:
 
     assert result.mode == "closed"
     assert math.isfinite(result.lambda_ln_f_o2)
+
+
+def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> None:
+    inventory = {
+        "Mg": 0.441,
+        "Si": 0.54005,
+        "Ca": 0.00995,
+        "Fe": 0.009,
+        "O": 1.53205,
+    }
+    profile = load_profile("mqm-candidate")
+    redox_pack = profile.redox_pack
+    parent_names = redox_module._redox_parent_names(redox_pack)
+    parent_moles, _oxygen = redox_module._inventory_parent_moles(
+        inventory, parent_names, redox_pack, require_oxygen=True
+    )
+    assert redox_module._effectively_binary_pair_moles(
+        parent_names, parent_moles, "MgO", "SiO2"
+    ) is not None
+
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
+        evaluate_redox(inventory, 1873.0, "closed", profile=profile)
+
+    assert refusal.value.code == "imcc_mqm_candidate_binary_only"
 
 
 def test_redox_reference_outputs_before_generalized_rows() -> None:

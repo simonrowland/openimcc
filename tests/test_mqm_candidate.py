@@ -13,6 +13,7 @@ import pytest
 import openimcc.mqm_mgo_sio2 as mqm_mgo_sio2_module
 from openimcc import kernel as kernel_module
 from openimcc import (
+    ImccCompositionOutsideValidatedEnvelopeError,
     ImccMQMCandidateNonconvexError,
     ImccMQMCandidateOutOfScopeError,
     ImccNonconvergenceError,
@@ -188,6 +189,19 @@ def test_exposed_mare_basalt_is_refused_as_multicomponent() -> None:
     assert refusal.value.code == "imcc_mqm_candidate_binary_only"
 
 
+def test_composition_envelope_refusal_precedes_mqm_scope_refusal() -> None:
+    composition = {"MgO": 20.0, "SiO2": 20.0, "Na2O": 60.0}
+    with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError):
+        evaluate(composition, 1873.0, profile="mqm-candidate")
+
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
+        evaluate(
+            composition, 1873.0, profile="mqm-candidate",
+            allow_out_of_envelope=True,
+        )
+    assert refusal.value.code == "imcc_mqm_candidate_binary_only"
+
+
 def test_selector_chooses_stable_root_when_direct_and_continuation_compete(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -252,8 +266,8 @@ def test_selector_chooses_stable_root_when_direct_and_continuation_compete(
 
     assert selector_calls
     candidates, selected, tolerance = selector_calls[0]
-    assert any(eigenvalue < -tolerance for _root, eigenvalue in candidates)
-    assert any(eigenvalue >= -tolerance for _root, eigenvalue in candidates)
+    assert candidates
+    assert all(eigenvalue >= -tolerance for _root, eigenvalue in candidates)
     assert selected[1] == pytest.approx(species_x, abs=1.0e-12)
 
 
@@ -278,6 +292,86 @@ def test_mqm_selector_filters_unstable_root_before_gibbs_ranking() -> None:
 
     assert selected == "stable continuation root"
     assert ranked == ["stable continuation root", "higher-energy stable root"]
+
+
+def test_mqm_gap_filter_precedes_root_deduplication_independent_of_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    x_target = np.asarray((0.4, 0.6))
+    nu = np.empty((2, 0))
+    ln_k = np.empty(0)
+    formula_units = np.empty(0)
+    parent_names = ("MgO", "SiO2")
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    edge = 0.6 - mqm_mgo_sio2_module._BINODAL_STEP
+    inside_gap = edge + 2.0e-9
+    outside_gap = edge - 2.0e-9
+    endpoints = (inside_gap, outside_gap)
+
+    monkeypatch.setattr(
+        mqm_mgo_sio2_module, "_two_liquid_bounds", lambda _temperature: (0.6, 0.8)
+    )
+    monkeypatch.setattr(
+        kernel_module,
+        "_solve_active",
+        lambda *_args, **_kwargs: (np.log(x_target), np.empty(0)),
+    )
+
+    def residual_jacobian(
+        z: np.ndarray,
+        _target: np.ndarray,
+        _nu: np.ndarray,
+        _ln_k: np.ndarray,
+        _formula_units: np.ndarray,
+        _temperature: float,
+        _parents: tuple[str, ...],
+        _strength: float = 1.0,
+    ) -> tuple[np.ndarray, np.ndarray, float, np.ndarray]:
+        species_x = np.exp(z)
+        return np.zeros(2), species_x, 1.0, np.zeros((2, 2))
+
+    monkeypatch.setattr(
+        kernel_module, "_mqm_candidate_residual_jacobian", residual_jacobian
+    )
+
+    selected_silica_fractions = []
+    for ordered_endpoints in (endpoints, endpoints[::-1]):
+        direct_targets = (
+            *ordered_endpoints,
+            ordered_endpoints[0],
+            ordered_endpoints[1],
+            ordered_endpoints[0],
+        )
+        direct_calls = 0
+
+        def least_squares(_fun: Any, _start: np.ndarray, **_kwargs: Any) -> Any:
+            nonlocal direct_calls
+            if direct_calls >= len(direct_targets):
+                raise ValueError("stop continuation attempts in the fixture")
+            silica_fraction = direct_targets[direct_calls]
+            direct_calls += 1
+            return SimpleNamespace(
+                x=np.log((1.0 - silica_fraction, silica_fraction)), nfev=1
+            )
+
+        monkeypatch.setattr(kernel_module, "least_squares", least_squares)
+        result = _solve_species_pair_active(
+            x_target,
+            nu,
+            ln_k,
+            formula_units,
+            None,
+            1960.0,
+            1.0e-12,
+            10,
+            mqm_candidate=block,
+            parent_names=parent_names,
+        )
+        selected_silica_fractions.append(float(np.exp(result[0])[1]))
+
+    assert selected_silica_fractions == pytest.approx(
+        [outside_gap, outside_gap], abs=1.0e-12
+    )
 
 
 def test_continuation_endpoint_agrees_with_direct_root_when_branches_match(

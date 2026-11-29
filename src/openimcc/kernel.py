@@ -181,10 +181,10 @@ class ImccMQMCandidateOutOfScopeError(ImccRefusal):
     def __init__(self) -> None:
         super().__init__(
             "mqm-candidate MgO-SiO2 block applies only to effectively binary "
-            "MgO-SiO2 melts: both pair oxides must be positive, their share "
-            "must be at least 0.98, and every other parent must be below "
-            "0.01, per _effectively_binary_pair_moles; multicomponent melts "
-            "need a multicomponent extension"
+            "melts: MgO and SiO2 must both be positive, together make up at "
+            "least 0.98 of total parent moles, and every other parent must "
+            "be below 0.01 of total parent moles; multicomponent melts need "
+            "a multicomponent extension"
         )
 
 
@@ -1692,31 +1692,41 @@ def _solve_species_pair_active(
             )
         root = roots[0]
     else:
-        distinct_roots = [roots[0]]
-        for candidate_root in roots[1:]:
-            if all(
-                float(np.max(np.abs(candidate_root[1] - known_root[1])))
-                > root_difference_tol
-                for known_root in distinct_roots
-            ):
-                distinct_roots.append(candidate_root)
         pool_stable_roots = []
         gap_roots = []
         stability_tolerance = (
             100.0 * np.finfo(float).eps * max(1, n_species)
         )
-        for candidate_root in distinct_roots:
+        for candidate_root in roots:
             inside, y_pool, bounds = in_mqm_gap(candidate_root[1])
-            if inside:
-                gap_roots.append((candidate_root, y_pool, bounds))
-                continue
             min_eigenvalue = projected_stability_min_eigenvalue(
                 candidate_root[1]
             )
-            pool_stable_roots.append((candidate_root, min_eigenvalue))
+            if inside:
+                gap_roots.append((candidate_root, y_pool, bounds))
+            elif (
+                math.isnan(min_eigenvalue)
+                or min_eigenvalue < -stability_tolerance
+            ):
+                continue
+            else:
+                pool_stable_roots.append((candidate_root, min_eigenvalue))
+
+        # Filter gap and unstable endpoints before merging close roots. An
+        # ineligible endpoint cannot hide a nearby stable single-liquid root.
+        distinct_stable_roots = []
+        for candidate_root, minimum_eigenvalue in pool_stable_roots:
+            if all(
+                float(np.max(np.abs(candidate_root[1] - known_root[0][1])))
+                > root_difference_tol
+                for known_root in distinct_stable_roots
+            ):
+                distinct_stable_roots.append(
+                    (candidate_root, minimum_eigenvalue)
+                )
 
         root = _minimum_gibbs_stable_mqm_root(
-            pool_stable_roots,
+            distinct_stable_roots,
             lambda candidate_root: _mqm_candidate_gibbs_j_mol(
                 candidate_root[1], lnK, S, temperature_K, active_parent_names
             ),

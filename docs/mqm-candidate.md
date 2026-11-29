@@ -3,11 +3,14 @@
 Select this fixed-parameter candidate with
 `evaluate(composition, T_K, profile="mqm-candidate")`. It is opt-in; the
 default D066 pack and its outputs are unchanged. The public candidate is
-binary-only: MgO and SiO₂ must both be positive, together make up at least
-0.98 of parent moles, and every other parent must be below 0.01 of the total.
-This is the existing `_effectively_binary_pair_moles` rule. Other feeds raise
+binary-only: MgO and SiO₂ must both be positive, their combined amount must be
+at least 0.98 of total parent moles, and every other parent must be below
+0.01 of total parent moles. Other feeds raise
 `ImccMQMCandidateOutOfScopeError` (`imcc_mqm_candidate_binary_only`) because
-multicomponent melts need a multicomponent extension. The fixed binary
+multicomponent melts need a multicomponent extension. If a feed also exceeds
+the general composition envelope, that envelope refusal takes precedence;
+allowing the envelope check does not bypass the MQM binary-only refusal. The
+fixed binary
 activities come from Wu, Eriksson, Pelton & Blander (1993),
 *ISIJ International* 33, 26–35, Eqs. (7)–(8), p. 30,
 [doi:10.2355/isijinternational.33.26](https://doi.org/10.2355/isijinternational.33.26).
