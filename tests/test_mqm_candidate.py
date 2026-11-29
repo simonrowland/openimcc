@@ -4,10 +4,13 @@ import math
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
 
+from openimcc import kernel as kernel_module
 from openimcc import (
     ImccMQMCandidateNonconvexError,
     evaluate,
@@ -23,6 +26,7 @@ from openimcc.kernel import (
     _mqm_candidate_gibbs_j_mol,
     _mqm_excess_gibbs_j_mol,
     _mqm_free_pool_state,
+    _solve_species_pair_active,
 )
 from openimcc.mqm_mgo_sio2 import (
     _mixing_excess_gibbs_derivative_j_mol,
@@ -188,6 +192,53 @@ def test_exposed_mare_basalt_recovers_with_a_small_iteration_budget() -> None:
 
     assert result.convergence.status == "converged"
     assert result.convergence.residual_inf <= 2.0e-12
+
+
+def test_candidate_rootless_starts_continue_wu_strength(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    x_target = np.asarray((0.4, 0.6))
+    nu = np.asarray(((1.0,), (1.0,)))
+    ln_k = np.asarray((1.0,))
+    formula_units = np.asarray((2.0,))
+    temperature = 2500.0
+    original_active = kernel_module._solve_active
+    ideal_root = original_active(
+        x_target, nu, ln_k, formula_units, 1.0e-12, 100
+    )
+    original_least_squares = kernel_module.least_squares
+    call_count = 0
+
+    def reuse_ideal_root(*args: Any, **kwargs: Any) -> Any:
+        return ideal_root
+
+    def miss_direct_starts(
+        fun: Any, start: np.ndarray, **kwargs: Any
+    ) -> Any:
+        nonlocal call_count
+        call_count += 1
+        if call_count <= 7:
+            return SimpleNamespace(x=np.asarray(start) + 0.25, nfev=1)
+        return original_least_squares(fun, start, **kwargs)
+
+    monkeypatch.setattr(kernel_module, "_solve_active", reuse_ideal_root)
+    monkeypatch.setattr(kernel_module, "least_squares", miss_direct_starts)
+    outcome = _solve_species_pair_active(
+        x_target,
+        nu,
+        ln_k,
+        formula_units,
+        None,
+        temperature,
+        1.0e-12,
+        100,
+        mqm_candidate=load_profile("mqm-candidate").melt_pack.mqm_candidate,
+        parent_names=("MgO", "SiO2"),
+    )
+
+    assert call_count > 7
+    assert outcome[7] == "mqm-candidate-continuation"
+    assert outcome[4] <= 2.0e-12
 
 
 def test_low_temperature_near_binary_mqm_recovery_solves_the_regression_case() -> None:
