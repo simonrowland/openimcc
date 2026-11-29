@@ -369,9 +369,9 @@ pack, but those fields are not required to construct the kernel datapack.
 | B | number | Yes | Kelvin-scaled inverse-temperature coefficient in the same fit. |
 | candidate_activity_fit | object | No | Fit record for an opt-in activity-refit row. The silicate candidate records its A-only refit; the `mgsio-candidate` records the joint Mg2SiO4 A/B fit, fitted `fit_source_refs`, weighting, objective, and parameter bounds. Descriptive metadata only; coefficients in A/B are used by the solver. |
 | calorimetry_re_solve_candidate | string | No | Describes a conditional thermochemical re-solve candidate. Provenance only; the loader does not alter the coefficients from this field. |
-| T_domain_K | array of two numbers | Yes | Declared inclusive [low, high] Kelvin interval used by the solver for this active complex. |
+| T_domain_K | array of two numbers | Yes | Inclusive [low, high] Kelvin run limit for this active complex. Outside it the solver refuses unless extrapolation is allowed; it is not an accuracy certificate. |
 | T_domain_basis | string | Yes | Evidence or policy basis for the declared runtime interval, such as the SF04-exercised interval or a JANAF regression interval. The loader stores the string but does not interpret its wording. |
-| T_domain_paper_demonstrated_K | array of two numbers | No | Temperature interval demonstrated by the cited paper. The loader preserves it and the kernel adds a predict-and-flag label when T is outside it but inside T_domain_K. It is never a refusal gate. |
+| T_domain_paper_demonstrated_K | array of two numbers | No | Temperature interval demonstrated by the cited paper. The loader preserves it and the kernel adds a predict-and-flag label when T is outside it but inside T_domain_K. It is never a refusal gate; if absent, that row cannot produce this flag. |
 | complex | string | Yes | Unique complex/species name. It becomes the kernel reaction name and must be unique across all published and extension rows. |
 | coverage | string | Required for D066 rows | Nonpublished row coverage class. D066 rows use `D-carried-published`, `D-translated-d066`, `D-reference-unknown`, or `D-e25-kcaalsi2o7`; the loader validates the label against the complex name. |
 | delta_H_fusion_kJ_mol | number | No | Fusion enthalpy used in a thermo construction, in kJ/mol, when the row was built from a liquid/metastable-liquid construction. |
@@ -582,14 +582,20 @@ kernel path applies their merge instructions.
 
 T_domain_K and T_domain_paper_demonstrated_K are intentionally different:
 
-* T_domain_K is the declared runtime domain. In the published core it is
-  [1700, 3000] K. Extension thermo rows may declare a different interval,
-  such as [400, 1500] K.
+* T_domain_K is the inclusive run limit. Every row in the default D066 v4
+  pack has [1700, 3000] K; outside that interval the solver refuses unless
+  extrapolation is allowed. This interval is not an accuracy certificate.
+  Extension thermo rows may declare a different interval, such as [400, 1500]
+  K.
 * T_domain_paper_demonstrated_K records the span demonstrated by the cited
-  paper. For most base rows it is [2500, 3500] K; some rows do not carry the
-  field. The loader keeps it separately from ImccDatapack.domains. When T is
-  inside T_domain_K but outside this paper interval, the result carries a
+  paper. In the default v4 pack, 34 of 38 rows have [2500, 3500] K. The loader
+  keeps it separately from ImccDatapack.domains. When T is inside T_domain_K
+  but outside this paper interval, the result carries a
   `paper-demonstrated-window` flag naming the active rows; the number is kept.
+  The three active rows without a paper interval are K2SiO3 (row 31), K2Si2O5
+  (row 32), and K2Si4O9 (row 37); they are never flagged. KCaAlSi2O7 (row 38)
+  also has no interval but is inactive. All 38 rows have `accuracy_band: null`.
+  The FC87 source page image has not been checked.
 
 For each active complex, solve_imcc_sf04() compares T_K with its T_domain_K,
 inclusively. Outside that declared interval it raises

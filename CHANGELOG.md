@@ -1288,7 +1288,9 @@
   the default now uses JANAF Na-013. Corrected
   Al2O3(l)'s anchor to the LH87 solid 298 K value, removing the fusion
   enthalpy that had been counted twice. Updated gas comparison results.
-- Documented a known limit: complex rows below their demonstrated range, and their consistency with JANAF.
+- Documented that the default v4 pack's 38 `T_domain_K` intervals are
+  1700–3000 K run limits, not accuracy certificates; 34 rows carry the
+  2500–3500 K paper interval and none has an accuracy band.
 - Extended element completeness screening to 1200–3000 K, recomputed C2/C3
   maxima, and recorded C4 gaps in gas and parent-liquid coverage below 1500 K.
 - Added 500–1500 K interval 2 rows for Na2O(g) and K2O(g), using LH84

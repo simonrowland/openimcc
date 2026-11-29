@@ -56,9 +56,11 @@ used below could not be verified against the scan; data-based residuals and
 pressure scalings are therefore provisional.
 
 Both comparison temperatures, 1773 K here and 1905 K below, are within the
-packs' adopted 1700–3000 K exercise domain but below FC87's 2500–3500 K
-paper-demonstrated span. These are model-continuation comparisons, not FC87
-measurements at those temperatures.
+default v4 pack's 1700–3000 K run limit, which is not an accuracy certificate,
+and below FC87's 2500–3500 K paper-demonstrated span, recorded on 34 of the
+default v4 pack's 38 rows.
+These are model-continuation comparisons, not FC87 measurements at those
+temperatures. The FC87 source page image is unchecked.
 
 | Baird composition (wt% CaO / SiO₂ / Al₂O₃) | a(SiO₂), FC87 row in v5 → v5 Hess row (Δdex) | a(CaO), same direction (Δdex) | a(Al₂O₃), same direction (Δdex) | Full-pack v5−v4 Δdex (Si / Ca / Al; secondary) |
 | --- | ---: | ---: | ---: | ---: |

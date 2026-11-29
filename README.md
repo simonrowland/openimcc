@@ -718,8 +718,8 @@ parent dataset. FC87 itself used JANAF parent thermochemistry (Appendix 1,
 p. 218), but historical estimates and later source revisions can leave a
 thermodynamic consistency limitation. This default is not an exact reproduction
 of published SF04 gas pressures. Use `sf04-published` to reproduce the prior
-packaged gas behavior. Continuation flags describe the parent rows and do not
-certify the historical melt constants below their demonstrated ranges.
+packaged gas behavior. Continuation flags describe the parent rows; they do
+not certify the accuracy of the historical melt constants.
 
 The old LAM1987 parent rows are available in the opt-in `sf04-published` pack
 for reproduction of the prior SF04 comparison. Load its `condensate.csv` with
@@ -946,9 +946,12 @@ gas: bar {'Na': '0.000266815', 'K': '6.99669e-06'}
 Mg domain flag: MgO(l) uses a labelled constant-Cp supercooled-liquid continuation from JANAF Mg-009; this is a hypothetical reference, not a prediction of a liquid condensate; band ±0.76 dex pO2
 ```
 
-The `paper-demonstrated-window` flag records that some complex rows are outside
-their paper-demonstrated temperature range. The Hastie notice reports the
-measured KEMS case-4 bias; packs without that comparison use unscored wording.
+The `paper-demonstrated-window` flag records when an active row with a paper
+interval is outside that interval but remains inside its run limit. In the
+default v4 pack, 34 rows carry the 2500–3500 K interval. The three active
+K-silicate rows without that interval—K2SiO3, K2Si2O5, and K2Si4O9—are never
+flagged. The Hastie notice reports the measured KEMS case-4 bias; packs without
+that comparison use unscored wording.
 The multicomponent notice describes Kume's synthetic CAS/CMS/CMAS evidence;
 its SiO₂ direction comes from CAS/CMS, while the four-oxide CMAS rows have no
 SiO₂ measurements. These notices report evidence and do not change calculated
@@ -1857,9 +1860,18 @@ product for two MgO and one SiO2 in stoichiometric forsterite liquid near
 
 #### Known limit: complex rows below their demonstrated range
 
-The complex rows are evaluated from 1700 K, but several Fegley & Cameron
-(1987) `A + B/T` fits were demonstrated only over 2500–3500 K. Below 2500 K
-they are extrapolated. Against JANAF (4th ed.) reaction Gibbs energies (the
+The default v4 pack has 38 rows, all with `T_domain_K=[1700, 3000]` K. This is
+the run limit: outside it, evaluation is refused unless extrapolation is
+allowed. It is not an accuracy certificate, and all 38 `accuracy_band` values
+are null. Thirty-four rows carry `T_domain_paper_demonstrated_K=[2500, 3500]`.
+That interval only adds a `paper-demonstrated-window` flag when an active
+row is outside it but inside the run limit. The other three active rows are
+K2SiO3, K2Si2O5, and K2Si4O9; with no paper interval, they are never flagged.
+The fourth row without an interval, KCaAlSi2O7, is inactive. Below 2500 K the
+34 rows with a paper interval use their fits outside the demonstrated range.
+The FC87 source page image is unchecked.
+
+Against JANAF (4th ed.) reaction Gibbs energies (the
 complex minus its parent liquids), the frozen SF04 reproduction pack
 `imcc-sf04-v1.0.2.json` differs at 1700–2500 K by up to 6.4 kJ/mol for
 MgAl2O4 (at 1700 K, on the glass segments of the JANAF liquid tables),
