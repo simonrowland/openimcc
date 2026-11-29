@@ -8908,6 +8908,55 @@ def test_nb_low_condensate_interval_uses_liquid_rows_and_keeps_seam(
     assert int(_oxide_row_for_T(pack.oxide_df, "NbO2(l)", 1500.0)["T_min"]) == 1500
 
 
+def test_mgo_cao_and_sio_standard_uncertainties_are_provenanced() -> None:
+    provenance = yaml.safe_load(PROVENANCE_PATH.read_text(encoding="utf-8"))
+    records = provenance["rows"]
+
+    expected_oxide_bands = (
+        ("MgO(l)", (1800, 2200), {1873: 5300, 1973: 4700, 2069: 4200}),
+        (
+            "CaO(l)", (1800, 2200),
+            {1823: 5100, 1873: 4800, 1973: 4200, 2073: 3600},
+        ),
+    )
+    for species, temperature_range, expected in expected_oxide_bands:
+        record = next(
+            row for row in records
+            if row["table"] == "condensate"
+            and row["species_name"] == species
+            and row["T_range_K"] == list(temperature_range)
+        )
+        band = record["accuracy_band"]
+        assert band["unit"] == "J mol^-1"
+        assert band["value"]["values_J_per_mol"] == expected
+        assert record["band_basis"]["kind"] == "source_uncertainty"
+    cao = next(
+        row for row in records
+        if row["table"] == "condensate"
+        and row["species_name"] == "CaO(l)"
+        and row["T_range_K"] == [1800, 2200]
+    )
+    assert cao["accuracy_band"]["value"]["one_sided"] is True
+    assert "smaller" in cao["accuracy_band"]["value"]["direction"]
+
+    expected_sio_bands = (
+        (None, [1500, 3000], {1500: 8400, 3000: 8400}),
+        (2, [500, 1500], {500: 8400, 1500: 8400}),
+    )
+    for interval, temperature_range, expected in expected_sio_bands:
+        record = next(
+            row for row in records
+            if row["table"] == "gas"
+            and row["species_name"] == "SiO(g)"
+            and row.get("T_interval") == interval
+            and row["T_range_K"] == temperature_range
+        )
+        band = record["accuracy_band"]
+        assert band["unit"] == "J mol^-1"
+        assert band["value"]["values_J_per_mol"] == expected
+        assert record["band_basis"]["kind"] == "source_uncertainty"
+
+
 @pytest.mark.slow
 def test_constant_cp_supercooled_rows_are_generated_and_provenanced(
     tmp_path: Path,
