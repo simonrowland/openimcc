@@ -340,7 +340,8 @@ def _redox_parent_stoichiometry(
         (len(parent_names), base_datapack.n_complexes), dtype=np.float64
     )
     for base_index, name in enumerate(base_datapack.parent_oxides):
-        nu[parent_index[name], :] = base_datapack.nu[base_index, :]
+        if name in parent_index:
+            nu[parent_index[name], :] = base_datapack.nu[base_index, :]
     return nu
 
 
@@ -693,6 +694,17 @@ def _active_inner_once(
             )
         )
     redox_nu = _redox_complex_stoichiometry(parent_names, redox_rows)
+    registered_parent_names = set(parent_names)
+    unregistered_parent_indices = tuple(
+        index
+        for index, name in enumerate(base_datapack.parent_oxides)
+        if name not in registered_parent_names
+    )
+    unregistered_parent_rows = (
+        np.any(base_datapack.nu[list(unregistered_parent_indices), :] > 0.0, axis=0)
+        if unregistered_parent_indices
+        else np.zeros(base_datapack.n_complexes, dtype=bool)
+    )
     nu_full = np.column_stack(
         (_redox_parent_stoichiometry(base_datapack, redox_pack), redox_nu)
     )
@@ -751,6 +763,8 @@ def _active_inner_once(
     active_parent = parent_moles > 0.0
     inactive_complex = np.any(
         (nu_full > 0.0) & (~active_parent[:, None]), axis=0
+    ) | np.concatenate(
+        (unregistered_parent_rows, np.zeros(len(redox_rows), dtype=bool))
     )
     active_complex = ~inactive_complex
     active_parent_moles = parent_moles[active_parent]

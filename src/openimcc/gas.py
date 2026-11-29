@@ -4195,9 +4195,14 @@ def evaluate_gas(
                 for name, amount in composition_wt_pct.items()
                 if name not in composition_parents
             }
-            # Delegate the refusal so this adapter reports the same typed
-            # error, code, and complete non-parent key list as evaluate().
-            evaluate_melt(non_parent_composition, T, basis_type="wt")
+            # Use the selected melt basis for the refusal. A key known to the
+            # default pack may still be unsupported by this profile's pack.
+            evaluate_melt(
+                non_parent_composition,
+                T,
+                profile=selected_profile,
+                basis_type="wt",
+            )
 
         melt_composition = {
             name: amount
