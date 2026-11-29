@@ -24,8 +24,8 @@ Residuals are signed `log10(predicted/measured)` dex; each pair is mean / RMS.
 | Arutyunyan 2005 | SiO₂ | 6 | −0.3766 / 0.3767 | −0.1755 / 0.1764 |
 | Kambayashi & Kato 1984 | MgO | 8 | +0.0107 / 0.0192 | −0.0008 / 0.0642 |
 | Kambayashi & Kato 1984 | SiO₂ | 8 | −0.3535 / 0.3538 | −0.1154 / 0.1338 |
-| Kambayashi 1983 | MgO | 6 | +0.0206 / 0.0425 | +0.0172 / 0.0205 |
-| Kambayashi 1983 | SiO₂ | 6 | −0.3943 / 0.3962 | −0.1745 / 0.1749 |
+| Kambayashi & Kato 1983 | MgO | 6 | +0.0206 / 0.0425 | +0.0172 / 0.0205 |
+| Kambayashi & Kato 1983 | SiO₂ | 6 | −0.3943 / 0.3962 | −0.1745 / 0.1749 |
 | Kume 2000 | MgO | 2 | −0.1933 / 0.2072 | −0.1732 / 0.1767 |
 | Kume 2000 | SiO₂ | 2 | −0.4117 / 0.4160 | −0.2133 / 0.2146 |
 | Morita et al. 2000 | SiO₂ | 2 | −0.4117 / 0.4160 | −0.2133 / 0.2146 |
@@ -84,7 +84,7 @@ association fit. Kambayashi reports ΔG° = −56.8 ± 0.6 kJ/mol at 1873 K for
 Mg₂SiO₄(s) formation from solid MgO and SiO₂; a later calorimetric study gives
 −60.68 ± 2.20 kJ/mol for forsterite formation from 2MgO(s) + SiO₂(quartz) at
 298 K. They support the exothermic formation direction, not an exact fit
-value. [Kambayashi (1983)](https://doi.org/10.1016/0021-9614(83)90136-2),
+value. [Kambayashi & Kato (1983)](https://doi.org/10.1016/0021-9614(83)90136-2),
 [Kojitani et al. (2015)](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2015JB012211).
 
 The minimal associate choice is consistent with Pelton's binary MgO–SiO₂
@@ -94,7 +94,7 @@ these fitted constants. [Pelton (2004)](https://pyro.co.za/MoltenSlags2004/607-P
 
 Training sources: [Arutyunyan et al. (2005)](https://repo.library.stonybrook.edu/xmlui/bitstream/handle/11401/70084/DOPv50i8final.pdf?sequence=2),
 [Kambayashi & Kato (1984)](https://doi.org/10.1016/0021-9614(84)90085-5),
-[Kambayashi (1983)](https://doi.org/10.1016/0021-9614(83)90136-2),
+[Kambayashi & Kato (1983)](https://doi.org/10.1016/0021-9614(83)90136-2),
 [Kume et al. (2000)](https://doi.org/10.2355/isijinternational.40.561), and
 [Morita, Kume & Sano (2000)](https://doi.org/10.2355/isijinternational.40.554).
 
@@ -131,18 +131,22 @@ The branches agree at `S = 1/2`, where the ceiling is `1/2`; at `S = 1` it is
 and ideal mixing, independent of the fitted equilibrium constants.
 
 Among 19 page-checked silica-activity values inside the papers' stated
-single-liquid ranges from Arutyunyan et al. (2005), Kambayashi (1983), and
-Kambayashi & Kato (1984), 17 exceed this ceiling by 0.07–0.20 dex. The values
-span 1873–1973 K and `x(SiO₂) ≈ 0.43–0.61`. Over those values, the default
-model's median `log10(predicted/measured)` silica-activity error is about
-−0.37 dex, while its MgO activity error is within about 0.02 dex. All values
+single-liquid ranges from Arutyunyan et al. (2005), Kambayashi & Kato (1983),
+and Kambayashi & Kato (1984), 17 exceed this ceiling by 0.07–0.20 dex. The
+values span 1873–1973 K and `x(SiO₂) ≈ 0.43–0.61`, and are compared on the
+liquid-SiO₂ standard; Arutyunyan's β-cristobalite values shift by about
+−0.016 dex at 1873 K on conversion. Over those values, the default model's
+median `log10(predicted/measured)` silica-activity error is about −0.37 dex,
+while its median absolute MgO activity error is about 0.02 dex, with
+individual points differing by up to about 0.1 dex. All values
 were derived by Gibbs–Duhem integration of Knudsen-cell mass-spectrometry
 ion-current ratios; none of the papers prints an activity uncertainty. The
 two laboratories agree within about 0.01 dex, but share that method, so this
 agreement is not an independent-method check.
 
-The `mgsio-candidate` reaches the same ceiling but cannot exceed it because it
-uses the same binary species set. The opt-in `mqm-candidate` removes the binary
+The `mgsio-candidate` reaches the same ceiling but cannot exceed it: it keeps
+only Mg₂SiO₄ as its binary associate, a subset of the same species set, and the
+bound is attained with no MgSiO₃. The opt-in `mqm-candidate` removes the binary
 bias with fixed Wu, Eriksson, Pelton & Blander (1993) parameters, but remains
 non-default because it has open regressions and refusals in other systems; see
 the [minimal-associate candidate](mgsio-candidate.md) and

@@ -1843,10 +1843,13 @@ stoichiometric ceiling `a(SiO₂) ≤ max(S, 1 − (1 − S)/(2S))` for `S > 0`,
 `S = x(SiO₂)` on the oxide mole-fraction basis; at `S = 0`, `a = 0`.
 Across 19 page-checked values within the single-liquid ranges reported by
 Arutyunyan et al. (2005),
-Kambayashi (1983), and Kambayashi & Kato (1984), at 1873–1973 K and
+Kambayashi & Kato (1983), and Kambayashi & Kato (1984), at 1873–1973 K and
 `S ≈ 0.43–0.61`, 17 measured activities exceed the ceiling by 0.07–0.20 dex.
+All values are compared on the liquid-SiO₂ standard; Arutyunyan's
+β-cristobalite values shift by about −0.016 dex at 1873 K on conversion.
 The default model's median silica error, `log10(predicted/measured)`, is about
-−0.37 dex; its MgO activity error is within about 0.02 dex. These activities
+−0.37 dex; its median absolute MgO activity error is about 0.02 dex, with
+individual points differing by up to about 0.1 dex. These activities
 come from Gibbs–Duhem integration of Knudsen-cell mass-spectrometry ion-current
 ratios, and none of the papers prints an activity uncertainty. The two labs
 agree within about 0.01 dex, but share that measurement method.
