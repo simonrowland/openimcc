@@ -97,3 +97,55 @@ Training sources: [Arutyunyan et al. (2005)](https://repo.library.stonybrook.edu
 [Kambayashi (1983)](https://doi.org/10.1016/0021-9614(83)90136-2),
 [Kume et al. (2000)](https://doi.org/10.2355/isijinternational.40.561), and
 [Morita, Kume & Sano (2000)](https://doi.org/10.2355/isijinternational.40.554).
+
+## Known limit: silica activity in MgO–SiO₂ melts
+
+The default model is an ideal-mixing associate model. On the binary MgO–SiO₂
+join, the relevant species are MgO, SiO₂, MgSiO₃, and Mg₂SiO₄. Other oxides
+and complexes in the full model are absent on this binary. Let
+`S = x(SiO₂)` on the oxide mole-fraction basis and use liquid SiO₂ as the
+standard. Per one mole of oxides, let `p` and `q` be the amounts of MgSiO₃ and
+Mg₂SiO₄ formed. They satisfy `p, q ≥ 0` and `p + 2q ≤ 1 − S`. The free silica
+amount is `S − p − q`, the total species amount is `D = 1 − p − 2q`, and ideal
+mixing gives
+
+```text
+a(SiO₂) = (S − p − q) / D
+```
+
+At fixed `q`,
+`∂a/∂p = (S + q − 1) / D² ≤ 0`, since
+`q ≤ (1 − S − p)/2 ≤ (1 − S)/2`. Thus `p = 0` maximizes the activity. At
+`p = 0`,
+`∂a/∂q = (2S − 1) / (1 − 2q)²`. For `S ≤ 1/2`, the maximum is at `q = 0`
+and `a = S`; for `S > 1/2`, it is at `q = (1 − S)/2` and
+`a = 1 − (1 − S)/(2S)`. Therefore, for any association constants and
+`0 < S ≤ 1`,
+
+```text
+a(SiO₂) ≤ max(S, 1 − (1 − S)/(2S))
+```
+
+The branches agree at `S = 1/2`, where the ceiling is `1/2`; at `S = 1` it is
+1. At `S = 0` the activity is zero. The bound follows from the allowed species
+and ideal mixing, independent of the fitted equilibrium constants.
+
+Among 19 page-checked silica-activity values inside the papers' stated
+single-liquid ranges from Arutyunyan et al. (2005), Kambayashi (1983), and
+Kambayashi & Kato (1984), 17 exceed this ceiling by 0.07–0.20 dex. The values
+span 1873–1973 K and `x(SiO₂) ≈ 0.43–0.61`. Over those values, the default
+model's median `log10(predicted/measured)` silica-activity error is about
+−0.37 dex, while its MgO activity error is within about 0.02 dex. All values
+were derived by Gibbs–Duhem integration of Knudsen-cell mass-spectrometry
+ion-current ratios; none of the papers prints an activity uncertainty. The
+two laboratories agree within about 0.01 dex, but share that method, so this
+agreement is not an independent-method check.
+
+The `mgsio-candidate` reaches the same ceiling but cannot exceed it because it
+uses the same binary species set. The opt-in `mqm-candidate` removes the binary
+bias with fixed Wu, Eriksson, Pelton & Blander (1993) parameters, but remains
+non-default because it has open regressions and refusals in other systems; see
+the [minimal-associate candidate](mgsio-candidate.md) and
+[MQM candidate](mqm-candidate.md) reports. Mg/Si vapour-loss predictions over
+silica-rich MgO–SiO₂ melts inherit the silica-activity error because the
+activity ratio drives the Mg/SiO pressure ratio.

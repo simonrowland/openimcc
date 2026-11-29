@@ -1836,6 +1836,30 @@ Nothing is retuned. Until independent paired measurements are available,
 treat silica activities in these binaries near 1773–1873 K as about 0.4 dex low
 and lime activities as high.
 
+#### Known limit: silica activity in MgO–SiO₂ melts
+
+For the binary MgO–SiO₂ join, the default ideal-mixing associate model has the
+stoichiometric ceiling `a(SiO₂) ≤ max(S, 1 − (1 − S)/(2S))` for `S > 0`, where
+`S = x(SiO₂)` on the oxide mole-fraction basis; at `S = 0`, `a = 0`.
+Across 19 page-checked values within the single-liquid ranges reported by
+Arutyunyan et al. (2005),
+Kambayashi (1983), and Kambayashi & Kato (1984), at 1873–1973 K and
+`S ≈ 0.43–0.61`, 17 measured activities exceed the ceiling by 0.07–0.20 dex.
+The default model's median silica error, `log10(predicted/measured)`, is about
+−0.37 dex; its MgO activity error is within about 0.02 dex. These activities
+come from Gibbs–Duhem integration of Knudsen-cell mass-spectrometry ion-current
+ratios, and none of the papers prints an activity uncertainty. The two labs
+agree within about 0.01 dex, but share that measurement method.
+
+The `mgsio-candidate` can reach but cannot pass this ceiling. The opt-in
+`mqm-candidate`, using fixed Wu, Eriksson, Pelton & Blander (1993) parameters,
+removes the binary bias but has open regressions and refusals in other systems.
+See the [full derivation and minimal-associate candidate
+report](docs/mgsio-candidate.md) and the [MQM candidate
+report](docs/mqm-candidate.md). Mg/Si vapour-loss predictions over silica-rich
+melts inherit the activity error because the activity ratio drives the
+Mg/SiO pressure ratio.
+
 #### Known limit: refractory liquidus
 
 The default liquidus and melting temperatures for refractory silicates and

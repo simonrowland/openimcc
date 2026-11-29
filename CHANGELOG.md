@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Melt-model known limits
+
+- Documented the ideal-mixing stoichiometric ceiling on default-model silica
+  activity in binary MgO–SiO₂ melts, its measured comparison, and the
+  implication for Mg/Si vapour-loss predictions.
+
 ### Wu MgO–SiO2 MQM candidate
 
 - Added the opt-in `mqm-candidate` profile with Wu's published MgO–SiO2
