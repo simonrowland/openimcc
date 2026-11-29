@@ -10,9 +10,12 @@ from typing import Any
 import numpy as np
 import pytest
 
+import openimcc.mqm_mgo_sio2 as mqm_mgo_sio2_module
 from openimcc import kernel as kernel_module
 from openimcc import (
     ImccMQMCandidateNonconvexError,
+    ImccNonconvergenceError,
+    ImccSpeciesPairUnstableError,
     evaluate,
     evaluate_mgo_sio2_mqm,
     evaluate_redox,
@@ -23,9 +26,11 @@ from openimcc._constants import R_J_MOL_K
 from openimcc.equilibrium import CrystalCandidate, equilibrate
 from openimcc.gas import load_gas_datapack, species_thermo
 from openimcc.kernel import (
+    _mqm_candidate_excess_hessian,
     _mqm_candidate_gibbs_j_mol,
     _mqm_excess_gibbs_j_mol,
     _mqm_free_pool_state,
+    _minimum_gibbs_stable_mqm_root,
     _solve_species_pair_active,
 )
 from openimcc.mqm_mgo_sio2 import (
@@ -176,25 +181,115 @@ def test_exposed_mg_free_sodium_silicate_is_unchanged_by_mqm() -> None:
     assert candidate.D == default.D
 
 
-def test_exposed_mare_basalt_recovers_with_a_small_iteration_budget() -> None:
+def test_exposed_mare_basalt_is_refused_inside_the_binary_pool_gap() -> None:
     composition = {
         "SiO2": 45, "TiO2": 3, "Al2O3": 10, "FeO": 19,
         "MgO": 10, "CaO": 11, "Na2O": 0.4, "K2O": 0.1,
     }
-    result = evaluate(
-        composition,
-        1800.0,
-        basis_type="wt",
-        profile="mqm-candidate",
-        allow_extrapolation=True,
-        max_iter=1,
+    with pytest.raises(ImccMQMCandidateNonconvexError):
+        evaluate(
+            composition,
+            1800.0,
+            basis_type="wt",
+            profile="mqm-candidate",
+            allow_extrapolation=True,
+            max_iter=1,
+        )
+
+
+def test_selector_chooses_stable_root_when_direct_and_continuation_compete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    x_target = np.asarray((0.45, 0.54, 0.01))
+    nu = np.asarray(((2.0,), (0.0,), (0.0,)))
+    ln_k = np.asarray((6.25,))
+    formula_units = np.asarray((2.0,))
+    temperature = 1960.0
+    parent_names = ("MgO", "SiO2", "Na2O")
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+
+    def solve() -> tuple[
+        np.ndarray, np.ndarray, float, int, float, float, float, str, int
+    ]:
+        return _solve_species_pair_active(
+            x_target,
+            nu,
+            ln_k,
+            formula_units,
+            None,
+            temperature,
+            1.0e-12,
+            100,
+            mqm_candidate=block,
+            parent_names=parent_names,
+        )
+
+    # Isolate speciation-root ranking from the independent pool-split test.
+    monkeypatch.setattr(mqm_mgo_sio2_module, "_two_liquid_bounds", lambda _t: None)
+    original_selector = kernel_module._minimum_gibbs_stable_mqm_root
+    selector_calls: list[tuple[list[tuple[Any, float]], Any, float]] = []
+
+    def observe_selection(
+        roots: Any, gibbs_energy: Any, stability_tolerance: float
+    ) -> Any:
+        candidates = list(roots)
+        selected = original_selector(candidates, gibbs_energy, stability_tolerance)
+        selector_calls.append((candidates, selected, stability_tolerance))
+        return selected
+
+    monkeypatch.setattr(
+        kernel_module, "_minimum_gibbs_stable_mqm_root", observe_selection
     )
+    outcome = solve()
+    species_x = np.concatenate((np.exp(outcome[0]), outcome[1]))
+    nullspace = np.vstack((-nu, np.eye(nu.shape[1])))
+    ideal_projected = R_J_MOL_K * temperature * (
+        nullspace.T @ (nullspace / species_x[:, None])
+        - np.outer(np.sum(nullspace, axis=0), np.sum(nullspace, axis=0))
+    )
+    excess_hessian, _g_excess, _pool_y = _mqm_candidate_excess_hessian(
+        species_x, temperature, parent_names
+    )
+    projected = ideal_projected + nullspace.T @ excess_hessian @ nullspace
+    diagonal = np.diag(projected)
+    scale = 1.0 / np.sqrt(diagonal)
+    least_eigenvalue = float(np.linalg.eigvalsh(
+        projected * scale[:, None] * scale[None, :]
+    )[0])
+    assert least_eigenvalue >= -1.0e-12
+    assert outcome[4] <= 2.0e-12
 
-    assert result.convergence.status == "converged"
-    assert result.convergence.residual_inf <= 2.0e-12
+    assert selector_calls
+    candidates, selected, tolerance = selector_calls[0]
+    assert any(eigenvalue < -tolerance for _root, eigenvalue in candidates)
+    assert any(eigenvalue >= -tolerance for _root, eigenvalue in candidates)
+    assert selected[1] == pytest.approx(species_x, abs=1.0e-12)
 
 
-def test_candidate_rootless_starts_continue_wu_strength(
+def test_mqm_selector_filters_unstable_root_before_gibbs_ranking() -> None:
+    roots = (
+        ("lower-energy unstable direct root", -1.0e-6),
+        ("stable continuation root", 1.0e-3),
+        ("higher-energy stable root", 2.0e-3),
+    )
+    energies = {
+        "lower-energy unstable direct root": -170.56,
+        "stable continuation root": 0.0,
+        "higher-energy stable root": 1.0,
+    }
+    ranked: list[str] = []
+
+    def gibbs_energy(root: str) -> float:
+        ranked.append(root)
+        return energies[root]
+
+    selected = _minimum_gibbs_stable_mqm_root(roots, gibbs_energy, 1.0e-12)
+
+    assert selected == "stable continuation root"
+    assert ranked == ["stable continuation root", "higher-energy stable root"]
+
+
+def test_continuation_endpoint_agrees_with_direct_root_when_branches_match(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     x_target = np.asarray((0.4, 0.6))
@@ -202,43 +297,117 @@ def test_candidate_rootless_starts_continue_wu_strength(
     ln_k = np.asarray((1.0,))
     formula_units = np.asarray((2.0,))
     temperature = 2500.0
-    original_active = kernel_module._solve_active
-    ideal_root = original_active(
-        x_target, nu, ln_k, formula_units, 1.0e-12, 100
-    )
-    original_least_squares = kernel_module.least_squares
-    call_count = 0
+    parent_names = ("MgO", "SiO2")
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
 
-    def reuse_ideal_root(*args: Any, **kwargs: Any) -> Any:
-        return ideal_root
+    def solve() -> tuple[
+        np.ndarray, np.ndarray, float, int, float, float, float, str, int
+    ]:
+        return _solve_species_pair_active(
+            x_target,
+            nu,
+            ln_k,
+            formula_units,
+            None,
+            temperature,
+            1.0e-12,
+            100,
+            mqm_candidate=block,
+            parent_names=parent_names,
+        )
 
-    def miss_direct_starts(
+    with_continuation = solve()
+    original_residual = kernel_module._mqm_candidate_residual_jacobian
+    continuation_strengths: list[float] = []
+
+    def reject_wu_continuation(*args: Any, **kwargs: Any) -> Any:
+        strength = float(
+            kwargs.get("mqm_strength", args[7] if len(args) > 7 else 1.0)
+        )
+        result = original_residual(*args, **kwargs)
+        if strength < 1.0:
+            continuation_strengths.append(strength)
+            return result[0] + 1.0, result[1], result[2], result[3]
+        return result
+
+    with monkeypatch.context() as patcher:
+        patcher.setattr(
+            kernel_module,
+            "_mqm_candidate_residual_jacobian",
+            reject_wu_continuation,
+        )
+        direct_only = solve()
+
+    assert continuation_strengths
+    assert with_continuation[0] == pytest.approx(direct_only[0], abs=1.0e-10)
+    assert with_continuation[1] == pytest.approx(direct_only[1], abs=1.0e-10)
+    assert with_continuation[2] == pytest.approx(direct_only[2], abs=1.0e-12)
+
+
+def test_continuation_retry_exhaustion_is_typed_and_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    x_target = np.asarray((0.4, 0.6))
+    nu = np.asarray(((1.0,), (1.0,)))
+    ln_k = np.asarray((1.0,))
+    formula_units = np.asarray((2.0,))
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    solver_nfev: list[int] = []
+
+    def fail_ideal_seed(*args: Any, **kwargs: Any) -> Any:
+        raise ImccNonconvergenceError("forced ideal seed miss", {})
+
+    def stall_solver(
         fun: Any, start: np.ndarray, **kwargs: Any
     ) -> Any:
-        nonlocal call_count
-        call_count += 1
-        if call_count <= 7:
-            return SimpleNamespace(x=np.asarray(start) + 0.25, nfev=1)
-        return original_least_squares(fun, start, **kwargs)
+        solver_nfev.append(2)
+        return SimpleNamespace(x=np.asarray(start) + 0.1, nfev=2)
 
-    monkeypatch.setattr(kernel_module, "_solve_active", reuse_ideal_root)
-    monkeypatch.setattr(kernel_module, "least_squares", miss_direct_starts)
-    outcome = _solve_species_pair_active(
-        x_target,
-        nu,
-        ln_k,
-        formula_units,
-        None,
-        temperature,
-        1.0e-12,
-        100,
-        mqm_candidate=load_profile("mqm-candidate").melt_pack.mqm_candidate,
-        parent_names=("MgO", "SiO2"),
+    original_residual = kernel_module._mqm_candidate_residual_jacobian
+
+    def reject_wu_continuation(*args: Any, **kwargs: Any) -> Any:
+        strength = float(
+            kwargs.get("mqm_strength", args[7] if len(args) > 7 else 1.0)
+        )
+        result = original_residual(*args, **kwargs)
+        if strength < 1.0:
+            return result[0] + 1.0, result[1], result[2], result[3]
+        return result
+
+    monkeypatch.setattr(kernel_module, "_solve_active", fail_ideal_seed)
+    monkeypatch.setattr(kernel_module, "least_squares", stall_solver)
+    monkeypatch.setattr(
+        kernel_module,
+        "_mqm_candidate_residual_jacobian",
+        reject_wu_continuation,
     )
+    with pytest.raises(ImccNonconvergenceError) as caught:
+        _solve_species_pair_active(
+            x_target,
+            nu,
+            ln_k,
+            formula_units,
+            None,
+            2500.0,
+            1.0e-12,
+            1,
+            mqm_candidate=block,
+            parent_names=("MgO", "SiO2"),
+        )
 
-    assert call_count > 7
-    assert outcome[7] == "mqm-candidate-continuation"
-    assert outcome[4] <= 2.0e-12
+    diagnostics = caught.value.diagnostics
+    direct_iterations = sum(
+        int(item["iterations"]) for item in diagnostics["starts"]
+    )
+    assert solver_nfev
+    assert diagnostics["continuation_attempts"] > 0
+    # The stub solver reports two nfev for each attempted continuation stage.
+    assert diagnostics["continuation_iterations"] == (
+        2 * diagnostics["continuation_attempts"]
+    )
+    assert diagnostics["iterations"] == (
+        direct_iterations + diagnostics["continuation_iterations"]
+    )
 
 
 def test_low_temperature_near_binary_mqm_recovery_solves_the_regression_case() -> None:
@@ -450,6 +619,12 @@ def test_nonconvex_refusal_is_limited_to_the_wu_silica_rich_gap() -> None:
     with pytest.raises(ImccMQMCandidateNonconvexError):
         evaluate(
             {"MgO": 0.30, "SiO2": 0.70}, 1960.0,
+            profile="mqm-candidate", allow_extrapolation=True,
+        )
+
+    with pytest.raises(ImccMQMCandidateNonconvexError):
+        evaluate(
+            {"MgO": 0.30, "SiO2": 0.70, "Na2O": 1.0e-8}, 1960.0,
             profile="mqm-candidate", allow_extrapolation=True,
         )
 

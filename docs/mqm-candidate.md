@@ -45,37 +45,38 @@ shared speciation and the changed `D`.
 An exposed Na₂O–SiO₂ control (xNa2O=0.291, xSiO2=0.709, 1673 K) gives the
 same parent activities and `D`, and common species fractions agree within
 1e-14, with either profile: with no MgO in the feed, the MQM block is
-inactive. In the exposed lunar-mare basalt recipe at 1800 K, which contains
-MgO, SiO₂, and Na₂O, the default-to-candidate change is
-`D=1.99953→1.89853`,
-`Δlog10 a(Na2O)=−1.85791`, and `Δlog10 a(SiO2)=+0.34398`. Common CaSiO3 and
-FeAl2O4 fractions also change. This demonstrates an indirect Na shift in an
-Mg-bearing multicomponent melt; the binary block and the two deactivated
-associates act together in this control, and their individual contributions
-were not separated. These composition effects are the published binary model
-applied to a multicomponent free pool, not evidence of a normalization defect.
-The Wu coefficients remain fixed and unfitted. The scorer's individual rows
-were not inspected, so this control establishes the mechanism without
-assigning a fraction of the full Na-silicate aggregate to Mg-bearing rows.
+inactive. The exposed lunar-mare basalt recipe contains MgO, SiO₂, and Na₂O;
+an earlier single-liquid calculation reported
+`D=1.99953→1.89853`, `Δlog10 a(Na2O)=−1.85791`, and
+`Δlog10 a(SiO2)=+0.34398`. That result is superseded: the current spectator
+gap check returns the typed nonconvex refusal at 1800 K because its free pool
+lies inside the Wu two-liquid interval. No single-liquid candidate activity
+is reported for that composition. The Wu coefficients remain fixed and
+unfitted. The scorer's individual rows were not inspected.
 
-The loaded solve uses deterministic multistart. If distinct candidate roots
-converge, it chooses the root with the lowest Gibbs energy per feed formula
+The loaded solve uses deterministic multistart and adds the Wu-strength
+continuation endpoint to the converged root candidates. It discards roots that
+fail the projected speciation stability check or the free-pool split check,
+then chooses the remaining root with the lowest Gibbs energy per feed formula
 unit. With `x` denoting total-species mole fractions and `Sⱼ` the oxide units
 in complex `j`, that comparison is
 `[RT(Σᵢxᵢln xᵢ − Σⱼxⱼln Kⱼ) + (xMgO+xSiO2)gE(y)] / D`.
 At fixed feed, the parent standard-state terms are common to every root and
 cancel. The binary-join regression test compares the selected activities to
-Wu's published mixing curve. A rootless solve follows the ideal association
-root with the Wu term raised adaptively from zero to full strength; a failure
-after that remains a typed `ImccNonconvergenceError`.
+Wu's published mixing curve. The continuation follows the ideal association
+root with the Wu term raised adaptively from zero to full strength, and its
+endpoint is considered alongside direct roots. If neither path produces a
+converged root, the solve raises a typed `ImccNonconvergenceError`.
 
-On the binary join, a converged free pool inside or within one binodal grid
-step of Wu's silica-rich two-liquid gap raises the typed
-`ImccMQMCandidateNonconvexError`. In a multicomponent melt, a free-pool value
-in that interval alone does not establish instability because retained
-associates can stabilize coupled speciation; a converged root is refused when
-its projected Gibbs Hessian is unstable there. A rootless solve alone is not
-classified as proof of a miscibility gap.
+The embedded solver checks each converged free MgO–SiO₂ pool against the
+sampled lower convex hull of Wu's binary Gibbs curve. A pool inside or within
+one hull-grid step of the silica-rich two-liquid interval raises the typed
+`ImccMQMCandidateNonconvexError`, including when other oxides are present. This
+is a spectator approximation: other oxides are held out of the liquid split,
+and the test does not solve a full multicomponent common tangent. The projected
+Gibbs Hessian separately checks local speciation stability outside that binary
+pool gap. A rootless solve alone is not classified as proof of a miscibility
+gap.
 `evaluate_redox()` carries the same Gibbs block through its liquid solve.
 `equilibrate()` returns the typed `unsupported_nonconvex_model` refusal only
 when both free MgO and SiO₂ are present, because the single-liquid crystal
@@ -114,14 +115,13 @@ Median
 | CAS, 1700–1950 K | 364 | unchanged | unchanged |
 
 The MgO–SiO₂ binary bias is removed. The Na-silicate 1323–1700 K cell and
-the CMAS signed median move the wrong way. The mare-basalt control and the
-unchanged Mg-free Na control show the mechanism: the Wu block affects other
-oxide activities through an MgO–SiO₂-bearing speciation solve, while the
-CMAS result reflects applying the published binary subsystem without a
-multicomponent Toop correction. These are limitations of the chosen model on
-those compositions; no coefficient was changed to reduce the residuals. The
-scored rows were not inspected, so the controls do not assign a contribution
-to any individual row in the aggregate.
+the CMAS signed median move the wrong way. The previously reported mare-basalt
+single-liquid activity shift is superseded by the typed pool-gap refusal
+described above. The CMAS regression remains unattributed: possible
+mechanisms include the binary-only free-pool treatment, changes to retained
+associate speciation, and root selection. No matched CMAS comparison isolates
+those effects, and the scored rows were not inspected. No coefficient was
+changed to reduce the residuals.
 
 Before the root-selection and seed fixes, the candidate refused 46 rows that
 the default scored: 32 `ImccSpeciesPairMultipleRootsError`, 11

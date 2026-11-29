@@ -21,7 +21,7 @@ import math
 from numbers import Integral
 import warnings
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Mapping, NoReturn, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Mapping, NoReturn, Sequence
 
 import numpy as np
 from scipy.optimize import least_squares
@@ -1167,6 +1167,23 @@ def _mqm_candidate_gibbs_j_mol(
     ) / D
 
 
+def _minimum_gibbs_stable_mqm_root(
+    roots: Sequence[tuple[Any, float]],
+    gibbs_energy: Callable[[Any], float],
+    stability_tolerance: float,
+) -> Any | None:
+    """Choose the least-G root only after filtering unstable stationary roots."""
+    stable_roots = [
+        root
+        for root, minimum_eigenvalue in roots
+        if not math.isnan(minimum_eigenvalue)
+        and minimum_eigenvalue >= -stability_tolerance
+    ]
+    if not stable_roots:
+        return None
+    return min(stable_roots, key=gibbs_energy)
+
+
 def _mqm_candidate_residual_jacobian(
     z: np.ndarray,
     x_target: np.ndarray,
@@ -1288,11 +1305,6 @@ def _solve_species_pair_active(
     )
     if len(active_parent_names) != n_parent:
         raise ValueError("parent_names must match active parents")
-    binary_join = all(
-        name in {"MgO", "SiO2"} or float(x_target[index]) == 0.0
-        for index, name in enumerate(active_parent_names)
-    )
-
     def evaluate_model(
         value: np.ndarray, mqm_strength: float = 1.0
     ) -> tuple[np.ndarray, np.ndarray, float, np.ndarray]:
@@ -1319,6 +1331,9 @@ def _solve_species_pair_active(
         )
         from openimcc.mqm_mgo_sio2 import _BINODAL_STEP, _two_liquid_bounds
 
+        # The binary helper's sampled lower convex hull approximates the
+        # common tangent. Treat other oxides as spectators and test only the
+        # free MgO-SiO2 pool coordinate, including the hull grid tolerance.
         bounds = _two_liquid_bounds(temperature_K)
         inside = bounds is not None and (
             bounds[0] - _BINODAL_STEP <= y_pool <= bounds[1] + _BINODAL_STEP
@@ -1553,18 +1568,20 @@ def _solve_species_pair_active(
             pass
 
     used_mqm_continuation = False
-    if mqm_candidate is not None and not roots:
+    continuation_iterations = 0
+    continuation_attempts = 0
+    if mqm_candidate is not None:
         # Premise: the ideal association root is the lambda=0 solution, while
         # the candidate residual adds lambda*mu_ex from N_f*gE. Following that
         # stationary root from lambda=0 to 1 gives a composition-based seed
         # without changing the published Wu coefficients or final equations.
+        # Keep this endpoint as another root beside direct full-strength roots.
         # The same lambda scales gE, both partial potentials, and its Hessian,
         # preserving their derivative relationship at every continuation stage.
+        continuation_was_needed = not roots
         strength = 0.0
         step = 0.25
         start = ideal_z.copy()
-        continuation_iterations = 0
-        continuation_attempts = 0
         while strength < 1.0 and continuation_attempts < 32:
             continuation_attempts += 1
             next_strength = min(1.0, strength + step)
@@ -1585,6 +1602,9 @@ def _solve_species_pair_active(
                     ))
                     if math.isfinite(D) and D > 0.0 else float("inf")
                 )
+                # Include rejected stages too, so diagnostics count every
+                # continuation solver iteration rather than accepted stages.
+                continuation_iterations += int(solved.nfev)
                 accepted = (
                     math.isfinite(D) and D > 0.0
                     and residual_inf <= residual_tol
@@ -1597,7 +1617,6 @@ def _solve_species_pair_active(
             if accepted:
                 strength = next_strength
                 start = solved.x.copy()
-                continuation_iterations += int(solved.nfev)
                 step = min(step * 1.5, 0.5)
             else:
                 step /= 2.0
@@ -1615,7 +1634,7 @@ def _solve_species_pair_active(
                 residual_inf <= residual_tol and relative_inf <= tol
                 and np.all(np.isfinite(species_x))
             ):
-                used_mqm_continuation = True
+                used_mqm_continuation = continuation_was_needed
                 roots.append((
                     start, species_x, D, continuation_iterations,
                     residual_inf, residual_l2,
@@ -1630,21 +1649,19 @@ def _solve_species_pair_active(
         raise ImccNonconvergenceError(
             "nonideal mass-action and parent-balance solve did not converge",
             {
-                "iterations": sum(int(item["iterations"]) for item in residual_records),
+                # Direct starts are recorded individually; continuation nfev
+                # is accumulated separately above, including rejected stages.
+                "iterations": (
+                    sum(int(item["iterations"]) for item in residual_records)
+                    + continuation_iterations
+                ),
+                "continuation_attempts": continuation_attempts,
+                "continuation_iterations": continuation_iterations,
                 "residual_inf": float(best.get("residual_inf", float("inf"))),
                 "starts": residual_records,
                 "final_y": best_z[:n_parent].tolist() if best_z is not None else ideal_y.tolist(),
             },
         )
-
-    if mqm_candidate is not None:
-        for root in roots:
-            inside, y_pool, bounds = in_mqm_gap(root[1])
-            # The binary binodal applies directly on the binary join. In a
-            # multicomponent melt, retained associates can stabilize a free
-            # pool inside that interval, so use the projected Hessian below.
-            if binary_join and inside:
-                refuse_nonconvex(y_pool, bounds)
 
     root_difference_tol = max(100.0 * tol, 1.0e-8)
     if mqm_candidate is None:
@@ -1668,15 +1685,40 @@ def _solve_species_pair_active(
                 for known_root in distinct_roots
             ):
                 distinct_roots.append(candidate_root)
-        # At fixed feed, global equilibrium is the locally stable root with
-        # minimum Gibbs energy. Parent standard-state terms cancel in this
-        # comparison; the candidate free-pool excess and complex standards do not.
-        root = min(
-            distinct_roots,
-            key=lambda item: _mqm_candidate_gibbs_j_mol(
-                item[1], lnK, S, temperature_K, active_parent_names
-            ),
+        pool_stable_roots = []
+        gap_roots = []
+        stability_tolerance = (
+            100.0 * np.finfo(float).eps * max(1, n_species)
         )
+        for candidate_root in distinct_roots:
+            inside, y_pool, bounds = in_mqm_gap(candidate_root[1])
+            if inside:
+                gap_roots.append((candidate_root, y_pool, bounds))
+                continue
+            min_eigenvalue = projected_stability_min_eigenvalue(
+                candidate_root[1]
+            )
+            pool_stable_roots.append((candidate_root, min_eigenvalue))
+
+        root = _minimum_gibbs_stable_mqm_root(
+            pool_stable_roots,
+            lambda candidate_root: _mqm_candidate_gibbs_j_mol(
+                candidate_root[1], lnK, S, temperature_K, active_parent_names
+            ),
+            stability_tolerance,
+        )
+        if root is None:
+            if gap_roots:
+                _candidate_root, y_pool, bounds = gap_roots[0]
+                refuse_nonconvex(y_pool, bounds)
+            raise ImccSpeciesPairUnstableError(
+                "all converged MQM candidate roots fail the projected local "
+                "Gibbs stability check",
+            )
+
+        # At fixed feed, the helper ranks only locally stable, single-liquid
+        # roots. Parent standard-state terms cancel; free-pool excess and
+        # complex standards remain in the Gibbs energy per feed formula unit.
 
     # Local stability is tested on feasible composition changes only. The
     # active conservation matrix is C=[I, nu], so Z=[-nu; I] is an exact
