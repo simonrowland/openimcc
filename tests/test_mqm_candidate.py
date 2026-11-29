@@ -15,7 +15,6 @@ from openimcc import kernel as kernel_module
 from openimcc import (
     ImccMQMCandidateNonconvexError,
     ImccNonconvergenceError,
-    ImccSpeciesPairUnstableError,
     evaluate,
     evaluate_mgo_sio2_mqm,
     evaluate_redox,
