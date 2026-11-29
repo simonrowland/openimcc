@@ -595,7 +595,9 @@ T_domain_K and T_domain_paper_demonstrated_K are intentionally different:
   The three active rows without a paper interval are K2SiO3 (row 31), K2Si2O5
   (row 32), and K2Si4O9 (row 37); they are never flagged. KCaAlSi2O7 (row 38)
   also has no interval but is inactive. All 38 rows have `accuracy_band: null`.
-  The FC87 source page image has not been checked.
+  The [2500, 3500] K span is the FC87 study range (abstract, p. 207); FC87
+  Table 3 (p. 211) gives the fits without a separate range. The four K rows
+  come from SF04 Table 2 (p. 218), not FC87.
 
 For each active complex, solve_imcc_sf04() compares T_K with its T_domain_K,
 inclusively. Outside that declared interval it raises

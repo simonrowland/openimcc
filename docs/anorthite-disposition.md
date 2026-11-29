@@ -60,7 +60,8 @@ default v4 pack's 1700–3000 K run limit, which is not an accuracy certificate,
 and below FC87's 2500–3500 K paper-demonstrated span, recorded on 34 of the
 default v4 pack's 38 rows.
 These are model-continuation comparisons, not FC87 measurements at those
-temperatures. The FC87 source page image is unchecked.
+temperatures. FC87 gives 2500–3500 K as the study's range (abstract, p. 207);
+its Table 3 (p. 211) states no separate range for the fits.
 
 | Baird composition (wt% CaO / SiO₂ / Al₂O₃) | a(SiO₂), FC87 row in v5 → v5 Hess row (Δdex) | a(CaO), same direction (Δdex) | a(Al₂O₃), same direction (Δdex) | Full-pack v5−v4 Δdex (Si / Ca / Al; secondary) |
 | --- | ---: | ---: | ---: | ---: |

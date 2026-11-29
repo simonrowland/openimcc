@@ -1869,7 +1869,7 @@ row is outside it but inside the run limit. The other three active rows are
 K2SiO3, K2Si2O5, and K2Si4O9; with no paper interval, they are never flagged.
 The fourth row without an interval, KCaAlSi2O7, is inactive. Below 2500 K the
 34 rows with a paper interval use their fits outside the demonstrated range.
-The FC87 source page image is unchecked.
+The 2500–3500 K span is the temperature range of the FC87 study, given in its abstract (p. 207). FC87 Table 3 (p. 211) lists the `A + B/T` fits without a separate temperature range. The four K rows come from SF04 Table 2 (p. 218), not FC87.
 
 Against JANAF (4th ed.) reaction Gibbs energies (the
 complex minus its parent liquids), the frozen SF04 reproduction pack
