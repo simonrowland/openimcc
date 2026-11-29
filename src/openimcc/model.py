@@ -45,6 +45,7 @@ from openimcc.kernel import (
     ImccInvalidWarmStartError,
     ImccMQMCandidateKernelRequiresAdapterError,
     ImccMQMCandidateNonconvexError,
+    ImccMQMCandidateOutOfScopeError,
     MqmCandidateBlock,
     ImccNonconvergenceError,
     PackRowParticipation,
@@ -3092,6 +3093,14 @@ def evaluate(
         vector = np.append(vector, float(trace_moles["MnO"]))
         basis = float(vector.sum())
         mno_joint_model = True
+
+    if (
+        kernel_pack.mqm_candidate is not None
+        and _effectively_binary_pair_moles(
+            parent_oxides, vector, "MgO", "SiO2"
+        ) is None
+    ):
+        raise ImccMQMCandidateOutOfScopeError()
 
     species_pair_W = None
     try:

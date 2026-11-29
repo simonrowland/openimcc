@@ -14,6 +14,7 @@ import openimcc.mqm_mgo_sio2 as mqm_mgo_sio2_module
 from openimcc import kernel as kernel_module
 from openimcc import (
     ImccMQMCandidateNonconvexError,
+    ImccMQMCandidateOutOfScopeError,
     ImccNonconvergenceError,
     evaluate,
     evaluate_mgo_sio2_mqm,
@@ -118,7 +119,7 @@ def test_binary_join_matches_wu_standard_mixing_before_conversion() -> None:
     temperature = 1873.15
     profile = load_profile("mqm-candidate")
     standards = load_gas_datapack()
-    for x_sio2 in (0.0, 0.10, 0.30, 0.50, 0.563, 1.0):
+    for x_sio2 in (0.10, 0.30, 0.50, 0.563):
         composition = {"MgO": 1.0 - x_sio2, "SiO2": x_sio2}
         result = evaluate(
             composition, temperature, profile=profile, allow_extrapolation=True,
@@ -140,52 +141,42 @@ def test_binary_join_matches_wu_standard_mixing_before_conversion() -> None:
             )
 
 
-def test_mg_free_cas_na_face_is_exactly_the_default_including_silica_activity() -> None:
+def test_mg_free_cas_na_face_is_out_of_scope_and_default_is_unchanged() -> None:
     temperature = 1800.0
-    default = evaluate(_CAS_ZERO_MG, temperature, allow_extrapolation=True)
-    candidate = evaluate(
-        _CAS_ZERO_MG, temperature, profile="mqm-candidate",
-        allow_extrapolation=True,
-    )
+    before = evaluate(_CAS_ZERO_MG, temperature, allow_extrapolation=True)
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
+        evaluate(
+            _CAS_ZERO_MG, temperature, profile="mqm-candidate",
+            allow_extrapolation=True,
+        )
+    after = evaluate(_CAS_ZERO_MG, temperature, allow_extrapolation=True)
 
-    assert np.array_equal(candidate.parent_activity, default.parent_activity)
-    assert np.array_equal(candidate.parent_gamma, default.parent_gamma)
-    assert np.array_equal(candidate.parent_x_star, default.parent_x_star)
-    assert candidate.D == default.D
-    assert candidate.activity("SiO2") == default.activity("SiO2")
+    assert refusal.value.code == "imcc_mqm_candidate_binary_only"
+    assert before.parent_activity.tobytes() == after.parent_activity.tobytes()
+    assert before.parent_gamma.tobytes() == after.parent_gamma.tobytes()
+    assert before.parent_x_star.tobytes() == after.parent_x_star.tobytes()
+    assert before.D == after.D
 
 
-def test_exposed_mg_free_sodium_silicate_is_unchanged_by_mqm() -> None:
+def test_exposed_mg_free_sodium_silicate_is_outside_candidate_scope() -> None:
     # Tsaplin et al. (2000), Table 1, x(Na2O)=0.291 and 1673 K; this
-    # independent binary source has no MgO, so the free-pool block is absent.
+    # historical Mg-free control is now refused by the binary-only profile.
     composition = {"Na2O": 0.291, "SiO2": 0.709}
-    default = evaluate(composition, 1673.0, allow_extrapolation=True)
-    candidate = evaluate(
-        composition, 1673.0, profile="mqm-candidate",
-        allow_extrapolation=True,
-    )
-
-    assert np.array_equal(candidate.parent_activity, default.parent_activity)
-    assert np.array_equal(candidate.parent_x_star, default.parent_x_star)
-    candidate_species = dict(zip(
-        candidate.species_names, candidate.species_x, strict=True
-    ))
-    default_species = dict(zip(
-        default.species_names, default.species_x, strict=True
-    ))
-    assert all(
-        candidate_species[name] == pytest.approx(default_species[name], abs=1.0e-14)
-        for name in candidate_species
-    )
-    assert candidate.D == default.D
+    evaluate(composition, 1673.0, allow_extrapolation=True)
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
+        evaluate(
+            composition, 1673.0, profile="mqm-candidate",
+            allow_extrapolation=True,
+        )
+    assert refusal.value.code == "imcc_mqm_candidate_binary_only"
 
 
-def test_exposed_mare_basalt_is_refused_inside_the_binary_pool_gap() -> None:
+def test_exposed_mare_basalt_is_refused_as_multicomponent() -> None:
     composition = {
         "SiO2": 45, "TiO2": 3, "Al2O3": 10, "FeO": 19,
         "MgO": 10, "CaO": 11, "Na2O": 0.4, "K2O": 0.1,
     }
-    with pytest.raises(ImccMQMCandidateNonconvexError):
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
         evaluate(
             composition,
             1800.0,
@@ -194,6 +185,7 @@ def test_exposed_mare_basalt_is_refused_inside_the_binary_pool_gap() -> None:
             allow_extrapolation=True,
             max_iter=1,
         )
+    assert refusal.value.code == "imcc_mqm_candidate_binary_only"
 
 
 def test_selector_chooses_stable_root_when_direct_and_continuation_compete(
@@ -409,25 +401,18 @@ def test_continuation_retry_exhaustion_is_typed_and_counted(
     )
 
 
-def test_low_temperature_near_binary_mqm_recovery_solves_the_regression_case() -> None:
-    result = evaluate(
-        {
-            "MgO": 1.0, "SiO2": 0.95, "CaO": 0.01,
-            "Al2O3": 0.01, "FeO": 0.02, "Na2O": 0.01,
-        },
-        1300.0,
-        profile="mqm-candidate",
-        allow_extrapolation=True,
-        allow_out_of_envelope=True,
-    )
-
-    assert result.convergence.status == "converged"
-    assert result.convergence.residual_inf <= 2.0e-12
-    assert result.D == pytest.approx(1.052, abs=0.005)
-    smallest_complex_log = float(
-        np.min(np.log(result.complex_x[result.complex_x > 0.0]))
-    )
-    assert smallest_complex_log == pytest.approx(-189.4, abs=2.0)
+def test_low_temperature_near_binary_multicomponent_feed_is_out_of_scope() -> None:
+    with pytest.raises(ImccMQMCandidateOutOfScopeError):
+        evaluate(
+            {
+                "MgO": 1.0, "SiO2": 0.95, "CaO": 0.01,
+                "Al2O3": 0.01, "FeO": 0.02, "Na2O": 0.01,
+            },
+            1300.0,
+            profile="mqm-candidate",
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
 
 
 def test_excess_potentials_are_derivatives_of_one_gibbs_function() -> None:
@@ -595,26 +580,17 @@ def test_excess_potentials_have_finite_limits_when_free_pool_ratio_underflows() 
     assert all(math.isfinite(value) for value in dilute_magnesia)
 
 
-def test_mno_graft_keeps_and_uses_the_candidate_block() -> None:
+def test_mno_multicomponent_feed_is_outside_candidate_scope() -> None:
     profile = load_profile("mqm-candidate")
-    default = evaluate(
-        _MNO_BASALT, 1800.0, profile="openimcc", basis_type="wt",
-        allow_extrapolation=True, allow_out_of_envelope=True,
-    )
-    candidate = evaluate(
-        _MNO_BASALT, 1800.0, profile=profile, basis_type="wt",
-        allow_extrapolation=True, allow_out_of_envelope=True,
-    )
-
     assert profile.melt_pack.mqm_candidate is not None
-    assert any(flag.startswith("mqm-candidate:") for flag in candidate.labels.flags)
-    assert {"MnSiO3(l)", "Mn2SiO4(l)", "MnAl2O4(l)"} <= set(
-        candidate.species_names
-    )
-    assert candidate.activity("MgO") != default.activity("MgO")
+    with pytest.raises(ImccMQMCandidateOutOfScopeError):
+        evaluate(
+            _MNO_BASALT, 1800.0, profile=profile, basis_type="wt",
+            allow_extrapolation=True, allow_out_of_envelope=True,
+        )
 
 
-def test_nonconvex_refusal_is_limited_to_the_wu_silica_rich_gap() -> None:
+def test_binary_gap_refusal_and_multicomponent_scope_refusals() -> None:
     with pytest.raises(ImccMQMCandidateNonconvexError):
         evaluate(
             {"MgO": 0.30, "SiO2": 0.70}, 1960.0,
@@ -627,20 +603,18 @@ def test_nonconvex_refusal_is_limited_to_the_wu_silica_rich_gap() -> None:
             profile="mqm-candidate", allow_extrapolation=True,
         )
 
-    markova_results = [
+    for temperature, weight_percent in _MARKOVA_PANEL_VI_WT:
+        with pytest.raises(ImccMQMCandidateOutOfScopeError):
+            evaluate(
+                _mole_fractions_from_wt(weight_percent), temperature,
+                profile="mqm-candidate", allow_extrapolation=True,
+                allow_out_of_envelope=True,
+            )
+    with pytest.raises(ImccMQMCandidateOutOfScopeError):
         evaluate(
-            _mole_fractions_from_wt(weight_percent), temperature,
-            profile="mqm-candidate", allow_extrapolation=True,
-            allow_out_of_envelope=True,
+            _HASHIMOTO_START, 1973.15, profile="mqm-candidate",
+            allow_extrapolation=True, allow_out_of_envelope=True,
         )
-        for temperature, weight_percent in _MARKOVA_PANEL_VI_WT
-    ]
-    hashimoto = evaluate(
-        _HASHIMOTO_START, 1973.15, profile="mqm-candidate",
-        allow_extrapolation=True, allow_out_of_envelope=True,
-    )
-    assert all(result.activity("SiO2") > 0.0 for result in markova_results)
-    assert hashimoto.activity("SiO2") > 0.0
 
 
 def test_default_output_is_bitwise_unchanged_by_candidate_evaluation() -> None:
@@ -649,10 +623,11 @@ def test_default_output_is_bitwise_unchanged_by_candidate_evaluation() -> None:
         _HASHIMOTO_START, temperature, allow_extrapolation=True,
         allow_out_of_envelope=True,
     )
-    evaluate(
-        _HASHIMOTO_START, temperature, profile="mqm-candidate",
-        allow_extrapolation=True, allow_out_of_envelope=True,
-    )
+    with pytest.raises(ImccMQMCandidateOutOfScopeError):
+        evaluate(
+            _HASHIMOTO_START, temperature, profile="mqm-candidate",
+            allow_extrapolation=True, allow_out_of_envelope=True,
+        )
     after = evaluate(
         _HASHIMOTO_START, temperature, allow_extrapolation=True,
         allow_out_of_envelope=True,
@@ -667,22 +642,16 @@ def test_default_output_is_bitwise_unchanged_by_candidate_evaluation() -> None:
     assert before.labels.flags == after.labels.flags
 
 
-def test_redox_carries_the_candidate_and_equilibrate_refuses_it_explicitly() -> None:
+def test_redox_refuses_multicomponent_candidate_and_equilibrate_is_explicit() -> None:
     inventory = {
         "Si": 0.1, "Mg": 1.5, "Fe": 0.15, "O": 1.85,
     }
     default_redox = evaluate_redox(inventory, 3000.0, "closed")
-    redox = evaluate_redox(
-        inventory, 3000.0, "closed", profile="mqm-candidate"
-    )
-    assert redox.profile == "mqm-candidate"
-    assert any(flag.startswith("mqm-candidate:") for flag in redox.flags)
-    assert redox.melt_pack_binding_digest == load_profile(
-        "mqm-candidate"
-    ).melt_pack.binding_digest
-    assert redox.parent_activity["MgO"] != default_redox.parent_activity["MgO"]
-    assert redox.parent_activity["MgO"] > 0.0
-    assert redox.parent_activity["SiO2"] > 0.0
+    assert default_redox.parent_activity["MgO"] > 0.0
+    with pytest.raises(ImccMQMCandidateOutOfScopeError):
+        evaluate_redox(
+            inventory, 3000.0, "closed", profile="mqm-candidate"
+        )
 
     equilibrium = equilibrate(
         {"MgO": 0.30, "SiO2": 0.70}, 1800.0,
@@ -708,18 +677,20 @@ def test_redox_carries_the_candidate_and_equilibrate_refuses_it_explicitly() -> 
         ),),
         pack=load_profile("mqm-candidate").melt_pack,
     )
-    assert mg_free.refusal is None
-    assert mg_free.liquid_mass_fraction == pytest.approx(1.0)
+    assert mg_free.refusal is not None
+    assert mg_free.refusal.code == "imcc_mqm_candidate_binary_only"
 
     from openimcc.equilibrium import (
         _EquilibriumModelRefusalError,
         _boundary_context,
     )
 
-    mg_free_boundary = _boundary_context(
-        {"SiO2": 1.0}, 2000.0, (), load_profile("mqm-candidate").melt_pack
-    )
-    assert mg_free_boundary.pack.mqm_candidate is not None
+    with pytest.raises(_EquilibriumModelRefusalError) as scope_refusal:
+        _boundary_context(
+            {"SiO2": 1.0}, 2000.0, (),
+            load_profile("mqm-candidate").melt_pack,
+        )
+    assert scope_refusal.value.code == "imcc_mqm_candidate_binary_only"
     with pytest.raises(_EquilibriumModelRefusalError) as refusal:
         _boundary_context(
             {"MgO": 1.0, "SiO2": 1.0}, 2000.0, (),

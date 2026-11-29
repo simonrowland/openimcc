@@ -13,16 +13,23 @@
 - Added the opt-in `mqm-candidate` profile with Wu's published MgO–SiO2
   pair-approximation Gibbs block on the free-oxide pool. The binary activities
   are fixed and unfitted; the default pack and outputs are unchanged.
-- At Hashimoto's starting composition, the Fe/Si flux preference changes from
-  +1.19 to +0.50 dex. For the transcribed Markova
-  panel VI residues, the model still favors Mg loss. The transcribed table
-  indicates Si-first loss, but it has not been checked against page images.
-- `equilibrate()` returns the typed `unsupported_nonconvex_model` refusal when
-  both MgO and SiO2 are present because its crystal path does not carry the
-  candidate block; Mg-free states run normally.
-- `evaluate_redox(profile=...)` now speciates on the selected profile's melt
-  pack, including candidate profiles. The `openimcc` profile remains
-  bit-for-bit identical to the prior default-pack behavior.
+- Restrict the candidate to effectively binary MgO–SiO2 feeds. Melt and redox
+  calls raise `ImccMQMCandidateOutOfScopeError` with code
+  `imcc_mqm_candidate_binary_only`; crystal equilibrium returns the same code
+  for out-of-scope feeds. Multicomponent melts need a multicomponent extension.
+- Under the previous multicomponent behavior, Hashimoto's starting composition
+  changed the Fe/Si flux preference from +1.19 to +0.50 dex. For the
+  transcribed Markova panel VI residues, the model favored Mg loss. The
+  transcribed table indicates Si-first loss, but it has not been checked
+  against page images. Both feeds are now refused by the binary-only gate.
+- `equilibrate()` returns the binary-only refusal outside scope. For
+  effectively binary feeds containing both MgO and SiO2, it retains the typed
+  `unsupported_nonconvex_model` refusal because its crystal path does not
+  carry the candidate block.
+- `evaluate_redox(profile=...)` speciates on the selected profile's melt pack
+  for in-scope feeds. Candidate redox uses the effectively-binary scope gate;
+  the `openimcc` profile remains bit-for-bit identical to the prior default-
+  pack behavior.
 
 ### CaO–Al2O3 aluminate candidate
 

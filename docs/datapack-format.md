@@ -192,20 +192,23 @@ mu*_j,E = 0 for every other free parent or associate
 Here `N_f` is the amount of the free MgO/SiO2 pool. The D066 ideal free-oxide
 entropy already supplies the subtracted term, so adding only `G_E` makes the
 binary join equal Wu's mixing function in Wu standards. No standard-state sum
-is included: when MgO is absent, the candidate equals D066 exactly, including
-`a(SiO2)`. The standalone binary helper applies its Wu-to-OpenIMCC conversion
-only to its returned activities.
+is included. The public `mqm-candidate` adapter is restricted to effectively
+binary MgO–SiO₂ feeds: both pair oxides are positive, their share is at least
+0.98 of parent moles, and every other parent is below 0.01, using
+`_effectively_binary_pair_moles`. Other feeds raise
+`ImccMQMCandidateOutOfScopeError`, code `imcc_mqm_candidate_binary_only`.
+The standalone binary helper applies its Wu-to-OpenIMCC conversion only to its
+returned activities.
 
 The solve uses deterministic multistart and the projected Gibbs-Hessian
-stability check used by the species-pair path. On the binary join, the typed
-two-liquid refusal applies inside or within one binodal grid step of Wu's
-silica-rich gap. In multicomponent melts, retained associates can stabilize a
-free-pool ratio in that interval, so the typed refusal follows when the
-projected Hessian is unstable there or no root is found there. `equilibrate()`
-returns its typed `unsupported_nonconvex_model` refusal only when both MgO and
-SiO₂ are present, because the crystal optimizer does not carry the MQM block
-through its liquid path. Mg-free states run normally because the block is
-inactive on that face.
+stability check used by the species-pair path. For accepted effectively
+binary feeds, a free pool inside or within one binodal grid step of Wu's
+silica-rich gap raises the typed `ImccMQMCandidateNonconvexError`. The gap
+check is not applied to multicomponent feeds; they are refused as outside the
+candidate's binary scope. For effectively binary feeds with both MgO and SiO₂,
+`equilibrate()` retains its separate typed `unsupported_nonconvex_model`
+refusal because the crystal optimizer does not carry the MQM block through its
+liquid path.
 
 The retained D066 associates, including CaMgSi2O6, Ca2MgSi2O7, and
 Mg2Al4Si5O18, keep their original coefficients. They were calibrated alongside
@@ -748,6 +751,7 @@ checks happen when evaluate() delegates to the kernel:
 | Mapping contains Fe2O3 with a finite nonzero value | ImccFerricInputUnsupportedError; the caller must convert to FeO under its redox model. Non-finite mapping values are refused by the preceding row. |
 | Mapping or extra_mol contains another component outside the loaded parent basis | ImccComponentOutsideDomainError. |
 | Declared basis is non-positive, non-finite (nan or ±inf), or differs from the input sum by more than 1e-6 relative | ImccCompositionIncompleteError, with the message naming the basis. A non-finite basis is caught here explicitly: an ordered check such as `basis <= 0` admits nan and inf under IEEE 754. If no basis is supplied, the input sum is used; a finite vector whose implicit parent total is non-finite is refused as "parent mole total is not finite," not as a declared-basis error. Weight input is converted to moles before the kernel call. |
+| A loaded pack has `mqm_candidate`, but its MgO–SiO₂ parent feed is not effectively binary by `_effectively_binary_pair_moles` (both positive, pair share >= 0.98, each other parent < 0.01) | ImccMQMCandidateOutOfScopeError, code `imcc_mqm_candidate_binary_only`; the Wu MQM candidate is binary-only and multicomponent melts need a multicomponent extension. |
 | The canonical eight-oxide alkali fraction X_Me2O = (n_Na2O+n_K2O)/sum(n_canonical_oxide) exceeds 0.5 beyond the boundary comparison slack | ImccCompositionOutsideValidatedEnvelopeError, code imcc_composition_outside_validated_envelope, unless allow_out_of_envelope=True; then the result is marked outside_validated. The boundary is inclusive within 1e-5 relative slack so rounded wt% input is not refused. |
 | The solved free x*(SiO2) is below 1.910055e-3 of nominal x(SiO2) | The number is kept and the result carries a `species-coverage-edge` flag naming the solved silica-sink family (the non-silica cations holding at least 20% of bound silica); this detects acid-sink exhaustion rather than refusing the solve. The continuous `acid_sink_ratio` remains visible. |
 | Na2O or K2O is nonzero | The result carries the Hastie 1981 KEMS case-4 bias measured for the loaded pack, or says that bias has not been evaluated for that pack; no coefficient correction is applied. |

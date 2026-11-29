@@ -20,6 +20,7 @@ from scipy.optimize import linprog
 
 from openimcc._constants import MOLAR_MASS_G_MOL, R_J_MOL_K as _R_J_MOL_K
 from openimcc.kernel import (
+    ImccMQMCandidateOutOfScopeError,
     ImccRefusal,
     _mqm_candidate_reduced_balance_jacobian,
     _mqm_free_pool_state,
@@ -36,6 +37,7 @@ from openimcc.model import (
     _FEO_LIQUID_CANDIDATE_ABSENT,
     _NO_FEO_LIQUID_CANDIDATE,
     PackRowParticipation,
+    _effectively_binary_pair_moles,
     _pack_row_participation,
     load_datapack,
 )
@@ -2491,6 +2493,13 @@ def _evaluate_redox_with_packs(
         redox_pack,
         require_oxygen=mode == "closed",
     )
+    if (
+        base_datapack.mqm_candidate is not None
+        and _effectively_binary_pair_moles(
+            parent_names, parent_moles, "MgO", "SiO2"
+        ) is None
+    ):
+        raise ImccMQMCandidateOutOfScopeError()
     if warm_start is None:
         y_seed = None
     else:

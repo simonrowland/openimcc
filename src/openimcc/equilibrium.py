@@ -36,8 +36,13 @@ from openimcc.janaf_crystals import (
     JanafCrystalTemperatureError,
     evaluate_janaf_crystal,
 )
-from openimcc.kernel import ImccRefusal
-from openimcc.model import ImccLoadedDatapack, evaluate, load_datapack
+from openimcc.kernel import ImccMQMCandidateOutOfScopeError, ImccRefusal
+from openimcc.model import (
+    ImccLoadedDatapack,
+    _effectively_binary_pair_moles,
+    evaluate,
+    load_datapack,
+)
 from openimcc.receipt import CalculationReceipt, build_calculation_receipt
 from openimcc.scalar_boundary import is_declared_real_scalar
 
@@ -356,6 +361,23 @@ def _mqm_candidate_active(pack: Any, bulk: Mapping[str, float]) -> bool:
         and bulk.get("MgO", 0.0) > 0.0
         and bulk.get("SiO2", 0.0) > 0.0
     )
+
+
+def _mqm_candidate_out_of_scope(
+    pack: Any,
+    parent_names: Sequence[str],
+    bulk: Mapping[str, float],
+) -> ImccMQMCandidateOutOfScopeError | None:
+    if not _has_mqm_candidate(pack):
+        return None
+    parent_moles = np.asarray(
+        [bulk.get(name, 0.0) for name in parent_names], dtype=float
+    )
+    if _effectively_binary_pair_moles(
+        parent_names, parent_moles, "MgO", "SiO2"
+    ) is not None:
+        return None
+    return ImccMQMCandidateOutOfScopeError()
 
 
 class _EquilibriumModelRefusalError(ValueError):
@@ -3327,6 +3349,23 @@ def _equilibrate_one(
                 ("solver_settings",),
             ),
         )
+    scope_error = _mqm_candidate_out_of_scope(
+        selected_pack, parent_names, normalized_bulk
+    )
+    if scope_error is not None:
+        return _empty_result(
+            bulk=normalized_bulk,
+            temperature_K=temperature,
+            pack=selected_pack,
+            states=all_states,
+            data_identity=data_identity,
+            explicit_candidates=explicit,
+            refusal=EquilibriumRefusal(
+                scope_error.code,
+                str(scope_error),
+                ("melt_model",),
+            ),
+        )
     if _mqm_candidate_active(selected_pack, normalized_bulk):
         return _empty_result(
             bulk=normalized_bulk,
@@ -3773,6 +3812,15 @@ def _boundary_context(
     )
     parent_names = tuple(kernel.parent_oxides)
     normalized_bulk, parents = _parse_bulk(bulk, parent_names)
+    scope_error = _mqm_candidate_out_of_scope(
+        selected_pack, parent_names, normalized_bulk
+    )
+    if scope_error is not None:
+        raise _EquilibriumModelRefusalError(EquilibriumRefusal(
+            scope_error.code,
+            str(scope_error),
+            ("melt_model",),
+        ))
     if _mqm_candidate_active(selected_pack, normalized_bulk):
         raise _EquilibriumModelRefusalError(EquilibriumRefusal(
             "unsupported_nonconvex_model",

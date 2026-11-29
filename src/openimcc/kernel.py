@@ -173,6 +173,21 @@ class ImccMQMCandidateNonconvexError(ImccRefusal):
     code = "imcc_mqm_candidate_nonconvex"
 
 
+class ImccMQMCandidateOutOfScopeError(ImccRefusal):
+    """Raised when an MQM candidate is used outside its binary validation."""
+
+    code = "imcc_mqm_candidate_binary_only"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "mqm-candidate MgO-SiO2 block applies only to effectively binary "
+            "MgO-SiO2 melts: both pair oxides must be positive, their share "
+            "must be at least 0.98, and every other parent must be below "
+            "0.01, per _effectively_binary_pair_moles; multicomponent melts "
+            "need a multicomponent extension"
+        )
+
+
 class ImccMQMCandidateKernelRequiresAdapterError(ImccRefusal):
     """Raised when the raw kernel entry point would drop MQM metadata."""
 
