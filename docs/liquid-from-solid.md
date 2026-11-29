@@ -11,20 +11,21 @@ runtime Gibbs evaluator.
 ## Uncertainty in the supercooled MgO and CaO standards
 
 The packaged MgO(l) and CaO(l) central functions remain the JANAF-based
-constant-Cp continuations. The approximate 1σ values below describe uncertainty
-in `G°(l) − G°(cr)` from the supercooled liquid heat capacity and assumed
-entropy of fusion. There is no calorimetry of pure liquid MgO or CaO below
+constant-Cp continuations. The values below are estimated spreads, judged from
+the range of published assessments, not statistical 1σ intervals. They
+describe uncertainty in `G°(l) − G°(cr)` from the supercooled liquid heat
+capacity and assumed entropy of fusion. There is no calorimetry of pure liquid MgO or CaO below
 fusion, and published assessments share an assumed fusion entropy; the JANAF
 MgO discussion explicitly calls its liquid values very uncertain. These are
 standard-state uncertainties, not polynomial fit residuals. They affect
 crystal-to-liquid activity conversion and gas-side oxide vaporisation terms;
 they do not alter the selected central values.
 
-Independent melting determinations report 3250 ± 20 K for MgO and 3222 ± 25 K
-for CaO. These marker uncertainties inform the standard-state assessment but
+Independent melting determinations report 3250 ± 20 K for MgO and, for CaO,
+3222 ± 25 K in an oxidizing atmosphere and 3192 ± 40 K in a reducing one. These marker uncertainties inform the standard-state assessment but
 do not replace the retained JANAF central functions.
 
-| Standard | T (K) | σ[G°(l) − G°(cr)] (kJ mol⁻¹) | Approx. log₁₀ K equivalent (dex) |
+| Standard | T (K) | Estimated spread of G°(l) − G°(cr) (kJ mol⁻¹) | Approx. log₁₀ equivalent (dex) |
 | --- | ---: | ---: | ---: |
 | MgO(l) | 1873 | ±5.3 | ±0.15 |
 | MgO(l) | 1973 | ±4.7 | ±0.12 |
@@ -34,16 +35,16 @@ do not replace the retained JANAF central functions.
 | CaO(l) | 1973 | ±4.2 | ±0.11 |
 | CaO(l) | 2073 | ±3.6 | ±0.09 |
 
-The CaO uncertainty is one-sided: the likely error is toward a smaller
+The CaO spread is one-sided: the likely error is toward a smaller
 `G°(l) − G°(cr)`, driven mainly by uncertainty in the supercooled liquid Cp.
-The listed magnitudes give the requested approximate scale, not a symmetric
-probability distribution.
+For CaO the table gives the magnitude of that one-sided spread, not a
+symmetric probability distribution.
 
 SiO(g) has a separate known source offset. JANAF O-012 gives
 ΔfH°₂₉₈ = −100.416 kJ mol⁻¹ with a printed ±8.4 kJ mol⁻¹ uncertainty. The
-Gurvich value (−98.84 kJ mol⁻¹) and the provisional ATcT value
-(−97.2 ± 1.5 kJ mol⁻¹) are less negative. Using those alternatives would
-raise `log₁₀(K_Mg/K_SiO)` by about +0.04 to +0.09 dex near 1873 K. This is a
+Gurvich value (−98.84 kJ mol⁻¹) and the ATcT v1.222 value
+(−97.20 ± 0.54 kJ mol⁻¹) are less negative. Using those alternatives would
+raise `log₁₀(K_Mg/K_SiO)` by about +0.044 and +0.090 dex at 1873 K. This is a
 documented offset and uncertainty only; the selected SiO(g) value and default
 outputs are unchanged.
 
@@ -51,21 +52,21 @@ Liquid activities reported on the Wu/Eriksson standards also need conversion
 before comparison. Wu, Eriksson, Pelton & Blander (1993) and Eriksson, Wu,
 Blander & Pelton (1994) use their own liquid standards; at 1873 K, converting
 their MgO and CaO activities to OpenIMCC standards shifts `log₁₀(a)` by about
-+0.036 dex and +0.150 dex, respectively. Reverse the signs for the opposite
++0.036 dex and −0.150 dex, respectively. Reverse the signs for the opposite
 conversion direction.
 
 Sources:
 
 - Chase (1998), *NIST-JANAF Thermochemical Tables*, 4th ed., *Journal of Physical and Chemical Reference Data*, Monograph 9 ([MgO table](https://janaf.nist.gov/tables/Mg-009.html), [CaO table](https://janaf.nist.gov/tables/Ca-028.html), [SiO table](https://janaf.nist.gov/tables/O-012.html)).
 - Ronchi & Sheindlin (2001), *Journal of Applied Physics* 90, 3325–3331 ([doi:10.1063/1.1398069](https://doi.org/10.1063/1.1398069)).
-- Manara et al. (2014), *Journal of the European Ceramic Society* 34, 1623–1636 ([doi:10.1016/jeurceramsoc.2013.12.018](https://doi.org/10.1016/jeurceramsoc.2013.12.018)).
+- Manara et al. (2014), *Journal of the European Ceramic Society* 34, 1623–1636 ([doi:10.1016/j.jeurceramsoc.2013.12.018](https://doi.org/10.1016/j.jeurceramsoc.2013.12.018)).
 - Rang & Kresse (2019), *Physical Review B* 99, 184103 ([doi:10.1103/PhysRevB.99.184103](https://doi.org/10.1103/PhysRevB.99.184103)).
 - Lee, Park & Han (2022), *Physical Review Materials* 6, 113802 ([doi:10.1103/PhysRevMaterials.6.113802](https://doi.org/10.1103/PhysRevMaterials.6.113802)).
 - Stebbins, Carmichael & Moret (1984), *Contributions to Mineralogy and Petrology* 86, 131–148.
 - Courtial & Richet (1993), *Geochimica et Cosmochimica Acta* 57, 1267–1275 ([doi:10.1016/0016-7037(93)90063-3](https://doi.org/10.1016/0016-7037(93)90063-3)).
 - Wu, Eriksson, Pelton & Blander (1993), *ISIJ International* 33, 26–35 ([doi:10.2355/isijinternational.33.26](https://doi.org/10.2355/isijinternational.33.26)).
 - Eriksson, Wu, Blander & Pelton (1994), *Canadian Metallurgical Quarterly* 33, 13–21 ([doi:10.1179/cmq.1994.33.1.13](https://doi.org/10.1179/cmq.1994.33.1.13)).
-- Gurvich et al. (1994), *Thermodynamic Properties of Individual Substances*, 4th ed.; and Ruscic et al. (2004), *Journal of Physical Chemistry A* 108, 9979–9997 ([doi:10.1021/jp047912y](https://doi.org/10.1021/jp047912y)) for the ATcT method.
+- Gurvich, Veyts & Alcock (1991), *Thermodynamic Properties of Individual Substances*, 4th ed., vol. 2 (part 1 p. 247; part 2 p. 227) for SiO(g); and the Active Thermochemical Tables v1.222 SiO(g) record, with method from Ruscic et al. (2004), *Journal of Physical Chemistry A* 108, 9979–9997 ([doi:10.1021/jp047912y](https://doi.org/10.1021/jp047912y)) for the ATcT method.
 
 ## Input tiers and provenance
 
