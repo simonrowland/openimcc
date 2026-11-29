@@ -189,7 +189,7 @@ Notices do not establish a liquidus or identify the first stable crystal.
 ## Below the 1700 K association floor: heat-capacity continuation tested, not built
 
 `temperature-domain-extension` marks association rows evaluated below their
-1700 K source domain with a zero reaction heat capacity (ΔrCp = 0), so
+1700 K run limit (the lower bound of `T_domain_K`; not a source-demonstrated range) with a zero reaction heat capacity (ΔrCp = 0), so
 log10 K keeps its A + B/T form. A source-derived alternative was tested:
 log10 K = A + B/T + C[ln(T/T0) + T0/T − 1] with C = ΔrCp/(R ln 10) and
 T0 = 1800 K. The bracket and its first derivative vanish at T0, so log K and

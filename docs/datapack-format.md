@@ -583,7 +583,8 @@ kernel path applies their merge instructions.
 T_domain_K and T_domain_paper_demonstrated_K are intentionally different:
 
 * T_domain_K is the inclusive run limit. Every row in the default D066 v4
-  pack has [1700, 3000] K; outside that interval the solver refuses unless
+  pack has [1700, 3000] K. It is checked only for rows whose parent oxides
+  are all present; outside that interval the solver refuses unless
   extrapolation is allowed. This interval is not an accuracy certificate.
   Extension thermo rows may declare a different interval, such as [400, 1500]
   K.
@@ -596,8 +597,8 @@ T_domain_K and T_domain_paper_demonstrated_K are intentionally different:
   (row 32), and K2Si4O9 (row 37); they are never flagged. KCaAlSi2O7 (row 38)
   also has no interval but is inactive. All 38 rows have `accuracy_band: null`.
   The [2500, 3500] K span is the FC87 study range (abstract, p. 207); FC87
-  Table 3 (p. 211) gives the fits without a separate range. The four K rows
-  come from SF04 Table 2 (p. 218), not FC87.
+  Table 3 (p. 211) gives the fits without a separate range. The four rows
+  without a paper interval come from SF04 Table 2 (p. 218), not FC87.
 
 For each active complex, solve_imcc_sf04() compares T_K with its T_domain_K,
 inclusively. Outside that declared interval it raises

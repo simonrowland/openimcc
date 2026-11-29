@@ -1861,15 +1861,21 @@ product for two MgO and one SiO2 in stoichiometric forsterite liquid near
 #### Known limit: complex rows below their demonstrated range
 
 The default v4 pack has 38 rows, all with `T_domain_K=[1700, 3000]` K. This is
-the run limit: outside it, evaluation is refused unless extrapolation is
-allowed. It is not an accuracy certificate, and all 38 `accuracy_band` values
+a run limit, not a global one: it is checked only for association rows whose
+parent oxides are all present, and outside it evaluation is refused unless
+extrapolation is allowed. A melt containing no row's full set of parents, such
+as a single oxide, has no association row to enforce it. It is not an accuracy certificate, and all 38 `accuracy_band` values
 are null. Thirty-four rows carry `T_domain_paper_demonstrated_K=[2500, 3500]`.
 That interval only adds a `paper-demonstrated-window` flag when an active
 row is outside it but inside the run limit. The other three active rows are
 K2SiO3, K2Si2O5, and K2Si4O9; with no paper interval, they are never flagged.
-The fourth row without an interval, KCaAlSi2O7, is inactive. Below 2500 K the
-34 rows with a paper interval use their fits outside the demonstrated range.
-The 2500–3500 K span is the temperature range of the FC87 study, given in its abstract (p. 207). FC87 Table 3 (p. 211) lists the `A + B/T` fits without a separate temperature range. The four K rows come from SF04 Table 2 (p. 218), not FC87.
+The fourth row without an interval, KCaAlSi2O7, is inactive. Below 2500 K,
+any of the 34 rows with a paper interval that apply to the melt use their fits
+outside the demonstrated range. The 2500–3500 K span is the temperature range
+of the FC87 study, given in its abstract (p. 207). FC87 Table 3 (p. 211) lists
+the `A + B/T` fits without a separate temperature range. The four rows without
+a paper interval come from SF04 Table 2 (p. 218), not FC87; FC87 Table 3 has
+earlier fits for K2SiO3 and K2Si2O5 that SF04 revised.
 
 Against JANAF (4th ed.) reaction Gibbs energies (the
 complex minus its parent liquids), the frozen SF04 reproduction pack
