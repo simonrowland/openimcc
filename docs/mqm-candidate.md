@@ -34,16 +34,48 @@ The free-pool subsystem uses only MgO and SiO₂. It is not Wu's Toop extension,
 and other oxides do not dilute `y`. Retained D066 associates—including
 CaMgSi2O6, Ca2MgSi2O7, and Mg2Al4Si5O18—keep their coefficients and respond to
 the corrected free-parent potentials. They were calibrated alongside the two
-removed binary silicates. Nothing is refit here; the full rescore will tell
-whether CMAS regresses.
+removed binary silicates. The solver normalizes the full Gibbs function by
+`D = 1 + Σⱼ(Sⱼ−1)xⱼ`, the oxide formula units per total-species mole; the
+candidate excess contributes `(xMgO+xSiO2)gE(y)` on that same basis. The
+partial potentials are derivatives of the extensive `N_f*gE` term and enter
+every active complex's mass-action equation. No Na interaction is added, so
+Na activities can move indirectly when MgO and SiO₂ are both present through
+shared speciation and the changed `D`.
 
-The loaded solve uses deterministic multistart and the species-pair path's
-projected Gibbs-Hessian stability check. On the binary join it raises
-`ImccMQMCandidateNonconvexError` inside or within one binodal grid step of
-Wu's silica-rich two-liquid gap. In a multicomponent melt, a free-pool value in
-that interval alone does not establish instability because retained associates
-can stabilize the coupled speciation; the typed refusal follows when the
-projected Hessian is unstable there, or no root can be found there.
+An exposed Na₂O–SiO₂ control (xNa2O=0.291, xSiO2=0.709, 1673 K) gives the
+same parent activities and `D`, and common species fractions agree within
+1e-14, with either profile: with no MgO in the feed, the MQM block is
+inactive. In the exposed lunar-mare basalt recipe at 1800 K, which contains
+MgO, SiO₂, and Na₂O, the default-to-candidate change is
+`D=1.99953→1.89853`,
+`Δlog10 a(Na2O)=−1.85791`, and `Δlog10 a(SiO2)=+0.34398`. Common CaSiO3 and
+FeAl2O4 fractions also change. This demonstrates an indirect Na shift in an
+Mg-bearing multicomponent melt; the binary block and the two deactivated
+associates act together in this control, and their individual contributions
+were not separated. These composition effects are the published binary model
+applied to a multicomponent free pool, not evidence of a normalization defect.
+The Wu coefficients remain fixed and unfitted. The scorer's individual rows
+were not inspected, so this control establishes the mechanism without
+assigning a fraction of the full Na-silicate aggregate to Mg-bearing rows.
+
+The loaded solve uses deterministic multistart. If distinct candidate roots
+converge, it chooses the root with the lowest Gibbs energy per feed formula
+unit. With `x` denoting total-species mole fractions and `Sⱼ` the oxide units
+in complex `j`, that comparison is
+`[RT(Σᵢxᵢln xᵢ − Σⱼxⱼln Kⱼ) + (xMgO+xSiO2)gE(y)] / D`.
+At fixed feed, the parent standard-state terms are common to every root and
+cancel. The binary-join regression test compares the selected activities to
+Wu's published mixing curve. A rootless solve follows the ideal association
+root with the Wu term raised adaptively from zero to full strength; a failure
+after that remains a typed `ImccNonconvergenceError`.
+
+On the binary join, a converged free pool inside or within one binodal grid
+step of Wu's silica-rich two-liquid gap raises the typed
+`ImccMQMCandidateNonconvexError`. In a multicomponent melt, a free-pool value
+in that interval alone does not establish instability because retained
+associates can stabilize coupled speciation; a converged root is refused when
+its projected Gibbs Hessian is unstable there. A rootless solve alone is not
+classified as proof of a miscibility gap.
 `evaluate_redox()` carries the same Gibbs block through its liquid solve.
 `equilibrate()` returns the typed `unsupported_nonconvex_model` refusal only
 when both free MgO and SiO₂ are present, because the single-liquid crystal
@@ -66,9 +98,10 @@ not fitted binary activities or independent validation of the gas calculation.
 
 ## Full residual replay
 
-The candidate was replayed against the full scored residual set on the same
-rows as the default (melt activity 1,023, vapour 1,750, SiO evolution 164; the
-default replay reproduces the stored predictions to 1.5e-13 dex). Median
+The pre-fix candidate was replayed against the full scored residual set on the
+same rows as the default (melt activity 1,023, vapour 1,750, SiO evolution
+164; the default replay reproduces the stored predictions to 1.5e-13 dex).
+Median
 |log10(model/measured)| per melt-activity cell, default → candidate:
 
 | Cell | n | Median abs residual (dex) | Signed median (dex) |
@@ -81,11 +114,20 @@ default replay reproduces the stored predictions to 1.5e-13 dex). Median
 | CAS, 1700–1950 K | 364 | unchanged | unchanged |
 
 The MgO–SiO₂ binary bias is removed. The Na-silicate 1323–1700 K cell and
-the CMAS signed median move the wrong way, consistent with retained
-Mg-bearing associates that were calibrated alongside the removed binary
-silicates. The candidate also refuses 46 rows that the default scores:
-32 `ImccSpeciesPairMultipleRootsError`, 11 `ImccMQMCandidateNonconvexError`,
-and 3 `ImccNonconvergenceError`. It therefore stays opt-in.
+the CMAS signed median move the wrong way. The mare-basalt control and the
+unchanged Mg-free Na control show the mechanism: the Wu block affects other
+oxide activities through an MgO–SiO₂-bearing speciation solve, while the
+CMAS result reflects applying the published binary subsystem without a
+multicomponent Toop correction. These are limitations of the chosen model on
+those compositions; no coefficient was changed to reduce the residuals. The
+scored rows were not inspected, so the controls do not assign a contribution
+to any individual row in the aggregate.
+
+Before the root-selection and seed fixes, the candidate refused 46 rows that
+the default scored: 32 `ImccSpeciesPairMultipleRootsError`, 11
+`ImccMQMCandidateNonconvexError`, and 3 `ImccNonconvergenceError`. The
+post-fix full replay has not been run, so the table and refusal counts above
+remain pre-fix aggregates. The candidate remains opt-in.
 
 The opt-in profile uses the same packaged gas, condensate, and redox packs as
 the default profile. The new Gibbs parameters and inactive-row reasons are

@@ -20,11 +20,13 @@ from openimcc._constants import R_J_MOL_K
 from openimcc.equilibrium import CrystalCandidate, equilibrate
 from openimcc.gas import load_gas_datapack, species_thermo
 from openimcc.kernel import (
+    _mqm_candidate_gibbs_j_mol,
     _mqm_excess_gibbs_j_mol,
     _mqm_free_pool_state,
 )
 from openimcc.mqm_mgo_sio2 import (
     _mixing_excess_gibbs_derivative_j_mol,
+    _mixing_gibbs_j_mol,
     _wu_liquid_gibbs_j_mol,
 )
 
@@ -145,6 +147,49 @@ def test_mg_free_cas_na_face_is_exactly_the_default_including_silica_activity() 
     assert candidate.activity("SiO2") == default.activity("SiO2")
 
 
+def test_exposed_mg_free_sodium_silicate_is_unchanged_by_mqm() -> None:
+    # Tsaplin et al. (2000), Table 1, x(Na2O)=0.291 and 1673 K; this
+    # independent binary source has no MgO, so the free-pool block is absent.
+    composition = {"Na2O": 0.291, "SiO2": 0.709}
+    default = evaluate(composition, 1673.0, allow_extrapolation=True)
+    candidate = evaluate(
+        composition, 1673.0, profile="mqm-candidate",
+        allow_extrapolation=True,
+    )
+
+    assert np.array_equal(candidate.parent_activity, default.parent_activity)
+    assert np.array_equal(candidate.parent_x_star, default.parent_x_star)
+    candidate_species = dict(zip(
+        candidate.species_names, candidate.species_x, strict=True
+    ))
+    default_species = dict(zip(
+        default.species_names, default.species_x, strict=True
+    ))
+    assert all(
+        candidate_species[name] == pytest.approx(default_species[name], abs=1.0e-14)
+        for name in candidate_species
+    )
+    assert candidate.D == default.D
+
+
+def test_exposed_mare_basalt_recovers_with_a_small_iteration_budget() -> None:
+    composition = {
+        "SiO2": 45, "TiO2": 3, "Al2O3": 10, "FeO": 19,
+        "MgO": 10, "CaO": 11, "Na2O": 0.4, "K2O": 0.1,
+    }
+    result = evaluate(
+        composition,
+        1800.0,
+        basis_type="wt",
+        profile="mqm-candidate",
+        allow_extrapolation=True,
+        max_iter=1,
+    )
+
+    assert result.convergence.status == "converged"
+    assert result.convergence.residual_inf <= 2.0e-12
+
+
 def test_low_temperature_near_binary_mqm_recovery_solves_the_regression_case() -> None:
     result = evaluate(
         {
@@ -181,7 +226,9 @@ def test_excess_potentials_are_derivatives_of_one_gibbs_function() -> None:
 
     def extensive_gibbs(mg: float, silica: float) -> float:
         amount = mg + silica
-        return amount * _mqm_excess_gibbs_j_mol(silica / amount, temperature)
+        return amount * _mqm_excess_gibbs_j_mol(
+            silica / amount, temperature
+        )
 
     step = 1.0e-4
     fd_mgo = (
@@ -194,6 +241,41 @@ def test_excess_potentials_are_derivatives_of_one_gibbs_function() -> None:
     ) / (2.0 * step)
     assert mu_mgo == pytest.approx(fd_mgo, abs=0.05)
     assert mu_sio2 == pytest.approx(fd_sio2, abs=0.05)
+
+
+@pytest.mark.parametrize("x_sio2", (0.30, 0.50, 0.70))
+def test_candidate_root_gibbs_matches_the_binary_gibbs_curve(
+    x_sio2: float,
+) -> None:
+    temperature = 1960.0
+    species_x = np.asarray((1.0 - x_sio2, x_sio2))
+    energy = _mqm_candidate_gibbs_j_mol(
+        species_x, np.asarray(()), np.asarray(()), temperature,
+        ("MgO", "SiO2"),
+    )
+
+    assert energy == pytest.approx(
+        _mixing_gibbs_j_mol(x_sio2, temperature), abs=1.0e-8
+    )
+
+
+def test_candidate_root_gibbs_uses_the_feed_formula_unit_basis() -> None:
+    temperature = 1800.0
+    species_x = np.asarray((0.2, 0.3, 0.5))
+    ln_k = np.asarray((0.7,))
+    formula_units = np.asarray((3.0,))
+
+    # One 3-oxide complex at x=0.5 makes D=1+(3-1)*0.5=2.
+    energy = _mqm_candidate_gibbs_j_mol(
+        species_x, ln_k, formula_units, temperature, ("MgO", "SiO2")
+    )
+    g_excess, *_ = _mqm_free_pool_state(0.2, 0.3, temperature)
+    species_gibbs = R_J_MOL_K * temperature * (
+        0.2 * math.log(0.2) + 0.3 * math.log(0.3) + 0.5 * math.log(0.5)
+        - 0.5 * ln_k[0]
+    ) + 0.5 * g_excess
+
+    assert energy == pytest.approx(species_gibbs / 2.0, abs=1.0e-10)
 
 
 @pytest.mark.parametrize(

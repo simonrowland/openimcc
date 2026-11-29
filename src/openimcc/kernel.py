@@ -1096,6 +1096,7 @@ def _mqm_candidate_excess_hessian(
     species_x: np.ndarray,
     temperature_K: float,
     parent_names: Sequence[str],
+    mqm_strength: float = 1.0,
 ) -> tuple[np.ndarray, float, float]:
     """Return the full-species Gibbs Hessian and free-pool excess state."""
     hessian = np.zeros((species_x.size, species_x.size), dtype=float)
@@ -1108,6 +1109,8 @@ def _mqm_candidate_excess_hessian(
     g, _mu_mgo, _mu_sio2, gpp, y = _mqm_free_pool_state(
         n_mgo, n_sio2, temperature_K
     )
+    g *= mqm_strength
+    gpp *= mqm_strength
     total = n_mgo + n_sio2
     if total > 0.0 and n_mgo > 0.0 and n_sio2 > 0.0:
         x_mgo = 1.0 - y
@@ -1118,6 +1121,52 @@ def _mqm_candidate_excess_hessian(
     return hessian, g, y
 
 
+def _mqm_candidate_gibbs_j_mol(
+    species_x: np.ndarray,
+    lnK: np.ndarray,
+    S: np.ndarray,
+    temperature_K: float,
+    parent_names: Sequence[str],
+) -> float:
+    """Return the MQM candidate Gibbs energy per mole of feed oxides.
+
+    At fixed analytical feed the parent standard-state terms are common to
+    every root and cancel. The remaining Gibbs energy per total-species mole
+    is RT*(sum(x*ln(x)) - sum(x_complex*lnK)) plus the free-pool excess term.
+    Divide by D, the oxide formula units per total-species mole, to compare
+    roots on the same feed basis. Each term before division is J/mol total
+    species, and D is dimensionless.
+    """
+    n_parent = len(parent_names)
+    complex_x = species_x[n_parent:]
+    species_entropy_and_standard = math.fsum(
+        float(amount) * math.log(float(amount))
+        for amount in species_x if amount > 0.0
+    ) - math.fsum(
+        float(amount) * float(log_k)
+        for amount, log_k in zip(complex_x, lnK, strict=True)
+    )
+    D = 1.0 + float(np.sum((S - 1.0) * complex_x))
+    if not math.isfinite(D) or D <= 0.0:
+        return float("inf")
+
+    excess_per_species_mole = 0.0
+    if "MgO" in parent_names and "SiO2" in parent_names:
+        mg_index = parent_names.index("MgO")
+        si_index = parent_names.index("SiO2")
+        n_mgo = float(species_x[mg_index])
+        n_sio2 = float(species_x[si_index])
+        g_excess, _mu_mgo, _mu_sio2, _gpp, _y = _mqm_free_pool_state(
+            n_mgo, n_sio2, temperature_K
+        )
+        excess_per_species_mole = (n_mgo + n_sio2) * g_excess
+
+    return (
+        _R_J_MOL_K * temperature_K * species_entropy_and_standard
+        + excess_per_species_mole
+    ) / D
+
+
 def _mqm_candidate_residual_jacobian(
     z: np.ndarray,
     x_target: np.ndarray,
@@ -1126,6 +1175,7 @@ def _mqm_candidate_residual_jacobian(
     S: np.ndarray,
     temperature_K: float,
     parent_names: Sequence[str],
+    mqm_strength: float = 1.0,
 ) -> tuple[np.ndarray, np.ndarray, float, np.ndarray]:
     """Evaluate balances and mass action with the separate Wu Gibbs block."""
     n_parent = x_target.size
@@ -1136,7 +1186,7 @@ def _mqm_candidate_residual_jacobian(
     complex_x = np.exp(complex_log)
     species_x = np.concatenate((parent_x, complex_x))
     hessian, _g, _y = _mqm_candidate_excess_hessian(
-        species_x, temperature_K, parent_names
+        species_x, temperature_K, parent_names, mqm_strength
     )
     chemical_potential = np.zeros(species_x.size, dtype=float)
     if "MgO" in parent_names and "SiO2" in parent_names:
@@ -1147,8 +1197,8 @@ def _mqm_candidate_residual_jacobian(
             float(parent_x[si_index]),
             temperature_K,
         )
-        chemical_potential[mg_index] = mu_mgo
-        chemical_potential[si_index] = mu_sio2
+        chemical_potential[mg_index] = mqm_strength * mu_mgo
+        chemical_potential[si_index] = mqm_strength * mu_sio2
 
     reaction_operator = np.hstack((-nu.T, np.eye(n_complex)))
     D = 1.0 + float(np.sum((S - 1.0) * complex_x))
@@ -1243,13 +1293,16 @@ def _solve_species_pair_active(
         for index, name in enumerate(active_parent_names)
     )
 
-    def evaluate_model(value: np.ndarray) -> tuple[np.ndarray, np.ndarray, float, np.ndarray]:
+    def evaluate_model(
+        value: np.ndarray, mqm_strength: float = 1.0
+    ) -> tuple[np.ndarray, np.ndarray, float, np.ndarray]:
         if interaction is not None:
             return _species_pair_residual_jacobian(
                 value, x_target, nu, lnK, S, interaction, temperature_K
             )
         return _mqm_candidate_residual_jacobian(
-            value, x_target, nu, lnK, S, temperature_K, active_parent_names
+            value, x_target, nu, lnK, S, temperature_K, active_parent_names,
+            mqm_strength,
         )
 
     def in_mqm_gap(species_x: np.ndarray) -> tuple[bool, float, tuple[float, float] | None]:
@@ -1278,6 +1331,39 @@ def _solve_species_pair_active(
             "silica-rich two-liquid field "
             f"(y_Si={y_pool:.8g}, bounds={bounds}, T={temperature_K:.8g} K)"
         )
+
+    def projected_stability_min_eigenvalue(species_x: np.ndarray) -> float:
+        """Return the least projected Gibbs-Hessian eigenvalue for one root."""
+        if n_complex == 0:
+            return float("inf")
+        nullspace = np.vstack((-nu, np.eye(n_complex)))
+        ideal_projected = _R_J_MOL_K * temperature_K * (
+            nullspace.T @ (nullspace / species_x[:, None])
+            - np.outer(np.sum(nullspace, axis=0), np.sum(nullspace, axis=0))
+        )
+        if interaction is not None:
+            wx = interaction @ species_x
+            gex = 0.5 * float(species_x @ wx)
+            ones = np.ones(n_species)
+            excess_hessian = (
+                interaction
+                - np.outer(ones, wx)
+                - np.outer(wx, ones)
+                + 2.0 * gex * np.ones((n_species, n_species))
+            )
+        else:
+            excess_hessian, _gex, _pool_y = _mqm_candidate_excess_hessian(
+                species_x, temperature_K, active_parent_names
+            )
+        projected = ideal_projected + nullspace.T @ excess_hessian @ nullspace
+        # Diagonal congruence preserves inertia while scaling trace-species
+        # directions before the eigenvalue check.
+        diagonal = np.diag(projected)
+        if np.any(diagonal <= 0.0) or not np.all(np.isfinite(diagonal)):
+            return float(np.min(diagonal))
+        scale = 1.0 / np.sqrt(diagonal)
+        equilibrated = projected * scale[:, None] * scale[None, :]
+        return float(np.linalg.eigvalsh(equilibrated)[0])
 
     lower = np.full(n_species, -200.0)
     upper = np.full(n_species, 100.0)
@@ -1365,10 +1451,15 @@ def _solve_species_pair_active(
     best_residual = float("inf")
 
     def run(
-        start: np.ndarray, relative: bool = False, solve_tol: float = tol
+        start: np.ndarray,
+        relative: bool = False,
+        solve_tol: float = tol,
+        mqm_strength: float = 1.0,
     ) -> Any:
         def residual_jac(value: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-            residual, _species, D, jacobian = evaluate_model(value)
+            residual, _species, D, jacobian = evaluate_model(
+                value, mqm_strength
+            )
             if relative:
                 # Scale inventory equations by feed abundance so trace
                 # parents receive the same refinement priority as majors.
@@ -1461,12 +1552,80 @@ def _solve_species_pair_active(
         except (ValueError, FloatingPointError):
             pass
 
+    used_mqm_continuation = False
+    if mqm_candidate is not None and not roots:
+        # Premise: the ideal association root is the lambda=0 solution, while
+        # the candidate residual adds lambda*mu_ex from N_f*gE. Following that
+        # stationary root from lambda=0 to 1 gives a composition-based seed
+        # without changing the published Wu coefficients or final equations.
+        # The same lambda scales gE, both partial potentials, and its Hessian,
+        # preserving their derivative relationship at every continuation stage.
+        strength = 0.0
+        step = 0.25
+        start = ideal_z.copy()
+        continuation_iterations = 0
+        continuation_attempts = 0
+        while strength < 1.0 and continuation_attempts < 32:
+            continuation_attempts += 1
+            next_strength = min(1.0, strength + step)
+            try:
+                solved = run(
+                    start,
+                    relative=True,
+                    solve_tol=solver_tol,
+                    mqm_strength=next_strength,
+                )
+                residual, species_x, D, _jacobian = evaluate_model(
+                    solved.x, next_strength
+                )
+                residual_inf = float(np.linalg.norm(residual, ord=np.inf))
+                relative_inf = (
+                    float(np.linalg.norm(
+                        residual[:n_parent] / (D * x_target), ord=np.inf
+                    ))
+                    if math.isfinite(D) and D > 0.0 else float("inf")
+                )
+                accepted = (
+                    math.isfinite(D) and D > 0.0
+                    and residual_inf <= residual_tol
+                    and relative_inf <= tol
+                    and np.all(np.isfinite(species_x))
+                )
+            except (ValueError, FloatingPointError):
+                accepted = False
+
+            if accepted:
+                strength = next_strength
+                start = solved.x.copy()
+                continuation_iterations += int(solved.nfev)
+                step = min(step * 1.5, 0.5)
+            else:
+                step /= 2.0
+                if step < 1.0 / 128.0:
+                    break
+
+        if strength == 1.0:
+            residual, species_x, D, _jacobian = evaluate_model(start)
+            residual_inf = float(np.linalg.norm(residual, ord=np.inf))
+            residual_l2 = float(np.linalg.norm(residual, ord=2))
+            relative_inf = float(np.linalg.norm(
+                residual[:n_parent] / (D * x_target), ord=np.inf
+            )) if D > 0.0 else float("inf")
+            if (
+                residual_inf <= residual_tol and relative_inf <= tol
+                and np.all(np.isfinite(species_x))
+            ):
+                used_mqm_continuation = True
+                roots.append((
+                    start, species_x, D, continuation_iterations,
+                    residual_inf, residual_l2,
+                    float(np.linalg.norm(start - ideal_z)),
+                ))
+                if residual_inf < best_residual:
+                    best_residual = residual_inf
+                    best_z = start.copy()
+
     if not roots:
-        if mqm_candidate is not None and best_z is not None:
-            _residual, best_species_x, _D, _jacobian = evaluate_model(best_z)
-            inside, y_pool, bounds = in_mqm_gap(best_species_x)
-            if inside:
-                refuse_nonconvex(y_pool, bounds)
         best = min(residual_records, key=lambda item: float(item["residual_inf"])) if residual_records else {}
         raise ImccNonconvergenceError(
             "nonideal mass-action and parent-balance solve did not converge",
@@ -1487,55 +1646,44 @@ def _solve_species_pair_active(
             if binary_join and inside:
                 refuse_nonconvex(y_pool, bounds)
 
-    reference_x = roots[0][1]
-    distinct = [
-        root for root in roots[1:]
-        if float(np.max(np.abs(root[1] - reference_x))) > max(100.0 * tol, 1.0e-8)
-    ]
-    if distinct:
-        raise ImccSpeciesPairMultipleRootsError(
-            "deterministic nonideal starts converged to distinct roots; "
-            "the single-liquid result is refused",
+    root_difference_tol = max(100.0 * tol, 1.0e-8)
+    if mqm_candidate is None:
+        distinct = [
+            root for root in roots[1:]
+            if float(np.max(np.abs(root[1] - roots[0][1])))
+            > root_difference_tol
+        ]
+        if distinct:
+            raise ImccSpeciesPairMultipleRootsError(
+                "deterministic nonideal starts converged to distinct roots; "
+                "the single-liquid result is refused",
+            )
+        root = roots[0]
+    else:
+        distinct_roots = [roots[0]]
+        for candidate_root in roots[1:]:
+            if all(
+                float(np.max(np.abs(candidate_root[1] - known_root[1])))
+                > root_difference_tol
+                for known_root in distinct_roots
+            ):
+                distinct_roots.append(candidate_root)
+        # At fixed feed, global equilibrium is the locally stable root with
+        # minimum Gibbs energy. Parent standard-state terms cancel in this
+        # comparison; the candidate free-pool excess and complex standards do not.
+        root = min(
+            distinct_roots,
+            key=lambda item: _mqm_candidate_gibbs_j_mol(
+                item[1], lnK, S, temperature_K, active_parent_names
+            ),
         )
 
     # Local stability is tested on feasible composition changes only. The
     # active conservation matrix is C=[I, nu], so Z=[-nu; I] is an exact
     # basis for null(C), the speciation changes at fixed analytical feed.
-    root = roots[0]
     root_z, species_x, D, iterations, residual_inf, residual_l2, displacement = root
     if n_complex:
-        nullspace = np.vstack((-nu, np.eye(n_complex)))
-        ideal_projected = _R_J_MOL_K * temperature_K * (
-            nullspace.T @ (nullspace / species_x[:, None])
-            - np.outer(np.sum(nullspace, axis=0), np.sum(nullspace, axis=0))
-        )
-        if interaction is not None:
-            wx = interaction @ species_x
-            gex = 0.5 * float(species_x @ wx)
-            ones = np.ones(n_species)
-            excess_hessian = (
-                interaction
-                - np.outer(ones, wx)
-                - np.outer(wx, ones)
-                + 2.0 * gex * np.ones((n_species, n_species))
-            )
-        else:
-            excess_hessian, _gex, _pool_y = _mqm_candidate_excess_hessian(
-                species_x, temperature_K, active_parent_names
-            )
-        projected = ideal_projected + nullspace.T @ excess_hessian @ nullspace
-        # Equilibrate the reaction coordinates before the eigenvalue check.
-        # Trace species can make the ideal Hessian span many orders of
-        # magnitude; diagonal congruence preserves inertia while preventing
-        # roundoff in a well-conditioned positive direction from appearing
-        # as a negative eigenvalue next to a very large one.
-        diagonal = np.diag(projected)
-        if np.any(diagonal <= 0.0) or not np.all(np.isfinite(diagonal)):
-            min_eigenvalue = float(np.min(diagonal))
-        else:
-            scale = 1.0 / np.sqrt(diagonal)
-            equilibrated = projected * scale[:, None] * scale[None, :]
-            min_eigenvalue = float(np.linalg.eigvalsh(equilibrated)[0])
+        min_eigenvalue = projected_stability_min_eigenvalue(species_x)
         stability_tolerance = (
             100.0 * np.finfo(float).eps * max(1, n_species)
         )
@@ -1563,7 +1711,10 @@ def _solve_species_pair_active(
         residual_inf,
         residual_l2,
         displacement,
-        "species-pair-multistart" if interaction is not None else "mqm-candidate-multistart",
+        "species-pair-multistart" if interaction is not None else (
+            "mqm-candidate-continuation"
+            if used_mqm_continuation else "mqm-candidate-multistart"
+        ),
         0,
     )
 
