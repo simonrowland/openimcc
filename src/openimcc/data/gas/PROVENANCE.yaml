@@ -139,7 +139,7 @@ sio_atct_candidate:
     sha256: 913e489cb721fedd4235da10ff6970d017b2dcfff730769423d3069750465b4f
   source:
     citation: Active Thermochemical Tables, version 1.222, Oxosilylene SiO(g)
-    source_url: https://atct.anl.gov/Thermochemical%20Data/version%201.222/reaction/?c1=-1&c2=1&species_number%5B%5D=2181&species_number%5B%5D=559
+    source_url: https://atct.anl.gov/Thermochemical%20Data/version%201.222/species/?species_number=559
     formation_enthalpy_298_kJ_mol: -97.20
     uncertainty_kJ_mol: 0.54
   retained_thermal_source:
@@ -3233,6 +3233,15 @@ candidate_condensate_files:
     load_with: load_gas_datapack(gas_path=..., oxide_path=...)
 
 candidate_gas_files:
+  - file: gas-shomate-sio-atct-candidate.csv
+    status: opt_in_sio_atct_candidate
+    sha256: 913e489cb721fedd4235da10ff6970d017b2dcfff730769423d3069750465b4f
+    source: >-
+      Identical to the default gas table except SiO(g), whose 298.15 K
+      formation enthalpy is moved from JANAF O-012 (-100.416 kJ/mol) to the
+      Active Thermochemical Tables v1.222 value (-97.20 +/- 0.54 kJ/mol), with
+      the JANAF thermal functions retained (constant +3216 J/mol in G(T)).
+    load_with: load_gas_datapack(gas_path=..., oxide_path=...)
   - file: gas-shomate-hight-candidate-v2.csv
     status: opt_in_high_temperature_candidate
     sha256: 72fdc5614289e666234d12e928f71e0ef3ba2cc988b85d1af9068415f73b4032
