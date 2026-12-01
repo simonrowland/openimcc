@@ -1144,10 +1144,16 @@ def test_migration_reproduces_committed_outputs_from_baseline(tmp_path: Path) ->
                     normalized["fit_residual"] = {**fit}
                     normalized["fit_residual"].pop("temperature_range", None)
             if "accuracy_band.value" in exempted_fields:
-                band = normalized.get("accuracy_band")
-                if isinstance(band, dict):
-                    normalized["accuracy_band"] = {**band}
-                    normalized["accuracy_band"].pop("value", None)
+                if migrated_row.get("accuracy_band") is None:
+                    # A band added after the migration baseline has no
+                    # baseline members to match; its pinned value is checked
+                    # exactly above, so drop the whole band from both rows.
+                    normalized.pop("accuracy_band", None)
+                else:
+                    band = normalized.get("accuracy_band")
+                    if isinstance(band, dict):
+                        normalized["accuracy_band"] = {**band}
+                        normalized["accuracy_band"].pop("value", None)
             for field in (
                 "table_id", "source_table_id", "runtime_ref", "source_path",
                 "source_sha256", "upstream_source_sha256", "source_data",
