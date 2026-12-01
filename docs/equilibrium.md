@@ -77,6 +77,13 @@ set or to supply CrystalCandidate values for a synthetic system. Restricted
 sets are explicitly labelled and cannot support an unrestricted stability
 claim.
 
+The database also omits spinel solid solutions. When MgO and FeO coexist with
+Al2O3 or Cr2O3, the missing-phase list includes `spinel_solid_solution` and
+the result remains `DEPENDS`; MgAl2O4 and hercynite line compounds do not make
+that bulk's phase assemblage complete. On an Sr-bearing pack, any positive
+SrO bulk similarly adds `sr_bearing_crystals` to the missing-phase list until
+Sr-bearing crystal Gibbs functions are available.
+
 For MgAl2O4, the sources remain separate on the shared 1323–2408 K range.
 The existing Berman fusion function is 5.677–9.326 kJ/mol above the Barin
 Hess-cycle fusion values over the combined source-node grid. Barin's crystal

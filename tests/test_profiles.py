@@ -97,7 +97,7 @@ def test_sr_candidate_profile_evaluates_full_parent_basis_and_sr_gas() -> None:
     profile = load_profile("sr-candidate")
     assert profile.melt_pack.parent_oxides[-1] == "SrO"
     assert len(profile.melt_pack.kernel_datapack.reactions) == 44
-    for temperature in (1700.0, 2400.0):
+    for temperature in (1873.0, 2073.0):
         for composition in (
             {"SrO": 1.0},
             {"SrO": 0.5, "Al2O3": 0.5},
@@ -293,19 +293,22 @@ def test_silicate_candidate_v2_refits_only_the_two_mg_associate_intercepts() -> 
     (
         {"SrO": 50.0, "Al2O3": 50.0},
         {"SrO": 100.0},
+        {"SrO": 30.0, "Al2O3": 30.0, "SiO2": 40.0},
     ),
 )
 @pytest.mark.parametrize("profile_name", ("sr-candidate", "renamed-candidate"))
+@pytest.mark.parametrize("temperature", (1873.0, 2000.0, 2073.0))
 def test_sr_candidate_gas_composition_matches_candidate_melt_activities(
     composition: dict[str, float],
     profile_name: str,
+    temperature: float,
 ) -> None:
     profile = load_profile("sr-candidate")
     if profile_name != profile.name:
         profile = replace(profile, name=profile_name)
     melt = evaluate(
         composition,
-        2000.0,
+        temperature,
         profile=profile,
         basis_type="wt",
         allow_out_of_envelope=True,
@@ -314,11 +317,11 @@ def test_sr_candidate_gas_composition_matches_candidate_melt_activities(
         name: melt.activity(name) for name in melt.parent_oxides
     }
     by_activity = evaluate_gas(
-        activities, 2000.0, 1e-10, profile=profile
+        activities, temperature, 1e-10, profile=profile
     )
     by_composition = evaluate_gas(
         {},
-        2000.0,
+        temperature,
         1e-10,
         profile=profile,
         composition_wt_pct=composition,
@@ -328,7 +331,7 @@ def test_sr_candidate_gas_composition_matches_candidate_melt_activities(
     assert by_composition["Sr"] == pytest.approx(
         by_activity["Sr"], rel=1e-12, abs=0.0
     )
-    if composition == {"SrO": 50.0, "Al2O3": 50.0}:
+    if composition == {"SrO": 50.0, "Al2O3": 50.0} and temperature == 2000.0:
         assert by_composition["Sr"] == pytest.approx(7.488e-6, rel=1e-3)
 
 

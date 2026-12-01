@@ -57,6 +57,7 @@ phase_state_contract_version = 1
 _MISSING_PHASE_COMPONENTS = {
     "CA6": frozenset(("CaO", "Al2O3")),
     "beta-alumina": frozenset(("Na2O", "Al2O3")),
+    "sr_bearing_crystals": frozenset(("SrO",)),
 }
 
 # Each named tolerance applies to a different physical/numerical certificate.
@@ -3439,6 +3440,14 @@ def _equilibrate_one(
             phase for phase, components in _MISSING_PHASE_COMPONENTS.items()
             if components <= present_components
         )
+        # The candidate database has spinel line compounds but no Mg-Fe
+        # spinel solid-solution model; chromia can occupy the trivalent site
+        # alongside alumina in that solution.
+        if (
+            {"MgO", "FeO"} <= present_components
+            and present_components & {"Al2O3", "Cr2O3"}
+        ):
+            missing_set.add("spinel_solid_solution")
     missing = tuple(sorted(missing_set))
 
     from openimcc import gas as gas_module

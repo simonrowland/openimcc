@@ -472,25 +472,19 @@ def test_json_is_accepted_before_or_after_the_subcommand(capsys):
     assert leading == trailing
 
 
-def test_out_of_envelope_refuses_then_answers_with_the_flag_visible(capsys):
-    """Composition envelope, the sibling of the temperature-domain case above.
-
-    The flag half is the point: the mandate's posture is predict AND flag, so
-    an allowed out-of-envelope answer must carry its notice. Text mode was
-    printing a clean-looking result with nothing to distinguish it.
-    """
+def test_sparse_out_of_envelope_answers_by_default_with_the_flag_visible(capsys):
+    """Sparse high-alkali input is available by default and stays labelled."""
     argv = ["solve", "--pack", str(PACK), "--temperature", T_IN_DOMAIN,
             "--basis-type", "wt", *_OUT_OF_ENVELOPE]
 
-    assert cli.main([*argv, "--json"]) == cli.EXIT_REFUSED
-    refusal = json.loads(capsys.readouterr().out)
-    assert refusal["code"] == "imcc_composition_outside_validated_envelope"
-
-    assert cli.main([*argv, "--allow-out-of-envelope", "--json"]) == cli.EXIT_OK
+    assert cli.main([*argv, "--json"]) == cli.EXIT_OK
     payload = json.loads(capsys.readouterr().out)
     assert payload["labels"]["envelope_status"] == "outside_validated"
+    assert cli.main([*argv, "--allow-out-of-envelope", "--json"]) == cli.EXIT_OK
+    allowed = json.loads(capsys.readouterr().out)
+    assert allowed["labels"]["envelope_status"] == "outside_validated"
 
-    assert cli.main([*argv, "--allow-out-of-envelope"]) == cli.EXIT_OK
+    assert cli.main(argv) == cli.EXIT_OK
     assert "OUTSIDE VALIDATED COMPOSITION ENVELOPE" in capsys.readouterr().out
 
 

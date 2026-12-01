@@ -2734,8 +2734,10 @@ def evaluate(
         If ``True``, evaluate outside declared T domains and mark the result
         as extrapolated.
     allow_out_of_envelope:
-        If ``True``, evaluate outside the validated Tier-A composition
-        envelope and mark the result ``outside_validated``.
+        If ``True``, permit a full-basis composition outside the validated
+        Tier-A composition envelope. Sparse inputs using only a subset of the
+        canonical eight oxides are evaluated by default and remain marked
+        ``outside_validated``.
     tol:
         Positive, dimensionless maximum relative parent-inventory error
         accepted at the kernel's final certificate. For each positive parent,
@@ -3044,7 +3046,30 @@ def evaluate(
         )
     x_me2o = alkali_mol / canonical_oxide_mol
     outside_validated_envelope = x_me2o > 0.5 * (1.0 + _ENVELOPE_RELATIVE_SLACK)
-    if outside_validated_envelope and not allow_out_of_envelope:
+    present_envelope_oxides = sum(
+        float(vector[parent_oxides.index(name)]) > 0.0
+        for name in envelope_parent_oxides
+    )
+    has_active_nondefault_parent = any(
+        name not in _EXPECTED_PARENT_OXIDES
+        and float(vector[parent_oxides.index(name)]) > 0.0
+        for name in parent_oxides
+    )
+    # Keep the historical envelope refusal for full-basis analyses, extension
+    # parents, other nondefault parents, trace components, and the nonconvex
+    # MQM candidate. A sparse subset of the ordinary eight-oxide basis can be
+    # solved.
+    sparse_in_basis = (
+        present_envelope_oxides < len(envelope_parent_oxides)
+        and not has_active_nondefault_parent
+        and not trace_moles
+        and kernel_pack.mqm_candidate is None
+    )
+    if (
+        outside_validated_envelope
+        and not sparse_in_basis
+        and not allow_out_of_envelope
+    ):
         raise ImccCompositionOutsideValidatedEnvelopeError(
             f"X_Me2O={x_me2o:.12g} exceeds validated bound 0.5"
         )

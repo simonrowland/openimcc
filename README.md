@@ -1205,11 +1205,13 @@ pressure-model evaluation count. The inert-cell caveat above still applies.
 | `1` | usage error — you called it wrong |
 | `2` | **typed refusal** — the model declined, with a machine-readable code |
 
-A refusal is a *result*, not a crash. Out-of-domain temperature, a composition
-outside the validated envelope, and a malformed pack each produce a distinct
-code on exit 2. Pass `--allow-extrapolation` or `--allow-out-of-envelope` to
-turn a refusal into an answer, and the answer is **flagged** — never silently
-extrapolated.
+A refusal is a *result*, not a crash. Out-of-domain temperature, a full-basis
+composition outside the validated envelope, and a malformed pack each produce
+a distinct code on exit 2. Sparse high-alkali inputs made only from a subset
+of the canonical oxide basis are evaluated by default and marked outside the
+envelope. Pass `--allow-extrapolation` or `--allow-out-of-envelope` to turn the
+corresponding refusal into an answer, and the answer is **flagged** — never
+silently extrapolated.
 
 `ImccTraceLimitExceededError` identifies rejected trace inputs with
 `components`, `fractions` (mole fractions over the complete mixture),

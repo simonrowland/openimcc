@@ -1117,6 +1117,45 @@ def test_default_anorthite_case_excludes_zero_bulk_phases():
     )
 
 
+def test_mg_fe_spinel_solid_solution_is_a_typed_missing_phase_gap():
+    result = equilibrate(
+        {"MgO": 1.0, "FeO": 1.0, "Al2O3": 2.0}, 1800.0,
+    )
+
+    assert result.refusal is not None
+    assert result.refusal.code == "missing_phase_data"
+    assert result.labels.validity == "DEPENDS"
+    missing = set(result.receipt.solver["missing_candidate_phase_ids"])
+    assert "spinel_solid_solution" in missing
+    assert result.labels.coverage["spinel_solid_solution"] == "missing_phase_data"
+
+
+@pytest.mark.parametrize(
+    "bulk",
+    (
+        {"SrO": 1.0},
+        {"SrO": 1.0, "Al2O3": 1.0},
+        {"SrO": 0.3, "Al2O3": 0.3, "SiO2": 0.4},
+    ),
+)
+@pytest.mark.parametrize("temperature", (1873.0, 2073.0))
+def test_sr_candidate_equilibrium_reports_missing_crystal_data(
+    bulk: dict[str, float], temperature: float,
+):
+    from openimcc.profiles import load_profile
+
+    profile = load_profile("sr-candidate")
+    result = equilibrate(bulk, temperature, pack=profile.melt_pack)
+
+    assert result.refusal is not None
+    assert result.refusal.code == "missing_phase_data"
+    assert result.labels.validity == "DEPENDS"
+    assert result.liquid_mass_fraction is not None
+    missing = set(result.receipt.solver["missing_candidate_phase_ids"])
+    assert "sr_bearing_crystals" in missing
+    assert result.labels.coverage["sr_bearing_crystals"] == "missing_phase_data"
+
+
 def test_default_barin_candidate_keeps_published_fitted_authority():
     result = equilibrate(
         {"CaO": 1.0, "Al2O3": 1.0, "SiO2": 2.0}, 1800.0,

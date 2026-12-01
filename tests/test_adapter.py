@@ -738,13 +738,66 @@ def test_mol_basis_with_declared_basis() -> None:
     assert np.isclose(result.parent_mol.sum(), 1.0, rtol=1.0e-12)
 
 
-def test_refusal_composition_outside_validated_envelope() -> None:
+def test_sparse_composition_outside_validated_envelope_evaluates() -> None:
     pack = load_datapack(DATAPACK_PATH)
+    composition = _make_alkali_composition(pack, 0.51)
+    default = evaluate(composition, 2500.0, pack)
+    opted_in = evaluate(
+        composition, 2500.0, pack, allow_out_of_envelope=True
+    )
+
+    assert default.labels.envelope_status == "outside_validated"
+    assert opted_in.labels.envelope_status == "outside_validated"
+    for field in ("parent_activity", "parent_gamma", "complex_x", "species_x"):
+        assert getattr(default, field).tobytes() == getattr(opted_in, field).tobytes()
+    assert default.D == opted_in.D
+
+
+def test_full_basis_composition_outside_validated_envelope_still_refuses() -> None:
+    pack = load_datapack(DATAPACK_PATH)
+    composition = {
+        name: (0.51 if name == "Na2O" else 0.49 / 7.0)
+        for name in pack.parent_oxides
+    }
     with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError) as exc:
-        evaluate(_make_alkali_composition(pack, 0.51), 2500.0, pack)
+        evaluate(composition, 2500.0, pack)
     assert exc.value.code == "imcc_composition_outside_validated_envelope"
-    assert "X_Me2O=0.51" in str(exc.value)
+    assert "X_Me2O=" in str(exc.value)
     assert "bound 0.5" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("composition", "envelope_status"),
+    (
+        ({"SiO2": 1.0}, "inside"),
+        ({"MgO": 1.0}, "inside"),
+        ({"CaO": 1.0}, "inside"),
+        ({"Al2O3": 1.0}, "inside"),
+        ({"FeO": 1.0}, "inside"),
+        ({"TiO2": 1.0}, "inside"),
+        ({"Na2O": 1.0}, "outside_validated"),
+        ({"K2O": 1.0}, "outside_validated"),
+        ({"MgO": 1.0, "SiO2": 1.0}, "inside"),
+        ({"CaO": 1.0, "SiO2": 1.0}, "inside"),
+        ({"Al2O3": 1.0, "SiO2": 1.0}, "inside"),
+        ({"CaO": 1.0, "Al2O3": 1.0}, "inside"),
+        ({"MgO": 1.0, "Al2O3": 1.0}, "inside"),
+    ),
+)
+@pytest.mark.parametrize("temperature", (1873.0, 2073.0))
+def test_pure_oxide_and_binary_inputs_are_stable_with_envelope_option(
+    composition: dict[str, float], envelope_status: str, temperature: float,
+) -> None:
+    default = evaluate(composition, temperature)
+    opted_in = evaluate(
+        composition, temperature, allow_out_of_envelope=True
+    )
+
+    assert default.labels.envelope_status == envelope_status
+    assert opted_in.labels.envelope_status == envelope_status
+    for field in ("parent_activity", "parent_gamma", "complex_x", "species_x"):
+        assert getattr(default, field).tobytes() == getattr(opted_in, field).tobytes()
+    assert default.D == opted_in.D
 
 
 def test_composition_envelope_boundary_is_inside() -> None:
@@ -784,9 +837,10 @@ def test_refusal_ferric_input_in_composition() -> None:
 
 def test_refusal_component_outside_domain_in_composition() -> None:
     pack = load_datapack(DATAPACK_PATH)
-    composition = {"SiO2": 1.0, "P2O5": 0.1}
-    with pytest.raises(ImccComponentOutsideDomainError):
+    composition = {"SiO2": 1.0, "ZrO2": 0.1}
+    with pytest.raises(ImccComponentOutsideDomainError) as exc:
         evaluate(composition, 2500.0, pack)
+    assert exc.value.code == "imcc_component_outside_domain"
 
 
 def test_refusal_composition_incomplete_basis_mismatch() -> None:
