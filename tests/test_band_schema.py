@@ -1148,7 +1148,10 @@ def test_migration_reproduces_committed_outputs_from_baseline(tmp_path: Path) ->
                     # A band added after the migration baseline has no
                     # baseline members to match; its pinned value is checked
                     # exactly above, so drop the whole band from both rows.
+                    # Adding a source-uncertainty band also replaces the
+                    # row's fit-only band basis, so that goes with it.
                     normalized.pop("accuracy_band", None)
+                    normalized.pop("band_basis", None)
                 else:
                     band = normalized.get("accuracy_band")
                     if isinstance(band, dict):
