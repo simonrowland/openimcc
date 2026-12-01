@@ -496,7 +496,8 @@ exit codes:
   composition outside the validated envelope and a malformed datapack each
   carry their own code. Use --json to read it as
   {"status": "refused", "code": ...}. Sparse subsets of the canonical
-  eight-oxide basis are evaluated by default and flagged outside the envelope.
+  eight-oxide basis are evaluated by default; they are flagged outside the
+  envelope only when the alkali fraction X(Me2O) exceeds 0.5.
   --allow-extrapolation and --allow-out-of-envelope turn their corresponding
   refusals into flagged answers.
 

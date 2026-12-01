@@ -2736,8 +2736,8 @@ def evaluate(
     allow_out_of_envelope:
         If ``True``, permit a full-basis composition outside the validated
         Tier-A composition envelope. Sparse inputs using only a subset of the
-        canonical eight oxides are evaluated by default and remain marked
-        ``outside_validated``.
+        canonical eight oxides are evaluated by default; they are marked
+        ``outside_validated`` only when X(Me2O) exceeds 0.5.
     tol:
         Positive, dimensionless maximum relative parent-inventory error
         accepted at the kernel's final certificate. For each positive parent,

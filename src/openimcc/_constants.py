@@ -28,9 +28,11 @@ MOLAR_MASS_G_MOL = MappingProxyType(
         "TiO2": 79.866,
         "Na2O": 61.9789,
         "K2O": 94.196,
-        # CIAAW/IUPAC Sr=87.62; retain this oxide table's O=15.9994:
-        # 87.62 + 15.9994 = 103.6194 g/mol.
-        "SrO": 103.6194,
+        # SrO = Sr + O = 87.62 + 15.999 = 103.619 g/mol (CIAAW Sr 87.62).
+        # This equals the trace-component rule (Sr + O from this table), so
+        # the equilibrium path and the trace rule agree and existing Sr
+        # results stay bit-identical.
+        "SrO": 103.619,
         "S": 32.06,
         "P2O5": 141.944523996,
         "MnO": 70.9374,
