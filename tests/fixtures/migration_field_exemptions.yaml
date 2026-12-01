@@ -4891,6 +4891,11 @@ field_exemptions:
       fit_residual.value:
         max_residual_J_per_mol: 0.959601576207206
         max_residual_log10_K: 5.72482116476475e-05
+      accuracy_band.value:
+        kind: JANAF_printed_formation_enthalpy_298_uncertainty
+        values_J_per_mol:
+          500: 8400
+          1500: 8400
   - row_key:
     - gas
     - SiO(g)
@@ -4903,6 +4908,11 @@ field_exemptions:
       fit_residual.value:
         max_residual_J_per_mol: 1.4271070829127
         max_residual_log10_K: 2.98171876966412e-05
+      accuracy_band.value:
+        kind: JANAF_printed_formation_enthalpy_298_uncertainty
+        values_J_per_mol:
+          1500: 8400
+          3000: 8400
   - row_key:
     - gas
     - SiO2(g)
