@@ -3047,7 +3047,8 @@ def evaluate(
     x_me2o = alkali_mol / canonical_oxide_mol
     outside_validated_envelope = x_me2o > 0.5 * (1.0 + _ENVELOPE_RELATIVE_SLACK)
     present_default_basis_oxides = sum(
-        float(vector[parent_oxides.index(name)]) > 0.0
+        name in parent_oxides
+        and float(vector[parent_oxides.index(name)]) > 0.0
         for name in _EXPECTED_PARENT_OXIDES
     )
     has_active_nondefault_parent = any(

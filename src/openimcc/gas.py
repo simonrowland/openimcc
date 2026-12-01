@@ -4264,7 +4264,9 @@ def evaluate_gas(
                 allow_extrapolation=True,
                 allow_out_of_envelope=True,
             )
-            envelope_status = melt_result.labels.envelope_status
+            envelope_status = getattr(
+                getattr(melt_result, "labels", None), "envelope_status", None
+            )
             if profile_added_melt_parents:
                 act.update(
                     {

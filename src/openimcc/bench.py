@@ -781,6 +781,31 @@ def _evaluate_imcc(
 ) -> tuple[str, dict[str, float], dict[str, float], str, str | None, tuple[str, ...]]:
     """Return status, values, reason, and a visible physics-domain flag."""
 
+    def envelope_flag(result: Any) -> str | None:
+        if (
+            getattr(getattr(result, "labels", None), "envelope_status", None)
+            != "outside_validated"
+        ):
+            return None
+        parent_moles = dict(
+            zip(result.parent_oxides, result.parent_mol, strict=True)
+        )
+        alkali_mol = sum(
+            float(parent_moles[name])
+            for name in ("Na2O", "K2O")
+            if name in parent_moles
+        )
+        extension_parents = set(engine.pack.extension_parents)
+        canonical_oxide_mol = sum(
+            float(parent_moles[name])
+            for name in result.parent_oxides
+            if name not in extension_parents
+        )
+        if canonical_oxide_mol <= 0.0:
+            return "envelope: outside validated composition envelope"
+        x_me2o = alkali_mol / canonical_oxide_mol
+        return f"envelope: X_Me2O={x_me2o:.12g} exceeds validated bound 0.5"
+
     def maps(result: Any) -> tuple[dict[str, float], dict[str, float]]:
         activities = {
             oxide: float(value)
@@ -866,6 +891,12 @@ def _evaluate_imcc(
             return "not_converged", {}, {}, _reason_line(retry_exc), domain_flag, ()
         except ImccRefusal as retry_exc:
             return "refused", {}, {}, _reason_line(retry_exc), domain_flag, ()
+        if envelope_refusal is None:
+            sparse_envelope_flag = envelope_flag(result)
+            if sparse_envelope_flag is not None:
+                domain_flag = "; ".join(
+                    flag for flag in (domain_flag, sparse_envelope_flag) if flag
+                )
         activities, gammas = maps(result)
         return "ok", activities, gammas, "", domain_flag, tuple(result.labels.notices)
     except (
@@ -879,7 +910,14 @@ def _evaluate_imcc(
     except ImccRefusal as exc:
         return "refused", {}, {}, _reason_line(exc), None, ()
     activities, gammas = maps(result)
-    return "ok", activities, gammas, "", None, tuple(result.labels.notices)
+    return (
+        "ok",
+        activities,
+        gammas,
+        "",
+        envelope_flag(result),
+        tuple(result.labels.notices),
+    )
 
 
 def _prediction_for_point(
