@@ -1636,13 +1636,20 @@ def _table_artifact(
             row_role = "anchor" if ref.startswith("LFS[") else role
             if row_role != "anchor" and construction not in ("", "none"):
                 row_role = _role_from_evidence(construction)
-            _add_citation(
-                record,
-                ref,
-                row_role,
-                mapper,
-                citation_key=ref,
-            )
+            if (
+                identity == "gas-shomate-sio-atct-candidate-v1"
+                and species == "SiO(g)"
+            ):
+                _add_citation(record, ref, "selected", mapper, citation_key=ref)
+                _add_citation(record, "O-012", "fitted", mapper)
+            else:
+                _add_citation(
+                    record,
+                    ref,
+                    row_role,
+                    mapper,
+                    citation_key=ref,
+                )
             for key in ("source_label", "table_id"):
                 value = source_row.get(key, "").strip()
                 if value and value.casefold() != "none" and value != ref:
@@ -2406,6 +2413,10 @@ def build() -> dict[str, Any]:
         gas_path=DATA / "gas/gas-shomate-default-v1.csv",
         oxide_path=DATA / "gas/condensate-default-v1.csv",
     )
+    sio_atct_gas_pack = load_gas_datapack(
+        gas_path=DATA / "gas/gas-shomate-sio-atct-candidate.csv",
+        oxide_path=DATA / "gas/condensate-default-v1.csv",
+    )
     melt_artifact = _melt_artifact(
         mapper, profile.melt_pack.binding_digest or "", sidecar
     )
@@ -2425,6 +2436,14 @@ def build() -> dict[str, Any]:
             role="fitted",
             mapper=mapper,
             runtime_digest=profile.gas_datapack.gas_table_digest,
+            sidecar=sidecar,
+        ),
+        _table_artifact(
+            relative_file="gas/gas-shomate-sio-atct-candidate.csv",
+            identity="gas-shomate-sio-atct-candidate-v1",
+            role="fitted",
+            mapper=mapper,
+            runtime_digest=sio_atct_gas_pack.gas_table_digest,
             sidecar=sidecar,
         ),
         _table_artifact(

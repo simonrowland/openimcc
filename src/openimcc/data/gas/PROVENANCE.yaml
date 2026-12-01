@@ -129,6 +129,29 @@ high_temperature_candidate_v2:
       Na2O(l): [rough; no paired source comparison above 3000 K, unavailable, unavailable]
       K2O(l): [rough; no paired source comparison above 3000 K, unavailable, unavailable]
     load_with: load_gas_datapack(gas_path=..., oxide_path=...)
+sio_atct_candidate:
+  opt_in: >-
+    Load gas-shomate-sio-atct-candidate.csv with condensate-default-v1.csv
+    using load_gas_datapack(gas_path=..., oxide_path=...). The packaged gas
+    default and its outputs are unchanged.
+  gas_file:
+    file: gas-shomate-sio-atct-candidate.csv
+    sha256: 913e489cb721fedd4235da10ff6970d017b2dcfff730769423d3069750465b4f
+  source:
+    citation: Active Thermochemical Tables, version 1.222, Oxosilylene SiO(g)
+    source_url: https://atct.anl.gov/Thermochemical%20Data/version%201.222/reaction/?c1=-1&c2=1&species_number%5B%5D=2181&species_number%5B%5D=559
+    formation_enthalpy_298_kJ_mol: -97.20
+    uncertainty_kJ_mol: 0.54
+  retained_thermal_source:
+    citation: Chase, M. W. Jr. (1998), NIST-JANAF O-012
+    formation_enthalpy_298_kJ_mol: -100.416
+    printed_uncertainty_kJ_mol: 8.4
+  construction: >-
+    Both SiO(g) Shomate intervals retain JANAF O-012 A-E and entropy G. The
+    enthalpy difference is -97.20 - (-100.416) = +3.216 kJ/mol; add it to F,
+    the Shomate enthalpy integration constant. Since G(T)=1000*H_app(T)-T*S(T),
+    this shifts SiO(g) G(T) by +3216 J/mol at every temperature without changing
+    Cp(T) or S(T). Every other gas row is copied from gas-shomate-default-v2.csv.
 source_notes:
   lamoreaux_1987:
     numeric_transcription: data-src/lh87/lh87.yaml

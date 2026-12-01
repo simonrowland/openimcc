@@ -68,6 +68,14 @@ Sources:
 - Eriksson, Wu, Blander & Pelton (1994), *Canadian Metallurgical Quarterly* 33, 13–21 ([doi:10.1179/cmq.1994.33.1.13](https://doi.org/10.1179/cmq.1994.33.1.13)).
 - Gurvich, Veyts & Alcock (1991), *Thermodynamic Properties of Individual Substances*, 4th ed., vol. 2 (part 1 p. 247; part 2 p. 227) for SiO(g); and the Active Thermochemical Tables v1.222 SiO(g) record, with method from Ruscic et al. (2004), *Journal of Physical Chemistry A* 108, 9979–9997 ([doi:10.1021/jp047912y](https://doi.org/10.1021/jp047912y)) for the ATcT method.
 
+## Opt-in ATcT SiO(g) gas candidate
+
+`gas-shomate-sio-atct-candidate.csv` changes only SiO(g), using the ATcT v1.222
+298.15 K formation enthalpy of −97.20 kJ/mol while retaining JANAF O-012's
+thermal functions. Select it with
+`load_gas_datapack(gas_path=..., oxide_path=...)`, passing this gas CSV and
+`condensate-default-v1.csv`; the default gas table and outputs remain unchanged.
+
 ## Input tiers and provenance
 
 `data-src/liquid-from-solid-inputs.json` stores each selected value, tier,

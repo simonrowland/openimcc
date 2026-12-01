@@ -181,6 +181,7 @@ def _expected_row_ids(artifact: dict) -> set[str]:
     if file in {
         "gas/gas-shomate-default-v1.csv",
         "gas/gas-shomate-default-v2.csv",
+        "gas/gas-shomate-sio-atct-candidate.csv",
         "gas/condensate-default-v1.csv",
     }:
         rows = csv.DictReader(path.read_text(encoding="utf-8").splitlines())
@@ -264,7 +265,7 @@ def test_default_artifacts_match_the_loaded_package_data() -> None:
     profile = load_profile("openimcc")
 
     assert manifest["schema"] == "openimcc-coefficient-ancestry.v1"
-    assert len(entries) == 46
+    assert len(entries) == 47
     for entry in entries:
         raw = resources.files("openimcc").joinpath(*entry["file"].split("/")).read_bytes()
         assert hashlib.sha256(raw).hexdigest() == entry["digest"]
@@ -276,6 +277,22 @@ def test_default_artifacts_match_the_loaded_package_data() -> None:
 
     gas = _artifact(entries, "gas-shomate-default-v2")
     assert gas["runtime_digest"] == profile.gas_datapack.gas_table_digest
+
+    sio_atct = _artifact(entries, "gas-shomate-sio-atct-candidate-v1")
+    assert sio_atct["counts"]["rows"] == gas["counts"]["rows"]
+    sio_rows = [row for row in sio_atct["rows"] if row["label"] == "SiO(g)"]
+    assert len(sio_rows) == 2
+    assert all(
+        any(
+            source["work_id"] == "janaf-4th" and source["role"] == "fitted"
+            for source in row["sources"]
+        )
+        for row in sio_rows
+    )
+    assert sum(
+        item["citation"] == "ATcT-v1.222-SiO"
+        for item in sio_atct["unmapped"]
+    ) == 2
 
     historical_gas = _artifact(entries, "gas-shomate-default-v1")
     assert historical_gas["runtime_digest"] == (

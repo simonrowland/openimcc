@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### ATcT SiO(g) gas candidate
+
+- Added the opt-in `gas-shomate-sio-atct-candidate.csv`, which uses the ATcT
+  v1.222 SiO(g) formation enthalpy (−97.20 ± 0.54 kJ/mol) with JANAF O-012
+  thermal functions unchanged. The default gas table remains unchanged.
+
 ### Melt-model known limits
 
 - Documented the ideal-mixing stoichiometric ceiling on default-model silica

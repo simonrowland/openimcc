@@ -1,6 +1,7 @@
 {
   "schema_version": "openimcc-gas-formation-enthalpy-298.v1",
   "rows": {
+    "ATcT-v1.222-SiO": {"formation_enthalpy_298_kJ_mol": -97.20, "source_locator": "ATcT v1.222, Oxosilylene SiO(g), 298.15 K selected enthalpy of formation", "source_url": "https://atct.anl.gov/Thermochemical%20Data/version%201.222/reaction/?c1=-1&c2=1&species_number%5B%5D=2181&species_number%5B%5D=559", "uncertainty_kJ_mol": 0.54, "thermal_function_source_id": "O-012"},
     "Al-005": {"formation_enthalpy_298_kJ_mol": 329.699, "source_locator": "JANAF table Al-005, 298.15 K row, delta-f H", "source_url": "https://janaf.nist.gov/tables/Al-005.html"},
     "Al-007": {"formation_enthalpy_298_kJ_mol": 280.79, "source_locator": "JANAF table Al-007.txt, 298.15 K row, delta-f H (kJ/mol)", "source_url": "https://janaf.nist.gov/tables/Al-007.txt"},
     "Al-074": {"formation_enthalpy_298_kJ_mol": 66.944, "source_locator": "JANAF table Al-074, 298.15 K row, delta-f H", "source_url": "https://janaf.nist.gov/tables/Al-074.html"},

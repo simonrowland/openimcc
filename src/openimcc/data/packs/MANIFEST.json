@@ -1025,6 +1025,15 @@
       "sha256": "a33a26b6bfe9a6e6a914a4acd83f45c7d63c20624fd8380b4ece6d9851c22be1"
     },
     {
+      "bytes": 270359,
+      "file": "gas-shomate-sio-atct-candidate.csv",
+      "kind": "gas",
+      "n_rows": 1200,
+      "not_default_reason": "ATcT SiO(g) formation-enthalpy candidate remains opt-in.",
+      "role": "opt-in",
+      "sha256": "913e489cb721fedd4235da10ff6970d017b2dcfff730769423d3069750465b4f"
+    },
+    {
       "bytes": 154486,
       "file": "gas-shomate-standard-state-candidate.csv",
       "kind": "gas",
