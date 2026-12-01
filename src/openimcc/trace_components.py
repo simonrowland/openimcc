@@ -145,7 +145,7 @@ _TRACE_COMPONENT_RULES = MappingProxyType(
             review_gamma_element="Mo",
         ),
         "SrO": TraceComponentRule(
-            MOLAR_MASS_G_MOL["Sr"] + _O_MASS, 1,
+            MOLAR_MASS_G_MOL["SrO"], 1,
             "one monoxide unit can bind at most one major-oxide unit", "redox_associates",
             trace_class="basic_monoxide",
             trace_class_reason="SrO is a basic alkaline-earth monoxide",

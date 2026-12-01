@@ -77,10 +77,12 @@ set or to supply CrystalCandidate values for a synthetic system. Restricted
 sets are explicitly labelled and cannot support an unrestricted stability
 claim.
 
-The database also omits spinel solid solutions. When MgO and FeO coexist with
-Al2O3 or Cr2O3, the missing-phase list includes `spinel_solid_solution` and
-the result remains `DEPENDS`; MgAl2O4 and hercynite line compounds do not make
-that bulk's phase assemblage complete. On an Sr-bearing pack, any positive
+The database also omits spinel solid solutions. When MgO, FeO, and Al2O3
+coexist, the missing-phase list includes `spinel_solid_solution` and the
+result remains `DEPENDS`; MgAl2O4 and hercynite line compounds do not make
+that bulk's phase assemblage complete. Cr2O3 is not accepted by the current
+equilibrium bulk parser, so chromia-bearing spinel compositions do not trigger
+this gap. On an Sr-bearing pack, any positive
 SrO bulk similarly adds `sr_bearing_crystals` to the missing-phase list until
 Sr-bearing crystal Gibbs functions are available.
 

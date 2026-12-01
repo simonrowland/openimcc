@@ -3441,11 +3441,10 @@ def _equilibrate_one(
             if components <= present_components
         )
         # The candidate database has spinel line compounds but no Mg-Fe
-        # spinel solid-solution model; chromia can occupy the trivalent site
-        # alongside alumina in that solution.
+        # spinel solid-solution model for the supported Mg-Fe-Al bulk.
         if (
             {"MgO", "FeO"} <= present_components
-            and present_components & {"Al2O3", "Cr2O3"}
+            and "Al2O3" in present_components
         ):
             missing_set.add("spinel_solid_solution")
     missing = tuple(sorted(missing_set))

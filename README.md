@@ -1768,12 +1768,15 @@ free Me2O among `x` mol of associate species. The Raoultian activity becomes
     a(Me2O) → (2x − 1) / x
 
 That is the limit for a fully formed complex, and it depends only on
-stoichiometry, not on temperature or any coefficient. The model sits on it:
-with `allow_out_of_envelope=True` and `allow_extrapolation=True` it returns
+stoichiometry, not on temperature or any coefficient. This binary is sparse
+within the canonical eight-oxide basis, so the model evaluates it by default
+and flags it outside the validated envelope. With `allow_extrapolation=True`
+it returns
 0.181818–0.181819 at x = 0.55 and 0.333333–0.333334 at x = 0.60, for both
 Na2O and K2O at 1373.15 K and 1573.15 K. So a value beyond the metasilicate is a
 mass-balance artefact, not a thermodynamic prediction. That is why the
-validated envelope stops at X(Me2O) = 0.5.
+validated envelope stops at X(Me2O) = 0.5. A full eight-oxide composition
+above that limit remains a typed refusal unless `allow_out_of_envelope=True`.
 
 The same missing complexes probably also degrade the model at X = 0.5, which
 is still inside the envelope. There, free Me2O comes only from dissociation

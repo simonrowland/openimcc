@@ -649,11 +649,13 @@ class ImccGasResult(MappingABC[str, float]):
         default=None, compare=False, hash=False
     )
     _pack_standard_notices: InitVar[tuple[PackStandardNotice, ...]] = ()
+    _envelope_status: InitVar[str | None] = None
 
     def __post_init__(
         self,
         _profile_identity: tuple[str | None, str, str] | None,
         _pack_standard_notices: tuple[PackStandardNotice, ...],
+        _envelope_status: str | None,
     ) -> None:
         object.__setattr__(self, "_pack_standard_notices", _pack_standard_notices)
         object.__setattr__(self, "_values", MappingProxyType(dict(self._values)))
@@ -676,6 +678,13 @@ class ImccGasResult(MappingABC[str, float]):
         )
         if _profile_identity is not None:
             object.__setattr__(self, "_loaded_profile_identity", _profile_identity)
+        if _envelope_status is not None:
+            object.__setattr__(self, "_melt_envelope_status", _envelope_status)
+
+    @property
+    def envelope_status(self) -> str | None:
+        """Envelope label from a melt solve used to derive gas activities."""
+        return getattr(self, "_melt_envelope_status", None)
 
     @property
     def profile(self) -> str | None:
@@ -4133,6 +4142,7 @@ def evaluate_gas(
         else set(parent_oxides)
     )
 
+    envelope_status: str | None = None
     trace_fractions: Mapping[str, float] = {}
     trace_activity_estimates: dict[str, TraceActivityEstimate] = {}
     major_bias_flags: dict[str, TraceMajorBiasFlag] = {}
@@ -4254,6 +4264,7 @@ def evaluate_gas(
                 allow_extrapolation=True,
                 allow_out_of_envelope=True,
             )
+            envelope_status = melt_result.labels.envelope_status
             if profile_added_melt_parents:
                 act.update(
                     {
@@ -5213,7 +5224,7 @@ def evaluate_gas(
             domain_flags[species] = "; ".join(filter(None, (domain_flags.get(species), flag)))
 
     identity = _gas_result_identity(datapack, profile_name)
-    return ImccGasResult(
+    gas_result = ImccGasResult(
         result,
         unit="bar",
         domain_flags=domain_flags,
@@ -5222,6 +5233,7 @@ def evaluate_gas(
         liquid_reference_status=liquid_statuses,
         _profile_identity=identity,
         _pack_standard_notices=pack_standard_notices,
+        _envelope_status=envelope_status,
         receipt=(
             None
             if suppress_receipt
@@ -5248,6 +5260,7 @@ def evaluate_gas(
             )
         ),
     )
+    return gas_result
 
 
 

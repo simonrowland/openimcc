@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from openimcc import (
+    ImccCompositionOutsideValidatedEnvelopeError,
     ImccLiquidStandardMismatchError,
     ImccTraceLimitExceededError,
     PackStandardNotice,
@@ -91,6 +92,35 @@ def test_default_and_published_profiles_use_imcc_parent_basis() -> None:
     assert tuple(load_datapack().parent_oxides) == expected
     assert tuple(load_profile("openimcc").melt_pack.parent_oxides) == expected
     assert tuple(load_profile("published").melt_pack.parent_oxides) == expected
+
+
+@pytest.mark.parametrize(
+    "profile_name",
+    (None, "sr-candidate", "p2o5-candidate", "cao-aluminate-candidate"),
+)
+def test_full_canonical_basis_high_alkali_refuses_on_every_profile(
+    profile_name: str | None,
+) -> None:
+    composition = {
+        name: 0.58 if name == "Na2O" else 0.42 / 7.0
+        for name in IMCC_PARENT_OXIDES
+    }
+    profile = None if profile_name is None else load_profile(profile_name)
+
+    with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError) as exc:
+        evaluate(composition, 1873.0, profile=profile)
+
+    assert exc.value.code == "imcc_composition_outside_validated_envelope"
+
+
+def test_sr_trace_mass_uses_the_candidate_melt_formula_mass() -> None:
+    from openimcc._constants import MOLAR_MASS_G_MOL
+    from openimcc.trace_components import trace_component_rule
+
+    rule = trace_component_rule("SrO")
+
+    assert rule is not None
+    assert rule.molar_mass_g_mol == MOLAR_MASS_G_MOL["SrO"]
 
 
 def test_sr_candidate_profile_evaluates_full_parent_basis_and_sr_gas() -> None:

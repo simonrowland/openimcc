@@ -3046,9 +3046,9 @@ def evaluate(
         )
     x_me2o = alkali_mol / canonical_oxide_mol
     outside_validated_envelope = x_me2o > 0.5 * (1.0 + _ENVELOPE_RELATIVE_SLACK)
-    present_envelope_oxides = sum(
+    present_default_basis_oxides = sum(
         float(vector[parent_oxides.index(name)]) > 0.0
-        for name in envelope_parent_oxides
+        for name in _EXPECTED_PARENT_OXIDES
     )
     has_active_nondefault_parent = any(
         name not in _EXPECTED_PARENT_OXIDES
@@ -3060,7 +3060,7 @@ def evaluate(
     # MQM candidate. A sparse subset of the ordinary eight-oxide basis can be
     # solved.
     sparse_in_basis = (
-        present_envelope_oxides < len(envelope_parent_oxides)
+        present_default_basis_oxides < len(_EXPECTED_PARENT_OXIDES)
         and not has_active_nondefault_parent
         and not trace_moles
         and kernel_pack.mqm_candidate is None

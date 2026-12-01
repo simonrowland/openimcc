@@ -2134,8 +2134,21 @@ def test_gas_result_omitted_channels_default_is_empty_and_immutable() -> None:
     result = ImccGasResult({}, "bar", {}, {})
 
     assert result.omitted_channels == {}
+    assert result.envelope_status is None
     with pytest.raises(TypeError):
         result.omitted_channels["Na2O"] = "missing from active table: Na2O(g)"
+
+
+def test_composition_driven_gas_carries_outside_validated_melt_status() -> None:
+    result = evaluate_gas(
+        {},
+        1873.0,
+        1e-10,
+        profile="sr-candidate",
+        composition_wt_pct={"Na2O": 100.0},
+    )
+
+    assert result.envelope_status == "outside_validated"
 
 
 def test_unavailable_species_ledger_names_the_closing_source(

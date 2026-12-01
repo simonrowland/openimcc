@@ -492,11 +492,13 @@ exit codes:
   1  usage error -- the invocation was wrong
   2  typed refusal -- the model declined, with a machine-readable code
 
-  A refusal is a RESULT, not a crash: out-of-domain temperature, a composition
-  outside the validated envelope and a malformed datapack each carry their own
-  code. Use --json to read it as {"status": "refused", "code": ...}.
-  --allow-extrapolation and --allow-out-of-envelope turn a refusal into an
-  answer; the answer is always flagged, never silently extrapolated.
+  A refusal is a RESULT, not a crash: out-of-domain temperature, a full-basis
+  composition outside the validated envelope and a malformed datapack each
+  carry their own code. Use --json to read it as
+  {"status": "refused", "code": ...}. Sparse subsets of the canonical
+  eight-oxide basis are evaluated by default and flagged outside the envelope.
+  --allow-extrapolation and --allow-out-of-envelope turn their corresponding
+  refusals into flagged answers.
 
 examples:
   openimcc describe
