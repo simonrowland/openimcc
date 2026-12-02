@@ -1,5 +1,7 @@
 # Comparison battery
 
+This page summarizes the empirical comparison battery, its scored results, and its limits.
+
 ## How it compares
 
 A separate empirical battery of published measurements scores `openimcc` and
@@ -387,8 +389,8 @@ The `mgsio-candidate` can reach but cannot pass this ceiling. The opt-in
 `mqm-candidate`, using fixed Wu, Eriksson, Pelton & Blander (1993) parameters,
 removes the binary bias but has open regressions and refusals in other systems.
 See the [full derivation and minimal-associate candidate
-report](mgsio-candidate.md) and the [MQM candidate
-report](mqm-candidate.md). Mg/Si vapour-loss predictions over silica-rich
+report](../candidates/mgsio-candidate.md) and the [MQM candidate
+report](../candidates/mqm-candidate.md). Mg/Si vapour-loss predictions over silica-rich
 melts inherit the activity error because the activity ratio drives the
 Mg/SiO pressure ratio.
 
@@ -444,7 +446,7 @@ The current default melt pack is `imcc-sf04-d066-v4.json`. D066 v5 remains
 loadable by version or path and adds five Hess-cycle association-A refits to
 the v4 pack. D066 v1–v3 also remain loadable;
 `openimcc-redox-v6.json` is the redox default. See
-[`docs/liquid-from-solid.md`](liquid-from-solid.md) for the source choice
+[`docs/model/liquid-from-solid.md`](../model/liquid-from-solid.md) for the source choice
 and derivation.
 
 The alkali-silicate rows are assessed or empirical fits, so they cannot be

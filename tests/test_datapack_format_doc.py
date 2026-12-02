@@ -21,7 +21,8 @@ from openimcc import load_datapack
 
 ROOT = Path(__file__).resolve().parent.parent
 PACK_DIR = ROOT / "src" / "openimcc" / "data" / "packs"
-DOC = ROOT / "docs" / "datapack-format.md"
+DOC = ROOT / "docs" / "data" / "datapack-format.md"
+FIELD_DOC = ROOT / "docs" / "data" / "datapack-fields.md"
 PYPROJECT = ROOT / "pyproject.toml"
 SHIPPED_TEXT_SUFFIXES = frozenset(
     {
@@ -37,7 +38,7 @@ SHIPPED_TEXT_SUFFIXES = frozenset(
         ".yml",
     }
 )
-RETIREMENT_NOTE = ROOT / "docs" / "datapack-format.md"
+RETIREMENT_NOTE = DOC
 PRIVATE_PATH_MARKERS = ("/" + "Users/", "Cloud" + "Storage/", "drop" + "box/")
 RETIRED_PACK_NAMES = tuple(
     "imcc-sf04-" + suffix for suffix in ("ext-v1", "ext-v2", "ext-v3")
@@ -228,7 +229,8 @@ def _missing_keys(document: str) -> dict[str, list[str]]:
 
 
 def test_every_shipped_datapack_key_is_documented() -> None:
-    missing = _missing_keys(DOC.read_text(encoding="utf-8"))
+    document = FIELD_DOC.read_text(encoding="utf-8") + DOC.read_text(encoding="utf-8")
+    missing = _missing_keys(document)
     assert not any(missing.values()), f"undocumented datapack keys: {missing}"
 
 
@@ -245,7 +247,7 @@ def test_redox_candidate_docs_follow_manifest_roles() -> None:
     defaults = [entry for entry in candidates if entry["role"] == "default"]
     format_doc = " ".join(DOC.read_text(encoding="utf-8").split())
     redox_basis = " ".join(
-        (ROOT / "docs" / "redox-basis.md").read_text(encoding="utf-8").split()
+        (ROOT / "docs" / "guide" / "redox-basis.md").read_text(encoding="utf-8").split()
     )
 
     assert {entry["datapack_version"] for entry in candidates} == _CANDIDATE_VERSIONS
@@ -275,17 +277,17 @@ def test_redox_species_schema_table_has_no_duplicate_rows() -> None:
 
 def test_kernel_docstring_references_the_tracked_model_spec() -> None:
     kernel = (ROOT / "src/openimcc/kernel.py").read_text(encoding="utf-8")
-    assert "``docs/spec.md``" in kernel
-    assert (ROOT / "docs/spec.md").is_file()
+    assert "``docs/model/spec.md``" in kernel
+    assert (ROOT / "docs/model/spec.md").is_file()
     assert "docs/imcc-sf04-spec.md" not in kernel
 
 
 def test_model_notice_documents_exist() -> None:
     for path in (
-        "docs/anorthite-disposition.md",
-        "docs/k2si2o5-disposition.md",
-        "docs/feo-liquid-candidate.md",
-        "docs/p2o5-candidate.md",
+        "docs/validation/anorthite-disposition.md",
+        "docs/validation/k2si2o5-disposition.md",
+        "docs/candidates/feo-liquid-candidate.md",
+        "docs/candidates/p2o5-candidate.md",
     ):
         assert (ROOT / path).is_file(), path
 
@@ -397,7 +399,7 @@ def _hygiene_violations(files: Mapping[Path, str]) -> list[str]:
         erratum_span = _span(text, ERRATUM_START, ERRATUM_END)
         for match in re.finditer(re.escape(WRONG_SF04_DOI), text):
             frozen_pack = relative in FROZEN_DOI_PACKS
-            erratum_file = relative in {"docs/provenance.md", "NOTICE"}
+            erratum_file = relative in {"docs/data/provenance.md", "NOTICE"}
             if not frozen_pack and not (
                 erratum_file and _inside(erratum_span, match.start())
             ):
@@ -423,7 +425,7 @@ def test_frozen_pack_doi_erratum_is_explicit() -> None:
         for path, text in files.items()
         if WRONG_SF04_DOI in text
     }
-    assert occurrences == FROZEN_DOI_PACKS | {"docs/provenance.md", "NOTICE"}
+    assert occurrences == FROZEN_DOI_PACKS | {"docs/data/provenance.md", "NOTICE"}
     assert not _hygiene_violations(files)
 
 

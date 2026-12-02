@@ -2097,7 +2097,7 @@ def test_robie_hemingway_salt_and_sulfide_tables_are_in_the_crystal_inventory() 
 
 
 def test_roadmap_status_table_matches_element_status() -> None:
-    roadmap = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+    roadmap = (ROOT / "docs" / "project" / "ROADMAP.md").read_text(encoding="utf-8")
     rows = {}
     in_table = False
     for line in roadmap.splitlines():

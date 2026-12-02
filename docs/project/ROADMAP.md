@@ -432,7 +432,7 @@ evidence.
 
 ### 5. Documentation (done)
 
-`docs/datapack-format.md`, `CONTRIBUTING.md`, and `CHANGELOG.md` document the
+`docs/data/datapack-format.md`, `docs/project/contributing.md`, and `CHANGELOG.md` document the
 shipped format, contribution path, and extracted history.
 
 Neutral halide gases are available for Ca, Mg, Sr, and Ba through their
@@ -475,7 +475,7 @@ The frozen 38-row SF04 core in `imcc-sf04-v1.0.2.json` and
 `imcc-sf04-ext-v4.json` adds five `extension-compound-thermo` rows in its
 separate S/P extension vocabulary; those are not a different level of detail
 for the published core. The ext-v1, ext-v2, and ext-v3 records are retired and
-no longer shipped; see `docs/datapack-format.md` for the retirement record. A
+no longer shipped; see `docs/data/datapack-format.md` for the retirement record. A
 reader should consult each row's provenance class to distinguish FC87-table-
 derived from JANAF-derived rows.
 
@@ -484,11 +484,11 @@ rows**.
 
 ### 8. Model specification (done)
 
-[`docs/spec.md`](spec.md) documents the shipped association model, numerical
+[`docs/model/spec.md`](../model/spec.md) documents the shipped association model, numerical
 balance certification and cold-start continuation, redox and gas layers,
 oxygen-balance contract, datapack identity checks, and thermochemical band
 schema. Its equations and runtime contracts were checked against the shipped
-implementation and [datapack format](datapack-format.md).
+implementation and [datapack format](../data/datapack-format.md).
 
 ### 9. Identity
 

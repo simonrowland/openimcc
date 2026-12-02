@@ -422,7 +422,7 @@ def test_tier3_constructed_liquid_bands_follow_each_transition_offset():
 
 
 def test_documented_error_tables_match_json():
-    docs = (ROOT / "docs" / "liquid-from-solid.md").read_text(encoding="utf-8")
+    docs = (ROOT / "docs" / "model" / "liquid-from-solid.md").read_text(encoding="utf-8")
     labels = {
         "fusion_temperature_tier1": "Fusion temperature, entropy, and Cp, tier 1 control",
         "fusion_entropy_tier2": "Fusion entropy, tier 2 family",

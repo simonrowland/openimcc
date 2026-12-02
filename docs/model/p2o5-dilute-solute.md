@@ -35,8 +35,8 @@ The Turkdogan (2000) Eq. 13 and Eq. 25 regressions form a comparison spread,
 not an uncertainty interval and not an input to the central estimate. Each is
 converted from its own published liquid standard before comparison. The
 source equations, derivation, notices, and limitations are recorded in
-[`fragments/p.md`](fragments/p.md) and
-[`rows.json`](../src/openimcc/data/fragments/p/rows.json).
+[`fragments/p.md`](../fragments/p.md) and
+[`rows.json`](../../src/openimcc/data/fragments/p/rows.json).
 
 The activity is a dilute tracer approximation and does not model Fe-P alloy
 partitioning during reduction or Fe(III) phosphate chemistry. The existing

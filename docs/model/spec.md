@@ -433,7 +433,7 @@ independent check:
 The loader requires every melt complex row to have
 `band_basis.kind: none` and `accuracy_band: null`; these are enforced schema
 rules. A fit residual is never treated as thermodynamic accuracy. See
-[Datapack format](datapack-format.md) for the complete field and loader
+[Datapack format](../data/datapack-format.md) for the complete field and loader
 contract.
 
 ## 8. Implementation references
@@ -442,4 +442,4 @@ The equations above are implemented in `src/openimcc/kernel.py` and
 `src/openimcc/model.py`. Redox thermochemistry and equilibrium are implemented
 in `src/openimcc/redox_pack.py` and `src/openimcc/redox.py`. Gas reactions and
 oxygen balance are implemented in `src/openimcc/gas.py`. The machine-readable
-melt-pack contract is documented in [Datapack format](datapack-format.md).
+melt-pack contract is documented in [Datapack format](../data/datapack-format.md).

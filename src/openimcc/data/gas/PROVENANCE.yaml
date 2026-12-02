@@ -60,7 +60,7 @@ standard_state_candidate:
     1800_K: {default: 1121.248393, candidate: 0.999889, delta_log10: -3.049750}
     2200_K: {default: 2175.942042, candidate: 1.000065, delta_log10: -3.337619}
     2473_K: {default: 3203.730399, candidate: 1.000080, delta_log10: -3.505621}
-  report: docs/standard-state-candidate.md
+  report: docs/candidates/standard-state-candidate.md
 high_temperature_candidate_v2:
   opt_in: >-
     Load gas-shomate-hight-candidate-v2.csv and condensate-hight-candidate-v2.csv
@@ -3259,7 +3259,7 @@ candidate_gas_files:
       convention and its existing 3000 K G/S anchor. Ca+ is rough because no
       paired JANAF/CEA comparison is available; the other listed ions are
       corroborated within 2.6 kJ/mol. See
-      docs/high-temperature-candidate.md.
+      docs/candidates/high-temperature-candidate.md.
     source_file: NIST-JANAF and NASA Glenn CEA thermo.inp
     source_retrieved: 2026-09-06
     source_md5: 709338513d1d6dfe0bc6eb2387995d96
@@ -3276,7 +3276,7 @@ candidate_gas_files:
     construction: >-
       Existing 3000 K row H and S anchor the candidate interval; the CEA Cp
       shape is integrated from that seam. The NASA H/S constants are not used
-      as candidate anchors. See docs/high-temperature-candidate.md for offsets.
+      as candidate anchors. See docs/candidates/high-temperature-candidate.md for offsets.
     source_file: NASA CEA thermo.inp
     source_retrieved: 2026-09-06
     source_md5: 709338513d1d6dfe0bc6eb2387995d96

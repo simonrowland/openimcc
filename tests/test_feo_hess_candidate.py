@@ -18,7 +18,7 @@ V5 = PACKS / "imcc-sf04-d066-v5.json"
 DISTIN = ROOT / "docs/feo-liquid-distin-activities.csv"
 _FE_HESS_NOTICE = (
     "feo-hess-candidate: opt-in Fe2SiO4 and FeTiO3 A-only Hess refits; "
-    "open validation items are listed in docs/feo-liquid-candidate.md"
+    "open validation items are listed in docs/candidates/feo-liquid-candidate.md"
 )
 _ATOMIC_MASS = {"Fe": 55.845, "O": 15.999, "Si": 28.085}
 

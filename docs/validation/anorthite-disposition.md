@@ -14,7 +14,7 @@ holding the FC87 `B` fixed. The cycle combines crystal formation functions,
 measured anorthite fusion thermochemistry, and liquid heat capacity; no
 activity or vapor data were fit targets. The source records note assumed
 JANAF CaO(l) and MgO(l) fusion terms with ±16.7 kJ mol⁻¹ per oxide. That is an
-input uncertainty, not a row-specific uncertainty band. See the [v4 row](../src/openimcc/data/packs/imcc-sf04-d066-v4.json) and [v5 row](../src/openimcc/data/packs/imcc-sf04-d066-v5.json).
+input uncertainty, not a row-specific uncertainty band. See the [v4 row](../../src/openimcc/data/packs/imcc-sf04-d066-v4.json) and [v5 row](../../src/openimcc/data/packs/imcc-sf04-d066-v5.json).
 
 | Route | `A` | `B` (K) | Recorded derivation |
 | --- | ---: | ---: | --- |
@@ -350,6 +350,6 @@ notice fires on most Ca–Al–Si melts, like the K–Al over-sequestration noti
 fires on most K-bearing basalts. No per-melt leverage solve is done because it
 would add a second speciation solve, a cost a disclosure does not justify. The
 provisional Baird transcription and qualitative 2003 shape comparison remain
-caveats. The exact notice text is recorded in `docs/melt-notices.md`. This is
+caveats. The exact notice text is recorded in `docs/guide/melt-notices.md`. This is
 a flag-only disclosure; pack coefficients and calculated activities are
 unchanged.

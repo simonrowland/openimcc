@@ -452,7 +452,7 @@
   saturation temperature changes from 2247.865 to 2096.721 K. This affects
   the 75 halide channels whenever any halogen (Cl2, Br2, F2, or I2) is active;
   oxide-only and zero-halogen compositions are bit-identical. See
-  `docs/gas-saturation.md`.
+  `docs/guide/gas-saturation.md`.
 
 ### Redox FeO(l) standard
 
@@ -463,7 +463,7 @@
 
 - Added an observed SiO(g) pressure summary for liquid charges at
   1700–1950 K, with source and phase limitations. See
-  `docs/sio-accuracy.md`.
+  `docs/validation/sio-accuracy.md`.
 
 ### Documentation
 
@@ -475,7 +475,7 @@
 - Added a packaged ancestry manifest and `coefficient_ancestry()` lookup for
   the default thermochemical data. Rows retain source work IDs and provenance
   roles; unresolved citations are listed explicitly and make the artifact
-  incomplete. See `docs/coefficient-ancestry.md`.
+  incomplete. See `docs/data/coefficient-ancestry.md`.
 
 ### Declared crystal assemblages
 
@@ -486,14 +486,14 @@
   phase assemblage. Pure JANAF crystals are converted onto the runtime apparent
   Gibbs basis, using printed transition thermochemistry at inclusive crystal-
   liquid caps. See
-  `docs/declared-assemblage.md`.
+  `docs/model/declared-assemblage.md`.
 
 ### Pure-oxide standard checks
 
 - Added separate JANAF-pair closure, packaged liquid-minus-crystal residual,
   and in-range switch predictions for the supported pure parent oxides. Results
   include source rows, pack digest, range and extrapolation labels, and typed
-  no-switch and unresolved-sign results. See `docs/pure-oxide-standard-checks.md`.
+  no-switch and unresolved-sign results. See `docs/data/pure-oxide-standard-checks.md`.
 
 ### Melt and crystal equilibrium
 
@@ -501,7 +501,7 @@
   solver with feasible active-set updates, independent KKT rechecks, and a
   dual-optimal-face liquid-absence certificate. Liquid claims are restricted
   to 1700–3000 K; redox-sensitive phases and active excess-Gibbs packs return
-  typed refusals. See docs/equilibrium.md.
+  typed refusals. See docs/guide/equilibrium.md.
 - Added independent dual-potential and primal-amount ranges, invariant
   lever-rule extents, warm temperature sweeps, and scanned solidus/liquidus
   brackets with Brent refinement. Non-unique liquid scales remain unresolved,
@@ -511,7 +511,7 @@
   phase-state contract version 1, with phase ranges, liquid-fraction
   certification, refusal and receipt fields, and a vapour block. The vapour
   output makes no oxygen closure, mass-balance, rate, extent, or depletion
-  claim. See docs/equilibrium.md.
+  claim. See docs/guide/equilibrium.md.
 
 ### Gas oxygen balance
 
@@ -524,7 +524,7 @@
 - Added an experimental, binary-only Wu 1993 MQM evaluator for MgO–SiO₂.
   It refuses other positive oxides, reports OpenIMCC liquid-standard
   activities, and does not change the default model. See
-  `docs/mgo-sio2-mqm-candidate.md`.
+  `docs/candidates/mgo-sio2-mqm-candidate.md`.
 - Arutyunyan et al. (2005) is the sole genuinely independent activity check
   for this candidate. Chen and Presnall remeasured the Bowen and Andersen
   peritectic fitted by Wu, so that comparison is a consistency check.
@@ -638,7 +638,7 @@
   threshold changed no firing. A firing means the row may matter, not that it
   does; 0.2% is not a physical crossover or an error bound. No per-melt
   leverage solve is run because its second speciation solve is not justified
-  for a disclosure. Reason text: “anorthite-row-sensitivity: this is a model-sensitivity disclosure; the default row was chosen on thermochemical consistency. Model-output shifts, not observed residuals: the isolated published FC87 row swap raises p(Na) and p(K) about 0.13–0.21 dex in basalt and regolith compositions, and p(Na) about 0.5 dex in a Na-bearing highland anorthosite at 1800–2100 K. On the alkali-free Stolyarova, Shornikov & Shultz (1996) CAS grid at 1933 K, log10 activities shift by up to 0.425 dex for Al2O3, 0.244 dex for CaO, and 0.291 dex for SiO2. Published activity comparisons are mixed. See docs/anorthite-disposition.md. It is not a calibrated correction.” Other pack identities use the unscored code; calculated values are unchanged.
+  for a disclosure. Reason text: “anorthite-row-sensitivity: this is a model-sensitivity disclosure; the default row was chosen on thermochemical consistency. Model-output shifts, not observed residuals: the isolated published FC87 row swap raises p(Na) and p(K) about 0.13–0.21 dex in basalt and regolith compositions, and p(Na) about 0.5 dex in a Na-bearing highland anorthosite at 1800–2100 K. On the alkali-free Stolyarova, Shornikov & Shultz (1996) CAS grid at 1933 K, log10 activities shift by up to 0.425 dex for Al2O3, 0.244 dex for CaO, and 0.291 dex for SiO2. Published activity comparisons are mixed. See docs/validation/anorthite-disposition.md. It is not a calibrated correction.” Other pack identities use the unscored code; calculated values are unchanged.
 
 - Added the `k-al-over-sequestration` notice when at least half of analytical
   K₂O is held in solved K–Al associates. Reason text: “the one-particle mixing-entropy limit can over-sequester K in K-Al associates, biasing p(K) low; measured on one aluminous illite melt as about 1 dex or more (Hastie et al. 1981, NBSIR 81-2279 sec. 8.2, Beaver's Bend illite; https://doi.org/10.6028/NBS.IR.81-2279); not validated for basaltic or other compositions and not a calibrated correction.”
@@ -712,7 +712,7 @@
 - Added a digest-scoped `multicomponent-activity-pattern` notice for CMAS
   compositions on the default D066 v5 pack. It distinguishes CAS/CMS silica
   slopes and combined-slice RMSEs from four-oxide CMAS scores without changing
-  calculated values. See `docs/melt-notices.md`.
+  calculated values. See `docs/guide/melt-notices.md`.
 
 - Added the opt-in D066 v5 Fe₂SiO₄/FeTiO₃ Hess candidate; the v5 default and
   published packs stay unchanged. The fayalite fit reaches the no-association
@@ -720,7 +720,7 @@
   full-composition, Fe-saturated Distin comparison improves; ferric held-out
   scores are mixed, with the Berry Matzen assignment, Aithala, and Sossi worse.
   The candidate emits a pack-specific notice. See
-  `docs/feo-liquid-candidate.md`.
+  `docs/candidates/feo-liquid-candidate.md`.
 
 - Rebuilt the Cr, Ti, and combined redox opt-ins on the redox v4 SiO2(l)
   standard; earlier candidate packs remain available for historical reproduction.
@@ -734,14 +734,14 @@
   pressure overprediction when molar Na₂O/SiO₂ is at least one or the
   parent-mole fraction x(CaO+MgO) is at least 0.30. The notice reports the
   unresolved Mathieu (2009) and Pak et al. (1989) evidence; it does not change
-  calculated values. See `docs/melt-notices.md`.
+  calculated values. See `docs/guide/melt-notices.md`.
 
 - Added opt-in analytical-parent excess-Gibbs terms for uniquely identified
   candidate packs. Results derive parent activities and all excess potentials
   from one extensive function, disclose active empirical interactions, and
   expose their Gibbs and enthalpy contributions. Published packs are unchanged;
   redox evaluation refuses candidates with active terms. See
-  `docs/datapack-format.md`.
+  `docs/data/datapack-format.md`.
 
 - The weighted net-flux oxygen root accepts an optional caller-named
   `bulk_plane` label for its bulk pressures and echoes it in the result.
@@ -751,13 +751,13 @@
   closure, reports net and gross equilibrium/bulk transfer scales and
   clipped-applied residuals, and gives typed refusals for numerical underflow
   or overflow; simulator control, transport and inventory policy remain
-  caller-owned. See `docs/gas-saturation.md`.
+  caller-owned. See `docs/guide/gas-saturation.md`.
 
 - Added opt-in fixed-composition saturated-vapor equilibrium and a boiling-
   temperature solver. The saturation closure uses pressure-weighted oxygen
   stoichiometry and supports the existing equilibrium charge closure with
   `include_ions=True`; the boiling helper holds caller activities fixed. See
-  `docs/gas-saturation.md`.
+  `docs/guide/gas-saturation.md`.
 
 - Added opt-in ion fluxes to the Knudsen oxygen balance with charge closure at
   every trial oxygen pressure, per-element ion-fraction diagnostics, and an
@@ -768,11 +768,11 @@
   JANAF Cp shapes replace the v1 CEA shape for 16 corroborated gas species;
   SiO2(l) and MgO(l) switch from JANAF to CEA at 4500 K and 5000 K. Candidate
   flags now include each row's tier and source-comparison band. Defaults and v1
-  files remain unchanged. See `docs/high-temperature-candidate.md`.
+  files remain unchanged. See `docs/candidates/high-temperature-candidate.md`.
 
 - Added opt-in gas and liquid-parent candidate tables with rough 3000–6000 K
   extensions. They preserve the existing thermochemistry at 3000 K and flag
-  results that use a candidate interval. See `docs/high-temperature-candidate.md`.
+  results that use a candidate interval. See `docs/candidates/high-temperature-candidate.md`.
 
 - SiO₂(l)'s certified range narrowed to the measured 1500–1800 K window.
   The 1200–1500 K and 1800–3000 K ranges now have corroborated-calculation
@@ -801,7 +801,7 @@
   with a ±0.05 dex band, from an independent CALPHAD liquid and continued
   measured heat-capacity series. Liquid-reference records can now carry more
   than one authority window. Pressures are unchanged. See
-  `docs/melt-notices.md`.
+  `docs/guide/melt-notices.md`.
 
 - A liquid-reference band now applies only inside its own temperature window;
   extrapolated statuses outside every window carry no band unless the record
@@ -831,7 +831,7 @@
   fusion terms are assumed (±16.7 kJ/mol per oxide); wollastonite and akermanite
   shifts fall inside that band. D066 v4 remains loadable by version. Identity-
   scoped CaO–SiO2, Hastie, low-temperature and crystal-closure evidence is
-  keyed to or re-scored for v5; see `docs/melt-notices.md`.
+  keyed to or re-scored for v5; see `docs/guide/melt-notices.md`.
 
 - Refreshed the Hastie case-4 K pressure residual pins and derived gas-status
   estimates after same-reference gas seams closed. K residuals move by less
@@ -850,7 +850,7 @@
 - Added an identity-scoped crystal–melt vapour-product notice near measured
   Ca/Mg silicate melting points and updated the sodium-silicate low-temperature
   notice with Piacente–Matoušek and Richet–Bottinga–Téqui evidence. Solved values
-  are unchanged; see `docs/melt-notices.md` for gates and citations.
+  are unchanged; see `docs/guide/melt-notices.md` for gates and citations.
 
 - Added source-bounded subsolidus equilibrium calculations for troilite,
   anhydrite, and crystalline anhydrous magnesium sulfate, with balanced
@@ -860,7 +860,7 @@
   gas-layer integration through the existing P2O5 parent channels.
 
 - Added the opt-in sulfur capacity, species-split, and sulfide-liquid saturation
-  estimate with calibrated-domain notices. See `docs/sulfur.md` for equations,
+  estimate with calibrated-domain notices. See `docs/guide/sulfur.md` for equations,
   input behavior, and model limits.
 - Added a `cao-sio2-activity-bias` melt notice for effectively binary
   CaO–SiO2 melts with x(CaO) in [0.42, 0.70] at 1873–1933 K. Moderate and

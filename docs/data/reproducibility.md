@@ -11,5 +11,5 @@ edits or switches its checkout afterward should not rely on them.
 
 The opt-in sulfur extension estimates sulfide/sulfate speciation and sulfide-
 liquid saturation from melt composition, temperature, and sulfur fugacity or
-inventory. See [Sulfur capacity and matte saturation](sulfur.md) for its
+inventory. See [Sulfur capacity and matte saturation](../guide/sulfur.md) for its
 equations, calibration limits, and typed notices.

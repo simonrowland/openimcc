@@ -208,7 +208,7 @@ cannot be supplied directly to the Jung-Hudon gas parent.
 P-gas pressures above 1 bar carry a notice that phosphorus would leave
 essentially completely and the fixed-composition dilute equilibrium is not
 physical there. See
-[`docs/p2o5-dilute-solute.md`](p2o5-dilute-solute.md). The default
+[`docs/model/p2o5-dilute-solute.md`](../model/p2o5-dilute-solute.md). The default
 eight-parent equilibrium does not include phosphorus; the trace helper
 provides the estimate when P2O5 is supplied. The extension does not model
 Fe-P alloy partitioning or Fe(III) phosphates.
@@ -579,14 +579,14 @@ because the project has no Pm(g) neutral thermal function or oxide-parent
 model for its C3 screen.
 The level cutoff keeps the listed low terms while the source record flags that
 the bound-level sets are not asserted complete. These channels are opt-in and
-their per-element C3 share screens are in `docs/ROADMAP.md`.
+their per-element C3 share screens are in `docs/project/ROADMAP.md`.
 `gas_species` requests use the full default neutral set for the charge closure,
 then retain the requested neutral and charge channels. Requesting an ion name
 requires `include_ions=True`. `evaluate_gas_oxygen_balance` uses neutral gas
 channels by default. With `include_ions=True`, it recalculates charge closure at
 each trial pressure and counts positive ions as ambipolar ion/electron pairs;
 negative ions are excluded from the effusion balance. See
-[`docs/gas-saturation.md`](gas-saturation.md).
+[`docs/guide/gas-saturation.md`](../guide/gas-saturation.md).
 
 JANAF gives neutral gases, ions and electrons the same ideal-gas standard
 state, `p° = 0.1 MPa = 1 bar`. Its electron table uses a monatomic ideal-gas

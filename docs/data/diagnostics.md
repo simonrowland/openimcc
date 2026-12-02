@@ -140,7 +140,7 @@ the liquid-standard Gibbs terms.
 
 The public `saturation_indices`, `liquidus_bracket`, and `liquid_only_notice`
 helpers expose the same source-bounded calculation to Python callers. See
-[Crystal saturation and liquidus brackets](liquidus.md) for the typed results,
+[Crystal saturation and liquidus brackets](../guide/liquidus.md) for the typed results,
 range behavior, current melting-point misses, and phases that still lack data.
 
 The zero of SI is reported as a liquidus on cooling: SI is positive on its

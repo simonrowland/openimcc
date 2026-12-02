@@ -47,8 +47,8 @@ models are not mistaken for one coupled equilibrium calculation.
   They do not silently replace the default pack, and profile-specific limits
   remain visible in notices or typed refusals.
 
-See [model details](docs/model.md), the [Python API](docs/api.md), and the
-[equilibrium path](docs/equilibrium.md) for equations, result fields, and
+See [model details](docs/model/model.md), the [Python API](docs/reference/api.md), and the
+[equilibrium path](docs/guide/equilibrium.md) for equations, result fields, and
 supported phases.
 
 ## Reading a result
@@ -70,7 +70,7 @@ Gas results are species partial pressures in bar for the supplied activities,
 temperature, and `fO2`. A gas composition is not a prediction of how much melt
 has evaporated. Receipts and typed statuses distinguish a calculated value
 from an unsupported channel, a run outside its data domain, or an opt-in
-candidate result. The [API reference](docs/api.md) defines these fields and
+candidate result. The [API reference](docs/reference/api.md) defines these fields and
 statuses in detail.
 
 ## Strengths
@@ -103,7 +103,7 @@ subchannels are described in the per-element reasons.
 
 ![Periodic table of 118 elements: green is covered and scored, yellow is covered with limits, and grey is not covered. The legend shows current counts.](docs/img/species-coverage.svg)
 
-The [element-coverage notes](docs/element-coverage.md) explain the mapping and
+The [element-coverage notes](docs/validation/element-coverage.md) explain the mapping and
 link to the full per-element criteria and reasons.
 
 ## Where it fits among silicate engines
@@ -124,7 +124,7 @@ openimcc's niche is an inspectable IMCC melt model paired with high-temperature
 vapour calculations, traceable data and explicit refusal behaviour. For natural
 magma crystal–liquid phase equilibria, use MELTS or MAGEMin; for solid-state
 petrology, use Perple_X; for industrial slags requiring a full multicomponent
-quasichemical model, use FactSage. The [full comparison](docs/comparison.md)
+quasichemical model, use FactSage. The [full comparison](docs/validation/comparison.md)
 documents the evidence and sources for each row.
 
 ## Quickstart
@@ -212,33 +212,35 @@ as extrapolated; it does not turn the run limit into an accuracy claim.
 - In silica-rich MgO–SiO2 melts, the default ideal-mixing model has a
   stoichiometric ceiling on silica activity. Measurements also show low silica
   activity in CaO–SiO2 melts. See the comparisons and derivation in the
-  [benchmark notes](docs/benchmark.md).
+  [benchmark notes](docs/validation/benchmark.md).
 - `T_domain_K` is a run limit, not an accuracy range. The association rows have
   no accuracy bands. Thirty-four rows carry a 2500–3500 K FC87 paper interval;
   the default run domain also permits calculations below that interval.
 - Crystals are stoichiometric line compounds. Solid solutions such as
-  `spinel_solid_solution` remain typed gaps in the [equilibrium path](docs/equilibrium.md).
+  `spinel_solid_solution` remain typed gaps in the [equilibrium path](docs/guide/equilibrium.md).
 - The MQM candidate is opt-in and limited to the MgO–SiO2 binary; it does not
-  change the default model. See the [candidate report](docs/mgo-sio2-mqm-candidate.md).
+  change the default model. See the [candidate report](docs/candidates/mgo-sio2-mqm-candidate.md).
 - Single-liquid activity data are sparse for SiO2-poor melts. The benchmark
   page records the available populations and their coverage.
 
 ## Documentation map
 
+See the [documentation index](docs/README.md) for all project pages.
+
 | Topic | Page |
 |---|---|
-| Installation, extras and gas tables | [Install](docs/install.md) |
-| Examples, profiles and command behavior | [Usage](docs/usage.md) |
-| Python interface | [API](docs/api.md) |
-| Melt equations and species | [Model details](docs/model.md) |
-| Trace-component activities and limits | [Trace components](docs/trace-components.md) |
-| Reproducibility receipts | [Receipts](docs/reproducibility.md) |
-| Crystal and liquid equilibrium | [Equilibrium](docs/equilibrium.md) |
-| Element-status colors and detail table | [Element coverage](docs/element-coverage.md) |
-| Empirical benchmark data and caveats | [Benchmark](docs/benchmark.md) |
-| Other engines and source-backed comparison | [Comparison](docs/comparison.md) |
-| Coefficient sources and datapack hashes | [Data provenance](docs/provenance.md) |
-| Datapack fields | [Datapack format](docs/datapack-format.md) |
+| Installation, extras and gas tables | [Install](docs/getting-started/install.md) |
+| Examples, profiles and command behavior | [Usage](docs/getting-started/usage.md) |
+| Python interface | [API](docs/reference/api.md) |
+| Melt equations and species | [Model details](docs/model/model.md) |
+| Trace-component activities and limits | [Trace components](docs/guide/trace-components.md) |
+| Reproducibility receipts | [Receipts](docs/data/reproducibility.md) |
+| Crystal and liquid equilibrium | [Equilibrium](docs/guide/equilibrium.md) |
+| Element-status colors and detail table | [Element coverage](docs/validation/element-coverage.md) |
+| Empirical benchmark data and caveats | [Benchmark](docs/validation/benchmark.md) |
+| Other engines and source-backed comparison | [Comparison](docs/validation/comparison.md) |
+| Coefficient sources and datapack hashes | [Data provenance](docs/data/provenance.md) |
+| Datapack fields | [Datapack format](docs/data/datapack-format.md) |
 
 ## Citing, author and licence
 
@@ -248,4 +250,4 @@ as extrapolated; it does not turn the run limit into an accuracy claim.
   [`LICENSE`](LICENSE), [`LICENSE-DATA`](LICENSE-DATA) and [`NOTICE`](NOTICE).
 
 Packaged coefficient and thermochemical data retain source and provenance
-records; see [data provenance](docs/provenance.md).
+records; see [data provenance](docs/data/provenance.md).

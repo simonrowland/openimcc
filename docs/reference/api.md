@@ -1,5 +1,7 @@
 # API
 
+This reference describes the public Python API and its result fields.
+
 ## Supported trace components
 
 `openimcc.supported_trace_oxides()` returns a frozen, name-sorted tuple with each component's class, activity source, full-component flag, and applicable limits.
@@ -56,7 +58,7 @@ channels, omitted = default_gas_channels(("SiO2", "MgO"))
 
 For thermodynamic ceilings on troilite, anhydrite, and crystalline anhydrous
 magnesium sulfate decomposition, see
-[`evaluate_subsolidus_reactions`](subsolidus-reactions.md).
+[`evaluate_subsolidus_reactions`](../model/subsolidus-reactions.md).
 
 That API also supports ferric sulfate (`Fe2(SO4)3`), ferrous sulfate
 (`FeSO4`), brucite (`Mg(OH)2`), portlandite (`Ca(OH)2`), calcite, magnesite,
@@ -322,6 +324,6 @@ omitting the argument uses the packaged default.
 
 The packaged redox v6 default includes the Cr2+/Cr3+ row and the Sr, Li, Zn,
 and Yb associate rows. The Cr evidence domain is documented in
-[`docs/redox-basis.md`](redox-basis.md); pack roles and digests are in
+[`docs/guide/redox-basis.md`](../guide/redox-basis.md); pack roles and digests are in
 `src/openimcc/data/packs/MANIFEST.json`. Leaving `redox_pack_path` unset loads
 `openimcc-redox-v6.json`.

@@ -1,5 +1,7 @@
 # High temperature candidate tables
 
+This report documents the opt-in high-temperature gas and condensate tables.
+
 ## Version 2
 
 V2 is a separate opt-in pair. It keeps the shipped rows through 3000 K, then
@@ -96,7 +98,7 @@ high-pressure notice applies, and these fractions are not a validated
 mixture prediction.
 
 Saturation and boiling calculations using this candidate are opt-in closure
-snapshots. Read [the saturation model notes](gas-saturation.md) for limits on
+snapshots. Read [the saturation model notes](../guide/gas-saturation.md) for limits on
 high-pressure results and the dependence of ion fractions on the ion rows
 present in the selected table.
 

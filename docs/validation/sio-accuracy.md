@@ -49,7 +49,7 @@ The 33 liquid rows in this higher-temperature interval have median residual
 **−0.755 dex** and RMS **0.886 dex**. Twenty-five CaO–TiO₂ slag rows at
 2100 K drive the negative result; their cause is unresolved, and they have no
 exact multi-engine comparison in the scored set. See the
-[`cao-tio2-activity-bias` notice in `melt-notices.md`](melt-notices.md).
+[`cao-tio2-activity-bias` notice in `melt-notices.md`](../guide/melt-notices.md).
 
 ## Bounded source terms
 

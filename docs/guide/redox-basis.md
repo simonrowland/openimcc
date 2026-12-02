@@ -13,7 +13,7 @@ uncertainty or a measured construction envelope. `band_basis.kind` is one of
 source, conditions, measured/predicted values, miss, miss-to-band ratio, and
 reason. A `not_found` check explains what was not located and keeps unknown
 values null. The shared field contract is in
-[`provenance-schema.md`](provenance-schema.md). Define
+[`provenance-schema.md`](../data/provenance-schema.md). Define
 `λ = ln(fO2 / 1 bar)`. The oxygen chemical-potential shift is
 `Δμ_O = RTλ/2` per mole of O atoms because the gas standard is O2. Reaction
 rows store product-positive external O2 stoichiometry `ν_O2`; their fugacity

@@ -89,7 +89,7 @@ Gibbs band belongs to the consumer row. Band basis kinds are
 `fit_only`, and `none`. Values state their own units (the construction records
 use J mol⁻¹ or kJ mol⁻¹ as declared), and unavailable checks use
 `independent_check.status: not_found` with a reason. See
-[`provenance-schema.md`](provenance-schema.md) for field shapes and units.
+[`provenance-schema.md`](../data/provenance-schema.md) for field shapes and units.
 
 | Input | Tier 1 | Tier 2 | Tier 3 |
 | --- | --- | --- | --- |

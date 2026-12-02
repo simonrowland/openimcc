@@ -87,4 +87,4 @@ not modify `evaluate()` or its labels; callers can attach the notice to their
 own liquid-only model result.
 
 For observed SiO(g) pressure accuracy on liquid charges, see
-[the SiO(g) accuracy summary](sio-accuracy.md).
+[the SiO(g) accuracy summary](../validation/sio-accuracy.md).

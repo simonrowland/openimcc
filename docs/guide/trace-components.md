@@ -53,4 +53,4 @@ oxide name, amount in moles, and cations per oxide formula unit. The returned
 value is an amount on the oxide basis, not an activity; use the melt model to
 obtain the oxide activity.
 
-The reported derived-property checks are documented in [Diagnostics](diagnostics.md).
+The reported derived-property checks are documented in [Diagnostics](../data/diagnostics.md).

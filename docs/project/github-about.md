@@ -1,5 +1,7 @@
 # GitHub repository metadata
 
+This page records the repository metadata proposed for its GitHub listing.
+
 ## Description (the field under the repo name, ~350 char limit)
 
 > Open implementation of the ideal mixing of complex components (IMCC) model for

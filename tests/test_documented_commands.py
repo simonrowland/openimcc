@@ -51,10 +51,15 @@ def _fences(path: Path) -> list[CodeFence]:
 def _document_paths() -> list[Path]:
     paths = [README]
     paths.extend(
-        REPO_ROOT / "docs" / name
-        for name in ("install.md", "usage.md", "api.md", "benchmark.md")
+        REPO_ROOT / "docs" / section / name
+        for section, name in (
+            ("getting-started", "install.md"),
+            ("getting-started", "usage.md"),
+            ("reference", "api.md"),
+            ("validation", "benchmark.md"),
+        )
     )
-    extra = REPO_ROOT / "docs" / "quickstart.md"
+    extra = REPO_ROOT / "docs" / "getting-started" / "quickstart.md"
     if extra.is_file():
         paths.append(extra)
     return paths

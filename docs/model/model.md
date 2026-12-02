@@ -1,5 +1,7 @@
 # IMCC melt model details
 
+This page describes the IMCC melt model and how association produces activities.
+
 ## What it computes
 
 IMCC treats a silicate melt as an **ideal solution of complex components**. The

@@ -365,7 +365,7 @@ _K_AL_OVERSEQUESTRATION_NOTICE = (
 # physical crossover or an error bound. A per-evaluate row-swap solve would
 # add a second speciation solve, a cost a disclosure does not justify. The
 # gate fires on most Ca-Al-Si melts, like the K-Al notice; sweep details are in
-# docs/anorthite-disposition.md.
+# docs/validation/anorthite-disposition.md.
 _ANORTHITE_ROW_SENSITIVITY_MIN_AL_FRACTION = 0.002
 _ANORTHITE_ROW_SENSITIVITY_NOTICE = (
     "anorthite-row-sensitivity: this is a model-sensitivity disclosure; "
@@ -377,7 +377,7 @@ _ANORTHITE_ROW_SENSITIVITY_NOTICE = (
     "Shultz (1996) CAS grid at 1933 K, log10 activities shift by up to "
     "0.425 dex for Al2O3, 0.244 dex for CaO, and 0.291 dex for SiO2. "
     "Published activity comparisons are mixed. See "
-    "docs/anorthite-disposition.md. It is not a calibrated correction."
+    "docs/validation/anorthite-disposition.md. It is not a calibrated correction."
 )
 _ANORTHITE_ROW_SENSITIVITY_UNSCORED_NOTICE = (
     "anorthite-row-sensitivity-unscored: the CaAl2Si2O8 row-sensitivity "
@@ -537,7 +537,7 @@ def _alkali_bias_notice(model_id: str, binding_digest: str) -> str:
         message = (
             f"K predictions from {model_id} remain low against Hastie 1981 KEMS "
             f"pressures (case 4: {measured_bias}); see {_ALKALI_BIAS_BENCH_URL}; "
-            "K2Si2O5 source choice: docs/k2si2o5-disposition.md"
+            "K2Si2O5 source choice: docs/validation/k2si2o5-disposition.md"
         )
     return _coded_melt_notice("alkali-bias", score, message)
 
@@ -3865,7 +3865,7 @@ def evaluate(
     ) == "scored":
         notices.append(
             "feo-hess-candidate: opt-in Fe2SiO4 and FeTiO3 A-only Hess refits; "
-            "open validation items are listed in docs/feo-liquid-candidate.md"
+            "open validation items are listed in docs/candidates/feo-liquid-candidate.md"
         )
     if active_excess_terms:
         interactions = ", ".join(

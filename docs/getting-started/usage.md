@@ -1,5 +1,7 @@
 # Use
 
+This guide covers the quickstart, model profiles, and command-line behavior.
+
 ## 30-minute quickstart
 
 The packaged IMCC-SF04 melt model is the default; no pack path is needed. This example
@@ -46,7 +48,7 @@ Output:
 ```text
 activities: {'SiO2': '0.315634', 'MgO': '0.00434375', 'FeO': '0.0759', 'CaO': '7.42238e-05', 'Al2O3': '0.0128061', 'TiO2': '0.00252514', 'Na2O': '4.28163e-10', 'K2O': '8.22663e-15'}
 melt flags: ('paper-demonstrated-window: T=1800 K is outside the paper-demonstrated domain for rows: Mg2SiO4, MgSiO3, MgAl2O4, MgTiO3, MgTi2O5, Mg2TiO4, Al6Si2O13, CaAl2O4, CaAl4O7, Ca12Al14O33, CaSiO3, CaAl2Si2O8, CaMgSi2O6, Ca2MgSi2O7, Ca2Al2SiO7, CaTiO3, Ca2SiO4, CaTiSiO5, FeTiO3, Fe2SiO4, FeAl2O4, CaAl12O19, Mg2Al4Si5O18, Na2SiO3, Na2Si2O5, NaAlSiO4, NaAlSi3O8, NaAlO2, Na2TiO3, NaAlSi2O6, KAlSiO4, KAlSi3O8, KAlO2, KAlSi2O6',)
-melt notices: ('K predictions from IMCC-SF04-D066 remain low against Hastie 1981 KEMS pressures (case 4: −1.18 to −1.24 dex); see https://github.com/simonrowland/openimcc; K2Si2O5 source choice: docs/k2si2o5-disposition.md', "k-al-over-sequestration: the one-particle mixing-entropy limit can over-sequester K in K-Al associates, biasing p(K) low; measured on one aluminous illite melt as about 1 dex or more (Hastie et al. 1981, NBSIR 81-2279 sec. 8.2, Beaver's Bend illite; https://doi.org/10.6028/NBS.IR.81-2279); not validated for basaltic or other compositions and not a calibrated correction.", 'anorthite-row-sensitivity-unscored: the CaAl2Si2O8 row-sensitivity evidence was evaluated on D066 v5; this pack has not been scored.', 'multicomponent-activity-pattern-unscored: Kume 2000 multicomponent activity-pattern evidence was measured on D066 v5; this pack has not been scored.')
+melt notices: ('K predictions from IMCC-SF04-D066 remain low against Hastie 1981 KEMS pressures (case 4: −1.18 to −1.24 dex); see https://github.com/simonrowland/openimcc; K2Si2O5 source choice: docs/validation/k2si2o5-disposition.md', "k-al-over-sequestration: the one-particle mixing-entropy limit can over-sequester K in K-Al associates, biasing p(K) low; measured on one aluminous illite melt as about 1 dex or more (Hastie et al. 1981, NBSIR 81-2279 sec. 8.2, Beaver's Bend illite; https://doi.org/10.6028/NBS.IR.81-2279); not validated for basaltic or other compositions and not a calibrated correction.", 'anorthite-row-sensitivity-unscored: the CaAl2Si2O8 row-sensitivity evidence was evaluated on D066 v5; this pack has not been scored.', 'multicomponent-activity-pattern-unscored: Kume 2000 multicomponent activity-pattern evidence was measured on D066 v5; this pack has not been scored.')
 gas: bar {'Na': '0.000266815', 'K': '6.99669e-06'}
 Mg domain flag: MgO(l) uses a labelled constant-Cp supercooled-liquid continuation from JANAF Mg-009; this is a hypothetical reference, not a prediction of a liquid condensate; band ±0.76 dex pO2
 ```
@@ -117,7 +119,7 @@ provisional zero formation-entropy/zero formation-ΔCp estimate. The Sr₃Al₂O
 and Sr₄Al₂O₇ crystal formation Gibbs energies, as well as all seven liquid
 associate fusion terms, are provisional. No scored KEMS rows or Ye et al.'s
 optimized liquid interactions were used. The [candidate validation
-report](sr-candidate.md) gives the source checks, entropy sensitivity,
+report](../candidates/sr-candidate.md) gives the source checks, entropy sensitivity,
 phase-diagram gaps, composition grid, served-value digests, and example Sr
 pressures.
 
@@ -128,7 +130,7 @@ Use `load_profile("p2o5-candidate")` to select the opt-in
 parents and adds Mg3(PO4)2 and Ca3(PO4)2 over a 1700–2300 K solve domain. The
 default and published packs are unchanged. The phosphate source windows and
 provisional Ca construction are documented in
-[the P2O5 candidate report](p2o5-candidate.md).
+[the P2O5 candidate report](../candidates/p2o5-candidate.md).
 
 On the representative KREEP check, `a(P2O5)` is 8.4, 7.0, and 6.0 orders of
 magnitude below `x(P2O5)` at 1700, 2000, and 2300 K, rising with temperature.
@@ -148,7 +150,7 @@ CaAl12O19 using 14 exposed Allibert binary activities and 345 exposed
 Stolyarova 1996 rows. A source-balanced mean-squared-dex objective gives a
 shared shift factor of 0.889630787; both `B` coefficients and every other row
 are unchanged. The default profile is unchanged. See [the aluminate candidate
-report](cao-aluminate-candidate.md).
+report](../candidates/cao-aluminate-candidate.md).
 
 ## Opt-in Mg-silicate activity candidate
 
@@ -167,7 +169,7 @@ improve, with no melt-activity cell worsening by more than 0.05 dex. The 111
 default-replay mismatches are excluded; faithful rows agree within 1.5e−13
 dex. For the transcribed high-temperature Markova residues, the model still
 favors MgO loss; that table has not been checked against page images. See [the silicate
-candidate report](silicate-candidate.md) for held-out and residue-path
+candidate report](../candidates/silicate-candidate.md) for held-out and residue-path
 results.
 
 ## Opt-in MgO–SiO2 minimal-associate candidate
@@ -179,14 +181,14 @@ standards. The training joint RMS falls from 0.279390 to 0.132483 dex
 unweighted (0.265585 to 0.124698 weighted). Held-out Zaitsev 2006 median
 absolute residual falls from 0.202337 to 0.109047 dex (n=12). The default
 profile is unchanged and this candidate remains opt-in. See [the candidate
-report](mgsio-candidate.md) for source, family, and liquidus results.
+report](../candidates/mgsio-candidate.md) for source, family, and liquidus results.
 
 ## Opt-in Wu MgO–SiO₂ MQM candidate
 
 Use `load_profile("mqm-candidate")` to select the fixed-parameter Wu 1993
 MgO–SiO₂ free-pool Gibbs candidate. It keeps D066 v4 coefficients, marks
 Mg₂SiO₄ and MgSiO₃ inactive, and does not refit the retained associates. The
-default profile is unchanged. See [the MQM candidate report](mqm-candidate.md)
+default profile is unchanged. See [the MQM candidate report](../candidates/mqm-candidate.md)
 for the Gibbs function, redox support, nonconvex refusal, and exposed-source
 diagnostics.
 

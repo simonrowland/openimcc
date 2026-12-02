@@ -27,7 +27,7 @@ DEFAULT_ALKALI_NOTICE = (
     "K predictions from IMCC-SF04-D066 remain low against Hastie 1981 KEMS "
     "pressures (case 4: −1.18 to −1.24 dex); "
     "see https://github.com/simonrowland/openimcc; "
-    "K2Si2O5 source choice: docs/k2si2o5-disposition.md"
+    "K2Si2O5 source choice: docs/validation/k2si2o5-disposition.md"
 )
 DEFAULT_NA2O_NOTICE = (
     "na2o-activity-bias-unscored: Na2O activity and Na(g) pressure bias "
@@ -51,7 +51,7 @@ ANORTHITE_ROW_SENSITIVITY_NOTICE = (
     "Shultz (1996) CAS grid at 1933 K, log10 activities shift by up to "
     "0.425 dex for Al2O3, 0.244 dex for CaO, and 0.291 dex for SiO2. "
     "Published activity comparisons are mixed. See "
-    "docs/anorthite-disposition.md. It is not a calibrated correction."
+    "docs/validation/anorthite-disposition.md. It is not a calibrated correction."
 )
 ANORTHITE_ROW_SENSITIVITY_UNSCORED_NOTICE = (
     "anorthite-row-sensitivity-unscored: the CaAl2Si2O8 row-sensitivity "
@@ -91,7 +91,7 @@ V2_ALKALI_NOTICE = (
     "K predictions from IMCC-SF04-D066 remain low against Hastie 1981 KEMS "
     "pressures (case 4: −1.18 to −1.24 dex); "
     "see https://github.com/simonrowland/openimcc; "
-    "K2Si2O5 source choice: docs/k2si2o5-disposition.md"
+    "K2Si2O5 source choice: docs/validation/k2si2o5-disposition.md"
 )
 V2_NA2O_UNSCORED_NOTICE = (
     "na2o-activity-bias-unscored: Na2O activity and Na(g) pressure bias "
@@ -119,7 +119,7 @@ V2_LOW_TEMPERATURE_UNSCORED_NOTICE = (
 )
 FEO_HESS_CANDIDATE_NOTICE = (
     "feo-hess-candidate: opt-in Fe2SiO4 and FeTiO3 A-only Hess refits; "
-    "open validation items are listed in docs/feo-liquid-candidate.md"
+    "open validation items are listed in docs/candidates/feo-liquid-candidate.md"
 )
 FE_HESS_ALKALI_UNSCORED_NOTICE = (
     "K predictions against Hastie 1981 KEMS pressures (case 4) have not been "
