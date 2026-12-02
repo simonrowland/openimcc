@@ -200,7 +200,7 @@ candidate is opt-in; see [candidate profiles](docs/candidates/README.md).
 | Data | [Datapack format](docs/data/datapack-format.md) · [Provenance](docs/data/provenance.md) · [Reproducibility](docs/data/reproducibility.md) |
 | Validation | [Benchmark](docs/validation/benchmark.md) · [Comparison](docs/validation/comparison.md) · [Element coverage](docs/validation/element-coverage.md) · [SiO accuracy](docs/validation/sio-accuracy.md) |
 | Candidates | [Candidate profiles](docs/candidates/README.md) |
-| Project | [Roadmap](docs/project/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](docs/project/contributing.md) |
+| Project | [Roadmap](docs/project/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) |
 
 ## Citing and contributing
 
@@ -208,7 +208,7 @@ Cite openimcc with [`CITATION.cff`](CITATION.cff) (GitHub's "Cite this
 repository" button). If you use a datapack, also cite its source papers; the
 coefficients belong to their authors. Issues and pull requests are welcome, and
 the benchmark is the part we would most like others to attack. Datapack rules
-and local checks are in [`CONTRIBUTING.md`](docs/project/contributing.md).
+and local checks are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licence
 

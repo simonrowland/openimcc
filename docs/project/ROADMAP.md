@@ -432,7 +432,7 @@ evidence.
 
 ### 5. Documentation (done)
 
-`docs/data/datapack-format.md`, `docs/project/contributing.md`, and `CHANGELOG.md` document the
+`docs/data/datapack-format.md`, `CONTRIBUTING.md`, and `CHANGELOG.md` document the
 shipped format, contribution path, and extracted history.
 
 Neutral halide gases are available for Ca, Mg, Sr, and Ba through their

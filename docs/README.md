@@ -70,7 +70,7 @@ Project documentation grouped by how readers use it.
 
 - [Roadmap](project/ROADMAP.md) — See completed work, known gaps, and project decisions.
 - [GitHub repository metadata](project/github-about.md) — Review the proposed repository description and topics.
-- [Contributing](project/contributing.md) — Follow the rules for proposing datapack changes.
+- [Contributing](../CONTRIBUTING.md) — Follow the rules for proposing datapack changes.
 
 ## Fragments
 
