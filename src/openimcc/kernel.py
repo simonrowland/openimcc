@@ -1506,8 +1506,23 @@ def _mqm_multicomponent_pool_state(
         if step <= 0.0:
             continue
         plus = moles.copy()
-        minus = moles.copy()
         plus[column] += step
+        if step < total * np.cbrt(np.finfo(float).eps):
+            # A central difference at a trace amount can be smaller than the
+            # precision of the pool-scale chemical potentials. Use a
+            # resolvable forward step; the solver multiplies this Hessian
+            # column by the trace amount in its log-coordinate Jacobian.
+            step = total * np.cbrt(np.finfo(float).eps)
+            plus = moles.copy()
+            plus[column] += step
+            _g_plus, mu_plus, _y_plus, _p_plus, _h_plus = (
+                _mqm_multicomponent_pool_core(
+                    plus, temperature_K, block, insertion_potentials=False
+                )
+            )
+            hessian[:, column] = (mu_plus - mu) / step
+            continue
+        minus = moles.copy()
         minus[column] -= step
         _g_plus, mu_plus, _y_plus, _p_plus, _h_plus = (
             _mqm_multicomponent_pool_core(

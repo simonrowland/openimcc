@@ -375,14 +375,28 @@ def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> Non
     parent_moles, _oxygen = redox_module._inventory_parent_moles(
         inventory, parent_names, redox_pack, require_oxygen=True
     )
+    candidate = profile.melt_pack.mqm_candidate
+    assert candidate is not None and candidate.pair_parameters
+    assert redox_module._effectively_within_parent_set_moles(
+        parent_names, parent_moles, candidate.free_pool
+    )
+
+    result = evaluate_redox(inventory, 1873.0, "closed", profile=profile)
+
+    assert result.mode == "closed"
+    assert result.metal_moles > 0.0
+    assert result.oxygen_residual_mol == pytest.approx(0.0, abs=2.0e-12)
+    partitioned_moles = np.asarray(
+        [result.parent_moles[name] for name in parent_names], dtype=float
+    )
     assert redox_module._effectively_binary_pair_moles(
-        parent_names, parent_moles, "MgO", "SiO2"
-    ) is not None
-
-    with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
-        evaluate_redox(inventory, 1873.0, "closed", profile=profile)
-
-    assert refusal.value.code == "imcc_mqm_candidate_binary_only"
+        parent_names, partitioned_moles, "MgO", "SiO2"
+    ) is None
+    assert redox_module._effectively_within_parent_set_moles(
+        parent_names, partitioned_moles, candidate.free_pool
+    )
+    _assert_redox_parent_mass_balance(result, redox_pack, profile.melt_pack)
+    _assert_valence_totals_conserve(result, inventory)
 
 
 def test_redox_reference_outputs_before_generalized_rows() -> None:
