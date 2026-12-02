@@ -510,7 +510,6 @@ def render(data: dict[str, object], *, dark: bool = False) -> str:
     scale = 1.6
     key_x, key_y = gap_x + 10, gap_y + (gap_h - CELL_H * scale) / 2
     key_right = key_x + CELL_W * scale
-    key_example = {**elements["Fe"]}
     callouts = (
         (10, "gas species"),
         (32, "oxide species"),
@@ -518,7 +517,7 @@ def render(data: dict[str, object], *, dark: bool = False) -> str:
     )
     legend = [
         f'<g transform="translate({_n(key_x)} {_n(key_y)}) scale({scale})">'
-        f'{_cell("Fe", key_example, palette)}</g>'
+        f'{_cell("Fe", elements["Fe"], palette)}</g>'
     ]
     for local_y, label in callouts:
         y = key_y + local_y * scale
@@ -550,9 +549,9 @@ def render(data: dict[str, object], *, dark: bool = False) -> str:
         for index, (value, label) in enumerate(stats)
     )
     desc = (
-        f"Periodic table of 118 elements coloured by their role in openimcc: "
-        + "; ".join(
-            f"{role_counts[role]} {FIGURE_ROLE_LABELS[role].lower()}" for role in ROLE_ORDER
+        "Periodic table of 118 elements coloured by their role in openimcc: "
+        + ", ".join(
+            f"{FIGURE_ROLE_LABELS[role].lower()} ({role_counts[role]})" for role in ROLE_ORDER
         )
         + ". Each covered cell shows how many oxide species contain the element "
         "(large number), how many neutral gas species contain it (small number) "
