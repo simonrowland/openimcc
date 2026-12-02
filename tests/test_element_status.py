@@ -6,6 +6,8 @@ import hashlib
 import json
 import math
 import re
+import subprocess
+import sys
 from functools import cache
 from pathlib import Path
 
@@ -2133,3 +2135,19 @@ def test_roadmap_status_table_matches_element_status() -> None:
     assert "fitted over 1200-3000 K" in ELEMENT_STATUS["Mn"]["reason"]
     assert "within the fitted interval" in ELEMENT_STATUS["Mn"]["reason"]
     assert "1.621e-7 (2800 K, 1e-4; within the 1200-3000 K fitted interval)" in roadmap
+
+
+def test_species_coverage_svg_is_current() -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools" / "render_species_coverage.py"),
+            "--check",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "species coverage SVG is current" in result.stdout

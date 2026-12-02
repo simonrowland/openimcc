@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import re
 import shlex
@@ -49,6 +50,10 @@ def _fences(path: Path) -> list[CodeFence]:
 
 def _document_paths() -> list[Path]:
     paths = [README]
+    paths.extend(
+        REPO_ROOT / "docs" / name
+        for name in ("install.md", "usage.md", "api.md", "benchmark.md")
+    )
     extra = REPO_ROOT / "docs" / "quickstart.md"
     if extra.is_file():
         paths.append(extra)
@@ -227,7 +232,21 @@ def test_documented_python_and_shell_commands_run_from_outside_repo(
                     shell_commands.append(documented)
                     command_cwd = REPO_ROOT if command.startswith("openimcc-bench ") else tmp_path
                     completed, mode = _run_command(command, cwd=command_cwd, env=env)
-                    assert completed.returncode == 0, (
+                    between = ""
+                    next_output: CodeFence | None = None
+                    if (
+                        index + 1 < len(fences)
+                        and fences[index + 1].language in OUTPUT_LANGUAGES
+                    ):
+                        next_output = fences[index + 1]
+                        between = source[fence.end : next_output.start]
+                    exit_match = re.search(
+                        r"^Output \(exit status (-?\d+)\):\s*$",
+                        between,
+                        re.MULTILINE,
+                    )
+                    expected_exit_code = int(exit_match.group(1)) if exit_match else 0
+                    assert completed.returncode == expected_exit_code, (
                         f"{path.name}: {command!r} failed via {mode}\n"
                         f"stdout:\n{completed.stdout}\n"
                         f"stderr:\n{completed.stderr}"
@@ -235,13 +254,23 @@ def test_documented_python_and_shell_commands_run_from_outside_repo(
                     if command.startswith(("openimcc ", "openimcc-bench ")):
                         executed_cli_modes.append(f"{command.split()[0]}: {mode}")
                     if command.startswith("openimcc solve "):
-                        assert "basis type = wt" in completed.stdout
-                        assert "mole total (from wt%) =" in completed.stdout
-                        assert (
-                            "notice: K predictions from IMCC-SF04-D066 remain low "
-                            "against Hastie 1981 KEMS pressures"
-                            in completed.stdout
-                        )
+                        if "--json" in command:
+                            payload = json.loads(completed.stdout)
+                            assert payload["status"] == "refused"
+                            assert payload["code"] == "imcc_T_outside_datapack_domain"
+                            assert completed.returncode == 2
+                            if next_output is not None:
+                                for line in next_output.body.splitlines():
+                                    if line.strip():
+                                        assert line.strip() in completed.stdout
+                        else:
+                            assert "basis type = wt" in completed.stdout
+                            assert "mole total (from wt%) =" in completed.stdout
+                            assert (
+                                "notice: K predictions from IMCC-SF04-D066 remain low "
+                                "against Hastie 1981 KEMS pressures"
+                                in completed.stdout
+                            )
                     if command.startswith("openimcc-bench "):
                         bench_commands.append(command)
                         if command == (
@@ -260,7 +289,7 @@ def test_documented_python_and_shell_commands_run_from_outside_repo(
 
     assert python_blocks > 0
     assert shell_commands
-    assert len(text_checked_commands) == 4
+    assert len(text_checked_commands) == 8
     assert len(bench_commands) == 4
     assert bench_n == 402
 

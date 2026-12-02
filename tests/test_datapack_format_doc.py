@@ -397,7 +397,7 @@ def _hygiene_violations(files: Mapping[Path, str]) -> list[str]:
         erratum_span = _span(text, ERRATUM_START, ERRATUM_END)
         for match in re.finditer(re.escape(WRONG_SF04_DOI), text):
             frozen_pack = relative in FROZEN_DOI_PACKS
-            erratum_file = path.name in {"README.md", "NOTICE"}
+            erratum_file = relative in {"docs/provenance.md", "NOTICE"}
             if not frozen_pack and not (
                 erratum_file and _inside(erratum_span, match.start())
             ):
@@ -423,7 +423,7 @@ def test_frozen_pack_doi_erratum_is_explicit() -> None:
         for path, text in files.items()
         if WRONG_SF04_DOI in text
     }
-    assert occurrences == FROZEN_DOI_PACKS | {"README.md", "NOTICE"}
+    assert occurrences == FROZEN_DOI_PACKS | {"docs/provenance.md", "NOTICE"}
     assert not _hygiene_violations(files)
 
 
