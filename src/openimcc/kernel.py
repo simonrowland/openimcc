@@ -1372,15 +1372,33 @@ def _mqm_multicomponent_pool_core(
     pair_count_per_formula_mole = pair_basis / (2.0 * total_moles)
     g_excess = pair_count_per_formula_mole * pair_objective
 
-    # At pair equilibrium the envelope theorem removes dp_ij/dY_k. The
-    # derivative of the minimized pair objective is RT*ln(p_ii/Y_i²), up to
-    # a common constant that cancels on the equivalent-fraction simplex,
-    # plus the explicit derivative of each Toop-interpolated Δg_ij/2 term.
+    # Write the bracketed pair objective as Φ(Y,p), with constraints
+    # Y_i = p_ii + 1/2 Σ_{j!=i} p_ij. At pair equilibrium, the envelope
+    # theorem removes dp_ij/dY_k. The diagonal stationarity multiplier is
+    # RT[ln(p_ii/Y_i²)+1]; differentiating the explicit Y denominators adds
+    # -2RT, so ∂Φ/∂Y_i = RT ln(p_ii/Y_i²) - RT, plus the explicit interaction
+    # derivative 1/2 Σ_{a<b} p_ab ∂Δg_ab/∂Y_i. The common -RT vanishes in the
+    # simplex projection below because Σ_i Y_i=1.
+    #
+    # The interaction derivative follows the Toop coordinate r: for a
+    # silica-basic pair r=Y_SiO2, so dr/dY_SiO2=1. For a basic-basic pair
+    # with c=Y_a+Y_b, the named-component coordinate r=Y_a/c has derivatives
+    # dr/dY_a=Y_b/c² and dr/dY_b=-Y_a/c²; when r=Y_b/c these derivatives
+    # are -Y_b/c² and Y_a/c². _mqm_candidate_pair_value applies this chain
+    # rule and returns each ∂Δg_ab/∂Y_i in J/mol.
+    #
+    # With B=Σ_i z_i n_i, N=Σ_i n_i, and Y_i=z_i n_i/B, the extensive excess
+    # Gibbs energy is N*gE=B*Φ/2. Since ∂Y_k/∂n_i=z_i(δ_ik-Y_k)/B,
+    # μ_i,E=∂(N*gE)/∂n_i = z_i/2[Φ + ∂Φ/∂Y_i - Σ_k Y_k∂Φ/∂Y_k].
+    # Y, p, and z are dimensionless; Φ and its Y derivatives are J/mol pair
+    # exchange, so μ_i,E is J/mol oxide. Omitting the common -RT in the stored
+    # gradient is exact because it cancels in the displayed simplex
+    # projection.
     objective_gradient = np.zeros(oxide_count, dtype=float)
     for local_i, global_i in enumerate(active):
         diagonal_pair = float(active_pairs[local_i, local_i])
         y_i = float(active_y[local_i])
-        objective_gradient[global_i] = (
+        objective_gradient[global_i] += (
             _R_J_MOL_K * temperature_K
             * math.log(diagonal_pair / (y_i * y_i))
         )

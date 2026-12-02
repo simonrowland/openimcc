@@ -4153,7 +4153,10 @@ def evaluate_gas(
         else set(_REACTION_PARENT_OXIDES)
     )
     if composition_wt_pct is not None:
-        from openimcc.model import evaluate as evaluate_melt
+        from openimcc.model import (
+            _require_mqm_candidate_scope,
+            evaluate as evaluate_melt,
+        )
 
         declared_major_weights: dict[str, float] = {}
         composition_parents = (
@@ -4221,6 +4224,23 @@ def evaluate_gas(
         }
         composition_moles, _ = trace_fractions_from_wt(melt_composition)
         composition_moles = dict(composition_moles)
+        candidate = (
+            selected_profile.melt_pack.mqm_candidate
+            if selected_profile is not None
+            else None
+        )
+        if candidate is not None:
+            _require_mqm_candidate_scope(
+                composition_parents,
+                np.asarray(
+                    [
+                        composition_moles.get(name, 0.0)
+                        for name in composition_parents
+                    ],
+                    dtype=float,
+                ),
+                candidate,
+            )
         # Convert elemental inputs onto the oxide formula-unit basis before
         # resolving their gas parents. When both forms are present, their
         # amounts add on that formula-unit basis. The oxide-equivalent weight

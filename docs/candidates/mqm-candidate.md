@@ -110,7 +110,7 @@ rows were not used to adjust any parameter.
 
 | Rows | Median absolute residual | Signed median residual |
 |---:|---:|---:|
-| 24 activities, 12 CaO–SiO₂ compositions | 0.24393 dex | +0.21058 dex |
+| 24 activities, 12 CaO–SiO₂ compositions | 0.19129 dex | +0.19129 dex |
 
 ## Limits
 

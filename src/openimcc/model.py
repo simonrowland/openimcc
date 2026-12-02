@@ -635,6 +635,26 @@ def _effectively_within_parent_set_moles(
     )
 
 
+def _require_mqm_candidate_scope(
+    parent_oxides: Sequence[str],
+    moles: np.ndarray,
+    candidate: MqmCandidateBlock | None,
+) -> None:
+    if candidate is None:
+        return
+    in_scope = (
+        _effectively_within_parent_set_moles(
+            parent_oxides, moles, candidate.free_pool
+        )
+        if candidate.pair_parameters
+        else _effectively_binary_pair_moles(
+            parent_oxides, moles, "MgO", "SiO2"
+        ) is not None
+    )
+    if not in_scope:
+        raise ImccMQMCandidateOutOfScopeError(candidate.free_pool)
+
+
 # Sub-basis x(CaO) = n_CaO / (n_CaO + n_SiO2):
 #   moderate: 0.42 <= x(CaO) < 0.56
 #   strong:   0.56 <= x(CaO) <= 0.70
@@ -3393,25 +3413,9 @@ def evaluate(
         basis = float(vector.sum())
         mno_joint_model = True
 
-    if (
-        kernel_pack.mqm_candidate is not None
-        and (
-            (
-                not _effectively_within_parent_set_moles(
-                    parent_oxides,
-                    vector,
-                    kernel_pack.mqm_candidate.free_pool,
-                )
-            )
-            if kernel_pack.mqm_candidate.pair_parameters
-            else _effectively_binary_pair_moles(
-                parent_oxides, vector, "MgO", "SiO2"
-            ) is None
-        )
-    ):
-        raise ImccMQMCandidateOutOfScopeError(
-            kernel_pack.mqm_candidate.free_pool
-        )
+    _require_mqm_candidate_scope(
+        parent_oxides, vector, kernel_pack.mqm_candidate
+    )
 
     species_pair_W = None
     try:

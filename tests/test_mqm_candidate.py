@@ -31,7 +31,7 @@ from openimcc import (
 )
 from openimcc._constants import R_J_MOL_K
 from openimcc.equilibrium import CrystalCandidate, equilibrate
-from openimcc.gas import load_gas_datapack, species_thermo
+from openimcc.gas import evaluate_gas, load_gas_datapack, species_thermo
 from openimcc.kernel import (
     _mqm_candidate_excess_hessian,
     _mqm_candidate_gibbs_j_mol,
@@ -265,6 +265,19 @@ def test_exposed_mare_basalt_is_refused_as_multicomponent() -> None:
     assert refusal.value.code == "imcc_mqm_candidate_binary_only"
 
 
+def test_gas_composition_path_enforces_mqm_candidate_scope() -> None:
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
+        evaluate_gas(
+            {},
+            1873.15,
+            1.0e-8,
+            gas_species=("O2",),
+            composition_wt_pct={"SiO2": 85.0, "Al2O3": 15.0},
+            profile="mqm-candidate",
+        )
+    assert refusal.value.code == "imcc_mqm_candidate_binary_only"
+
+
 @pytest.mark.parametrize(
     ("first", "second"),
     (
@@ -335,6 +348,92 @@ def test_multicomponent_candidate_is_continuous_at_the_mgsi_binary_edge() -> Non
     assert g_ternary == pytest.approx(g_binary, abs=0.1)
 
 
+def _assert_pool_chemical_potentials_match_finite_difference(
+    pool: np.ndarray, temperature: float, block: Any
+) -> None:
+    total = float(np.sum(pool))
+    g, mu, *_ = _mqm_multicomponent_pool_core(pool, temperature, block)
+    base_extensive = total * g
+    step = total * 1.0e-5
+    for index, name in enumerate(block.free_pool):
+        perturbed = pool.copy()
+        perturbed[index] += step
+        g_plus, *_ = _mqm_multicomponent_pool_core(
+            perturbed, temperature, block
+        )
+        plus_extensive = (total + step) * g_plus
+        if pool[index] > step:
+            perturbed[index] -= 2.0 * step
+            g_minus, *_ = _mqm_multicomponent_pool_core(
+                perturbed, temperature, block
+            )
+            minus_extensive = (total - step) * g_minus
+            finite_difference = (
+                plus_extensive - minus_extensive
+            ) / (2.0 * step)
+        else:
+            finite_difference = (plus_extensive - base_extensive) / step
+        relative_error = abs(float(mu[index]) - finite_difference) / max(
+            abs(finite_difference), 1.0
+        )
+        assert relative_error < 1.0e-3, (
+            name, float(mu[index]), finite_difference, relative_error
+        )
+
+
+@pytest.mark.parametrize(
+    ("pair", "first_fraction"),
+    tuple(
+        (pair, first_fraction)
+        for pair in (
+            ("MgO", "SiO2"),
+            ("CaO", "SiO2"),
+            ("FeO", "SiO2"),
+            ("CaO", "MgO"),
+            ("CaO", "FeO"),
+            ("FeO", "MgO"),
+        )
+        for first_fraction in (0.2, 0.5, 0.8)
+    ),
+)
+def test_multicomponent_pool_binary_potentials_match_finite_difference(
+    pair: tuple[str, str], first_fraction: float
+) -> None:
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    assert block is not None and block.pair_parameters
+    amounts = {pair[0]: first_fraction, pair[1]: 1.0 - first_fraction}
+    pool = np.asarray(
+        [amounts.get(name, 0.0) for name in block.free_pool], dtype=float
+    )
+    _assert_pool_chemical_potentials_match_finite_difference(
+        pool, 1873.15, block
+    )
+
+
+@pytest.mark.parametrize(
+    "amounts",
+    (
+        {"CaO": 0.20, "MgO": 0.30, "SiO2": 0.50},
+        {"CaO": 0.40, "MgO": 0.40, "SiO2": 0.20},
+        {"CaO": 0.25, "MgO": 0.50, "SiO2": 0.25},
+        {"CaO": 0.25, "MgO": 0.25, "FeO": 0.25, "SiO2": 0.25},
+        {"CaO": 0.10, "MgO": 0.30, "FeO": 0.25, "SiO2": 0.35},
+        {"CaO": 0.40, "MgO": 0.20, "FeO": 0.10, "SiO2": 0.30},
+    ),
+)
+def test_multicomponent_pool_interior_potentials_match_finite_difference(
+    amounts: dict[str, float],
+) -> None:
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    assert block is not None and block.pair_parameters
+    pool = np.asarray(
+        [amounts.get(name, 0.0) for name in block.free_pool], dtype=float
+    )
+    _assert_pool_chemical_potentials_match_finite_difference(
+        pool, 1873.15, block
+    )
+
+
 def test_multicomponent_pool_potentials_and_tangent_plane_are_consistent() -> None:
     block = load_profile("mqm-candidate").melt_pack.mqm_candidate
     assert block is not None and block.pair_parameters
@@ -352,6 +451,70 @@ def test_multicomponent_pool_potentials_and_tangent_plane_are_consistent() -> No
     )
     assert math.isfinite(tangent_plane)
     assert tangent_plane <= 1.0e-5
+
+
+@pytest.mark.parametrize(
+    "composition",
+    (
+        {"CaO": 1.0, "MgO": 1.0, "SiO2": 2.0},
+        {"CaO": 1.0, "MgO": 1.0, "SiO2": 1.0},
+    ),
+)
+def test_mqm_candidate_accepts_stable_cao_mgo_sio2_liquids(
+    composition: dict[str, float],
+) -> None:
+    result = evaluate(
+        composition,
+        1873.15,
+        profile="mqm-candidate",
+        allow_extrapolation=True,
+        allow_out_of_envelope=True,
+    )
+    assert np.all(np.isfinite(result.parent_activity))
+
+
+@pytest.mark.parametrize("x_sio2", (0.10, 0.30, 0.50))
+def test_mqm_v2_pure_mgo_sio2_outputs_match_v1_byte_for_byte(
+    x_sio2: float,
+) -> None:
+    v1 = load_datapack(
+        ROOT / "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v1.json"
+    )
+    v2 = load_profile("mqm-candidate").melt_pack
+    v1_block = v1.mqm_candidate
+    v2_block = v2.mqm_candidate
+    assert v1_block is not None and v2_block is not None
+    composition = {"MgO": 1.0 - x_sio2, "SiO2": x_sio2}
+    v1_pool = np.asarray(
+        [composition.get(name, 0.0) for name in v1_block.free_pool], dtype=float
+    )
+    v2_pool = np.asarray(
+        [composition.get(name, 0.0) for name in v2_block.free_pool], dtype=float
+    )
+    v1_state = _mqm_multicomponent_pool_state(v1_pool, 1873.15, v1_block)
+    v2_state = _mqm_multicomponent_pool_state(v2_pool, 1873.15, v2_block)
+    assert v2_state[0].hex() == v1_state[0].hex()
+    assert v2_state[4].hex() == v1_state[4].hex()
+    for oxide in ("MgO", "SiO2"):
+        v1_index = v1_block.free_pool.index(oxide)
+        v2_index = v2_block.free_pool.index(oxide)
+        assert v2_state[1][v2_index].hex() == v1_state[1][v1_index].hex()
+        assert v2_state[3][v2_index].hex() == v1_state[3][v1_index].hex()
+        for other in ("MgO", "SiO2"):
+            v1_other = v1_block.free_pool.index(other)
+            v2_other = v2_block.free_pool.index(other)
+            assert v2_state[2][v2_index, v2_other].hex() == (
+                v1_state[2][v1_index, v1_other].hex()
+            )
+
+    v1_result = evaluate(
+        composition, 1873.15, pack=v1, allow_extrapolation=True
+    )
+    v2_result = evaluate(
+        composition, 1873.15, pack=v2, allow_extrapolation=True
+    )
+    for oxide in ("MgO", "SiO2"):
+        assert v2_result.activity(oxide).hex() == v1_result.activity(oxide).hex()
 
 
 def test_effectively_within_candidate_pool_scope_accepts_cas_mg_fe_si() -> None:
@@ -404,10 +567,10 @@ def test_ca_sio2_candidate_activities_compare_with_exposed_kume_2000_table_1() -
     assert len(predictions) == 12
     assert np.all(np.isfinite(residuals_array))
     assert float(np.median(np.abs(residuals_array))) == pytest.approx(
-        0.243932665053, abs=1.0e-11
+        0.191289476214, abs=1.0e-11
     )
     assert float(np.median(residuals_array)) == pytest.approx(
-        0.210582789644, abs=1.0e-11
+        0.191289476214, abs=1.0e-11
     )
 
 
@@ -959,7 +1122,7 @@ def test_default_output_is_bitwise_unchanged_by_candidate_evaluation() -> None:
     assert before.labels.flags == after.labels.flags
 
 
-def test_redox_refuses_multicomponent_candidate_and_equilibrate_is_explicit() -> None:
+def test_redox_refuses_out_of_scope_candidate_and_equilibrate_is_explicit() -> None:
     inventory = {
         "Si": 0.1, "Mg": 1.5, "Fe": 0.15, "Al": 0.1, "O": 1.925,
     }
@@ -972,11 +1135,10 @@ def test_redox_refuses_multicomponent_candidate_and_equilibrate_is_explicit() ->
     in_scope_inventory = {
         "Si": 0.1, "Mg": 1.5, "Fe": 0.15, "Ca": 0.1, "O": 1.95,
     }
-    with pytest.raises(ImccMQMCandidateNonconvexError) as stability_refusal:
-        evaluate_redox(
-            in_scope_inventory, 3000.0, "closed", profile="mqm-candidate"
-        )
-    assert stability_refusal.value.code == "imcc_mqm_candidate_nonconvex"
+    candidate_redox = evaluate_redox(
+        in_scope_inventory, 3000.0, "closed", profile="mqm-candidate"
+    )
+    assert candidate_redox.parent_activity["CaO"] > 0.0
 
     equilibrium = equilibrate(
         {"MgO": 0.30, "SiO2": 0.70}, 1800.0,
