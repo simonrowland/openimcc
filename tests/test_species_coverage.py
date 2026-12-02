@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 
-from openimcc.gas_data import ELEMENT_STATUS
 from tools.render_species_coverage import (
     GAS_TABLE,
     SYMBOLS,
@@ -73,15 +72,4 @@ def test_coverage_data_tracks_source_species_roles_and_totals() -> None:
     )
     assert totals["multi_valence_elements"] == sum(
         len(record["oxidation_states"]) > 1 for record in elements.values()
-    )
-    assert totals["scored_elements"] == sum(
-        record["scored"] for record in elements.values()
-    )
-    assert all(
-        elements[symbol]["scored"]
-        == (
-            ELEMENT_STATUS.get(symbol, {}).get("status") == "complete"
-            and ELEMENT_STATUS.get(symbol, {}).get("validation") == "validated"
-        )
-        for symbol in SYMBOLS
     )

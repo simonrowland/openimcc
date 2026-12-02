@@ -22,12 +22,10 @@ over magma-ocean-like melts.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/species-coverage-dark.svg">
-    <img src="docs/img/species-coverage.svg" width="860" alt="Periodic table of 118 elements coloured by openimcc coverage: green is covered and scored, yellow is covered but limited, candidate or opt-in, grey is not covered. The legend shows current counts.">
+    <img src="docs/img/species-coverage.svg" width="860" alt="OpenIMCC Coverage: a periodic table of the elements coloured by melt role (major melt oxide, opt-in melt oxide, trace melt component, gas phase only, not covered). Each covered cell shows how many oxide and gas species contain the element and one dot per covered oxidation state; a banner gives the totals.">
   </picture>
   <br>
-  <sub>Element coverage in the gas and melt-parent registry. Green: covered and scored.
-  Yellow: covered but limited, candidate or opt-in. Grey: not covered.
-  <a href="docs/validation/element-coverage.md">How the colours are assigned</a>.</sub>
+  <sub><a href="docs/validation/element-coverage.md">Per-element species list</a></sub>
 </p>
 
 ## Why openimcc

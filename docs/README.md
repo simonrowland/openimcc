@@ -56,7 +56,7 @@ Project documentation grouped by how readers use it.
 
 - [Comparison battery](validation/benchmark.md) — See measured benchmark scores and their limits.
 - [Engine comparison](validation/comparison.md) — Compare openimcc's scope with other silicate engines.
-- [Element-status coverage](validation/element-coverage.md) — Read the periodic-table coverage classifications.
+- [OpenIMCC coverage](validation/element-coverage.md) — See the oxide, gas and oxidation-state coverage of each element.
 - [SiO pressure accuracy](validation/sio-accuracy.md) — Review scored SiO(g) pressure observations.
 - [Anorthite disposition](validation/anorthite-disposition.md) — Read the evidence behind the anorthite association choice.
 - [K2Si2O5 disposition](validation/k2si2o5-disposition.md) — Read the potassium-silicate association choice and predictions.

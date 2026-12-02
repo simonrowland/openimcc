@@ -17,7 +17,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from openimcc.crystal_species import _formula_element_counts  # noqa: E402
-from openimcc.gas_data import ELEMENT_STATUS  # noqa: E402
 from openimcc.model import DEFAULT_MELT_PACK_NAME  # noqa: E402
 from openimcc.redox import _DEFAULT_REDOX_PACK_PATH  # noqa: E402
 from openimcc.trace_components import supported_trace_oxides  # noqa: E402
@@ -185,7 +184,7 @@ def _manifest_packs(prefix: str, *, role: str) -> tuple[Path, ...]:
 
 
 def coverage_data() -> dict[str, object]:
-    """Return source-derived per-element melt, oxide, gas, redox and score data.
+    """Return source-derived per-element melt, oxide, gas and redox data.
 
     Oxides include oxygen-bearing formulas from the melt packs and registered
     trace-component rules, plus crystal phases with explicit oxide
@@ -358,11 +357,6 @@ def coverage_data() -> dict[str, object]:
             "oxide_species": oxides,
             "gas_species_count": len(gas_elements.get(symbol, ())),
             "oxidation_states": states,
-            "scored": bool(
-                symbol in ELEMENT_STATUS
-                and ELEMENT_STATUS[symbol]["status"] == "complete"
-                and ELEMENT_STATUS[symbol].get("validation") == "validated"
-            ),
             "covered": symbol in covered_elements,
         }
 
@@ -374,7 +368,6 @@ def coverage_data() -> dict[str, object]:
         "multi_valence_elements": sum(
             len(record["oxidation_states"]) > 1 for record in elements.values()
         ),
-        "scored_elements": sum(bool(record["scored"]) for record in elements.values()),
     }
     return {"elements": elements, "totals": totals}
 
@@ -407,9 +400,7 @@ def _coverage_doc_with_data(data: dict[str, object]) -> str:
         f"{totals['distinct_oxide_species']} distinct oxide species; "
         f"{totals['neutral_gas_species']} neutral default gas species; "
         f"{totals['opt_in_ions_and_electrons']} opt-in ions/electrons excluded; "
-        f"{totals['multi_valence_elements']} multi-valence elements; "
-        f"{totals['scored_elements']} scored "
-        f"{'element' if totals['scored_elements'] == 1 else 'elements'}.\n\n"
+        f"{totals['multi_valence_elements']} multi-valence elements.\n\n"
         "Default and opt-in melt-pack parent and complex formulas and registered trace-component formulas "
         "count as oxide components when they contain oxygen and no hydrogen. Crystal rows with an explicit "
         "`oxide_stoichiometry` field count as oxide phases. Other crystal rows, condensates, default gas "
@@ -422,10 +413,9 @@ def _coverage_doc_with_data(data: dict[str, object]) -> str:
         "Oxidation states combine populated entries in the default and opt-in redox-pack parent registries "
         "with integral formal states derived from single-cation oxide species under the O = −2 convention. "
         "Mixed-cation oxides and oxygen-fluorine species do not imply a unique state and are omitted from "
-        "this derivation. `Scored` is true only "
-        "for `ELEMENT_STATUS` records with `status == complete` and `validation == validated`.\n\n"
-        "| Element | Melt role | Oxides | Neutral gas species | Oxidation states | Scored | Oxide species |\n"
-        "|---|---|---:|---:|---|:---:|---|\n"
+        "this derivation.\n\n"
+        "| Element | Melt role | Oxides | Neutral gas species | Oxidation states | Oxide species |\n"
+        "|---|---|---:|---:|---|---|\n"
     )
     rows = []
     for symbol in SYMBOLS:
@@ -433,8 +423,7 @@ def _coverage_doc_with_data(data: dict[str, object]) -> str:
         oxides = ", ".join(f"`{name}`" for name in record["oxide_species"]) or "—"
         rows.append(
             f"| {symbol} | {role_labels[record['melt_role']]} | {record['oxide_count']} | "
-            f"{record['gas_species_count']} | {_format_oxidation_states(record['oxidation_states'])} | "
-            f"{'yes' if record['scored'] else 'no'} | {oxides} |"
+            f"{record['gas_species_count']} | {_format_oxidation_states(record['oxidation_states'])} | {oxides} |"
         )
     generated = summary + "\n".join(rows) + "\n"
     return source[:start] + generated + source[end:]
