@@ -114,7 +114,7 @@ PALETTES = {
             "major_melt_parent": ("#d9541a", "#ffffff"),
             "candidate_parent_only": ("#f59342", "#2a1200"),
             "trace_melt_component": ("#e9b949", "#2a1a00"),
-            "gas_phase_only": ("#5fa9d6", "#061c2c"),
+            "gas_phase_only": ("#4f97c4", "#04182a"),
             "not_covered": ("#1b2129", "#4d5662"),
         },
     },
@@ -467,7 +467,7 @@ def _positions() -> dict[str, tuple[float, float]]:
 
 
 def _cell(symbol: str, record: dict[str, object], palette: dict[str, object]) -> str:
-    """Draw one cell at the origin: symbol, oxide-species count, redox dots."""
+    """Draw one cell at the origin: symbol, gas and oxide species counts, redox dots."""
     role = str(record["melt_role"])
     fill, ink = palette["roles"][role]
     parts = [
@@ -478,13 +478,17 @@ def _cell(symbol: str, record: dict[str, object], palette: dict[str, object]) ->
             f'<text x="{_n(CELL_W / 2)}" y="{_n(CELL_H / 2 + 5)}" class="off" fill="{ink}">{symbol}</text>'
         )
         return "".join(parts)
-    parts.append(f'<text x="5" y="15" class="sym" fill="{ink}">{symbol}</text>')
+    parts.append(f'<text x="5" y="16" class="sym" fill="{ink}">{symbol}</text>')
+    if record["gas_species_count"]:
+        parts.append(
+            f'<text x="{CELL_W - 5}" y="14" class="gas" fill="{ink}">{record["gas_species_count"]}</text>'
+        )
     if record["oxide_count"]:
         parts.append(
-            f'<text x="{_n(CELL_W / 2)}" y="38" class="num" fill="{ink}">{record["oxide_count"]}</text>'
+            f'<text x="{_n(CELL_W / 2)}" y="39" class="num" fill="{ink}">{record["oxide_count"]}</text>'
         )
     states = len(record["oxidation_states"])
-    radius, spacing = 2.3, 6.5
+    radius, spacing = 2.5, 7
     first = CELL_W / 2 - (states - 1) * spacing / 2
     parts.extend(
         f'<circle cx="{_n(first + index * spacing)}" cy="{CELL_H - 8}" r="{radius}" fill="{ink}"/>'
@@ -519,7 +523,7 @@ def render(data: dict[str, object], *, dark: bool = False) -> str:
     key_right = key_x + CELL_W * scale
     key_example = {**elements["Fe"]}
     callouts = (
-        (14, "element"),
+        (10, "gas species"),
         (32, "oxide species"),
         (CELL_H - 8, "oxidation states"),
     )
@@ -535,10 +539,11 @@ def render(data: dict[str, object], *, dark: bool = False) -> str:
         )
     swatch_x = gap_x + 268
     for index, role in enumerate(ROLE_ORDER):
-        fill, _ = palette["roles"][role]
+        fill, ink = palette["roles"][role]
+        outline = f' stroke="{ink}" stroke-width="0.75"' if role == "not_covered" else ""
         y = gap_y + 6 + index * 20.5
         legend.append(
-            f'<rect x="{_n(swatch_x)}" y="{_n(y)}" width="14" height="14" rx="3" fill="{fill}"/>'
+            f'<rect x="{_n(swatch_x)}" y="{_n(y)}" width="14" height="14" rx="3" fill="{fill}"{outline}/>'
             f'<text x="{_n(swatch_x + 22)}" y="{_n(y + 11.5)}" class="lab" fill="{palette["text"]}">'
             f'{FIGURE_ROLE_LABELS[role]}'
             f'<tspan dx="6" class="cnt" fill="{palette["muted"]}">{role_counts[role]}</tspan></text>'
@@ -561,6 +566,7 @@ def render(data: dict[str, object], *, dark: bool = False) -> str:
             f"{role_counts[role]} {FIGURE_ROLE_LABELS[role].lower()}" for role in ROLE_ORDER
         )
         + ". Each covered cell shows how many oxide species contain the element "
+        "(large number), how many neutral gas species contain it (small number) "
         "and one dot per covered oxidation state. Totals: "
         + ", ".join(f"{value} {label}" for value, label in stats)
         + "."
@@ -574,11 +580,12 @@ def render(data: dict[str, object], *, dark: bool = False) -> str:
         f"text{{font-family:{FONT_STACK}}}\n"
         ".title{font-size:27px;font-weight:700}\n"
         ".big{font-size:25px;font-weight:700}\n"
-        ".unit{font-size:13px}\n"
-        ".sym{font-size:12.5px;font-weight:700}\n"
-        ".num{font-size:19px;font-weight:700;text-anchor:middle}\n"
+        ".unit{font-size:14px}\n"
+        ".sym{font-size:14px;font-weight:700}\n"
+        ".num{font-size:20px;font-weight:700;text-anchor:middle}\n"
+        ".gas{font-size:11px;font-weight:600;text-anchor:end;fill-opacity:.72}\n"
         ".off{font-size:13px;font-weight:600;text-anchor:middle}\n"
-        ".lab{font-size:12.5px}\n"
+        ".lab{font-size:13.5px}\n"
         ".cnt{font-weight:700}\n"
         "</style>\n"
         f'<rect width="{VIEW_W}" height="{_n(VIEW_H)}" fill="{palette["background"]}"/>\n'
