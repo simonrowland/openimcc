@@ -85,8 +85,8 @@ These run in a default call on the eight melt parents.
 | TiO2 | Ti, TiO, TiO2 | TiO2(l) fitted from JANAF, continued down to 1200 K |
 | none | O, O2 | |
 
-Si2O2 and AlSiO are the screened Al/Si association channels; their sources
-are in [Gas saturation](gas-saturation.md#opt-in-oxide-molecule-gas-table).
+Si2O2 and AlSiO are included in the default gas table. Their sources and
+temperature ranges are in the [Oxide-molecule gas channels](gas-saturation.md#oxide-molecule-gas-channels).
 
 ### Trace-oxide parents
 
@@ -477,14 +477,16 @@ publication attributions are in `NOTICE`.
 | Rows | Continued down to | Fit constraint and error |
 |---|---|---|
 | SiO2, Al2O3, MgO, CaO (l) | 1000 K | Gibbs and entropy at the upper endpoint; Gibbs residuals 1.262, 3.901, 1.387 and 0.824 J/mol against the constant-Cp targets |
-| Ga2O3, GeO2, In2O3, SnO (l) | 1200 K (SnO covers 1200–1250 K) | Cp-constrained; maximum Cp errors 5.01, 0.069, 7.26 and 0.001 J/(mol K) |
+| Ga2O3, GeO2, In2O3, SnO (l) | 1200 K (SnO covers 1200–1250 K) | Cp-constrained; maximum Cp errors: Ga2O3 5.01, GeO2 0.069, In2O3 7.26 and SnO 0.001 J/(mol K) |
 | TiO2, Cr2O3, V2O3 (l) | 1200 K | |
 
-The seven older continuations use the Gibbs-and-entropy endpoint constraint;
-for those the maximum Cp error is 1.043 J/(mol K) and the maximum Gibbs
-residual 1.618 J/mol. One 8.0 J/(mol K) ceiling applies to every row in the
-generic continuation test; the largest measured error is 7.258 J/(mol K), for
-In2O3. Li2O(l) uses JANAF's complete liquid-branch cells from 700–3000 K
+The seven older rows (SiO2, Al2O3, MgO, CaO, TiO2, Cr2O3 and V2O3) use the
+Gibbs-and-entropy endpoint constraint. Their largest absolute Cp error is
+1.043 J/(mol K), for Al2O3(l) at 1500–2000 K; their largest Gibbs residual is
+1.618 J/mol, for V2O3(l) at 1200–1700 K. The four Cp-constrained rows above
+use a different fit. The generic continuation test applies an 8.0 J/(mol K)
+ceiling to every row; its largest measured error is 7.258 J/(mol K), for In2O3
+(shown as 7.26 in the table). Li2O(l) uses JANAF's complete liquid-branch cells from 700–3000 K
 directly; its runtime fit intervals begin at 1200 K. The Cu2O(l) fit uses JANAF
 through 2000 K and a NASA H/S-increment tail above it. When selected, a continuation adds a distinct
 supercooled-liquid notice to each affected channel's `domain_flags`.

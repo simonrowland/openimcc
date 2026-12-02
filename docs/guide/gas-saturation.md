@@ -104,11 +104,10 @@ effusion closures remain convenience policies; a cross-engine simulator uses
 the weighted root with the same conductance and control policy for every
 engine.
 
-## Opt-in oxide-molecule gas table
+## Oxide-molecule gas channels
 
-`gas-shomate-oxide-molecule-candidate.csv` adds two source-based channels. Load
-it with `load_gas_datapack(gas_path=..., oxide_path=...)`; the packaged default
-gas and condensate tables remain unchanged.
+Si₂O₂ and AlSiO are included in the packaged default gas table. Their source
+rows are also kept in `gas-shomate-oxide-molecule-candidate.csv`.
 
 | Species | Formation reaction | Source range | Source |
 | --- | --- | --- | --- |
