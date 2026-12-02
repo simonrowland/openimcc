@@ -528,6 +528,18 @@ def test_retry_preserves_refusal_classification_after_envelope_refusal(monkeypat
     assert result[4] is not None and "envelope:" in result[4]
 
 
+def test_envelope_flag_supports_raw_kernel_datapack() -> None:
+    pack = load_datapack(DATAPACK_PATH).kernel_datapack
+    engine = SimpleNamespace(pack=pack, enable_sp_extension=False)
+
+    status, _, _, reason, domain_flag, _ = _evaluate_imcc(
+        engine, {"Na2O": 100.0}, 1800.0
+    )
+
+    assert status == "ok", reason
+    assert domain_flag == "envelope: X_Me2O=1 exceeds validated bound 0.5"
+
+
 def test_unsupported_observable_is_not_coerced(tmp_path: Path) -> None:
     point = {
         "population": "inline_unsupported",

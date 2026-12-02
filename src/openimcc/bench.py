@@ -795,7 +795,7 @@ def _evaluate_imcc(
             for name in ("Na2O", "K2O")
             if name in parent_moles
         )
-        extension_parents = set(engine.pack.extension_parents)
+        extension_parents = set(getattr(engine.pack, "extension_parents", ()))
         canonical_oxide_mol = sum(
             float(parent_moles[name])
             for name in result.parent_oxides
