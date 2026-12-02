@@ -22,7 +22,7 @@ over magma-ocean-like melts.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/species-coverage-dark.svg">
-    <img src="docs/img/species-coverage.svg" width="860" alt="OpenIMCC Coverage: a periodic table of the elements coloured by melt role (major melt oxide, opt-in melt oxide, trace melt component, gas phase only, not covered). Each covered cell shows how many oxide and gas species contain the element and one dot per covered oxidation state; a banner gives the totals.">
+    <img src="docs/img/species-coverage.svg" width="860" alt="OpenIMCC Coverage: a periodic table of the elements coloured by melt role (major melt oxide, opt-in melt oxide, trace melt component, gas phase only, not covered). Each covered cell shows how many gas species contain the element; cells with oxides also show the oxide-species count and one dot per covered oxidation state. A banner gives the totals.">
   </picture>
   <br>
   <sub><a href="docs/validation/element-coverage.md">Per-element species list</a></sub>

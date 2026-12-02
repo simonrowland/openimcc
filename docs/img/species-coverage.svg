@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="614" viewBox="0 0 1000 614" role="img" aria-labelledby="title desc">
 <title id="title">OpenIMCC Coverage</title>
-<desc id="desc">Periodic table of 118 elements coloured by their role in openimcc: major melt oxide (9), opt-in melt oxide (2), trace melt component (27), gas phase only (46), not covered (34). Each covered cell shows how many oxide species contain the element (large number), how many neutral gas species contain it (small number) and one dot per covered oxidation state. Totals: 84 elements, 281 oxide species, 486 gas species, 53 multi-valence elements.</desc>
+<desc id="desc">Periodic table of 118 elements coloured by their role in openimcc: major melt oxide (9), opt-in melt oxide (2), trace melt component (27), gas phase only (46), not covered (34). Each covered cell shows how many neutral gas species contain the element (small number, deuterium counted as hydrogen); cells with oxides also show how many oxide species contain it (large number) and one dot per covered oxidation state. Totals: 84 elements, 281 oxide species, 486 gas species, 53 multi-valence elements.</desc>
 <style>
 text{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif}
 .title{font-size:27px;font-weight:700}

@@ -553,9 +553,10 @@ def render(data: dict[str, object], *, dark: bool = False) -> str:
         + ", ".join(
             f"{FIGURE_ROLE_LABELS[role].lower()} ({role_counts[role]})" for role in ROLE_ORDER
         )
-        + ". Each covered cell shows how many oxide species contain the element "
-        "(large number), how many neutral gas species contain it (small number) "
-        "and one dot per covered oxidation state. Totals: "
+        + ". Each covered cell shows how many neutral gas species contain the element "
+        "(small number, deuterium counted as hydrogen); cells with oxides also show "
+        "how many oxide species contain it (large number) and one dot per covered "
+        "oxidation state. Totals: "
         + ", ".join(f"{value} {label}" for value, label in stats)
         + "."
     )

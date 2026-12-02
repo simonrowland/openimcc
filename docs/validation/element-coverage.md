@@ -6,9 +6,10 @@ packs, trace-component rules, crystal and condensate tables, default gas table
 and redox packs. Its `--check` mode verifies that the committed light and dark
 SVGs and the generated data below match those sources.
 
-In the figure, each cell's colour is the element's `melt_role`, the large number
-is its oxide-species count, the small number is its neutral gas-species count,
-and each dot is one covered oxidation state. Elements with no species are grey.
+In the figure, each cell's colour is the element's `melt_role` and the small
+number is its neutral gas-species count (deuterium species count as hydrogen).
+Cells with oxides also show the oxide-species count as the large number and one
+dot per covered oxidation state. Elements with no species are grey.
 
 The table reports five exclusive `melt_role` values, with precedence: default
 melt parent, opt-in candidate parent, trace-component rule, default gas-phase
