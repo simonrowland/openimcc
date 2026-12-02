@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import math
 import os
 import re
 import shlex
@@ -64,6 +65,14 @@ def _document_paths() -> list[Path]:
     if extra.is_file():
         paths.append(extra)
     return paths
+
+
+def _markdown_table_values(text: str, header: str) -> list[tuple[float, ...]]:
+    table = text.split(f"{header}\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    return [
+        tuple(float(cell.strip()) for cell in row.strip("|").split("|"))
+        for row in table[1:]
+    ]
 
 
 def _is_pip_install(command: str) -> bool:
@@ -306,3 +315,54 @@ def test_documented_python_and_shell_commands_run_from_outside_repo(
     print(f"documented bench N: {bench_n}")
     for mode in executed_cli_modes:
         print(mode)
+
+
+def test_documented_vapour_tables_match_model(monkeypatch) -> None:
+    """The published README-basalt gas tables match the default model."""
+    from openimcc import evaluate, evaluate_gas, load_gas_datapack
+
+    monkeypatch.delenv("OPENIMCC_VAPOROCK_ROOT", raising=False)
+    basalt = {"SiO2": 51.85068, "MgO": 4.78527, "FeO": 13.77307,
+              "CaO": 9.02862, "Al2O3": 14.80572, "TiO2": 1.73824,
+              "Na2O": 3.23108, "K2O": 0.78732}
+    temperatures = (1800, 2200, 2600)
+    fugacities = (1e-10, 1e-6)
+    datapack = load_gas_datapack()
+    sodium_values = []
+    ratio_values = []
+    for temperature in temperatures:
+        melt = evaluate(
+            basalt,
+            float(temperature),
+            basis_type="wt",
+            allow_extrapolation=False,
+        )
+        activities = {name: melt.activity(name) for name in melt.parent_oxides}
+        for fugacity in fugacities:
+            gas = evaluate_gas(activities, float(temperature), fugacity, datapack)
+            if fugacity == fugacities[0]:
+                sodium_values.append(
+                    (temperature, gas["Na"], gas["NaO"], gas["Na2"], gas["Na2O"])
+                )
+            ratio_values.append((
+                temperature,
+                fugacity,
+                gas["Na2O"] / gas["Na"],
+                gas["K2O"] / gas["K"],
+            ))
+
+    tables = (
+        ("docs/getting-started/usage.md",
+         "| T (K) | p(Na) (bar) | p(NaO) (bar) | p(Na2) (bar) | p(Na2O) (bar) |",
+         sodium_values),
+        ("docs/guide/gas-layer.md",
+         "| T (K) | fO2 | p(Na2O)/p(Na) | p(K2O)/p(K) |", ratio_values),
+    )
+    for path, header, expected_rows in tables:
+        rows = _markdown_table_values(_quickstart_text(REPO_ROOT / path), header)
+        for row, expected in zip(rows, expected_rows, strict=True):
+            assert len(row) == len(expected)
+            for actual, value in zip(row, expected, strict=True):
+                assert math.isclose(actual, value, rel_tol=1e-5), (
+                    f"{path}: documented {actual}, calculated {value}"
+                )

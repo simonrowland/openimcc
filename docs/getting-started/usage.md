@@ -65,15 +65,15 @@ SiO₂ measurements. These notices report evidence and do not change calculated
 activities. The gas `Mg` flag reports use of the labelled supercooled-liquid
 continuation below the default JANAF MgO(l) fit start at 2200 K.
 
-With the basalt's activities evaluated at each temperature (extrapolated and
-flagged outside the melt pack's domain) and `fO2 = 1e-10`, the sodium gas
+The basalt's melt calculations at 1800, 2200, and 2600 K are within the
+default pack's 1700–3000 K run domain. At `fO2 = 1e-10`, the sodium gas
 pressures are:
 
 | T (K) | p(Na) (bar) | p(NaO) (bar) | p(Na2) (bar) | p(Na2O) (bar) |
 |---:|---:|---:|---:|---:|
-| 1800 | 1.97593e-4 | 3.72645e-10 | 3.23863e-10 | 1.18289e-13 |
-| 2200 | 2.25338e-2 | 3.17503e-8 | 1.60107e-6 | 8.10214e-11 |
-| 2600 | 6.10830e-1 | 7.01611e-7 | 5.83085e-4 | 7.79494e-9 |
+| 1800 | 2.66815e-4 | 5.03192e-10 | 5.90526e-10 | 2.15686e-13 |
+| 2200 | 3.22311e-2 | 4.54138e-8 | 3.27561e-6 | 1.65760e-10 |
+| 2600 | 8.63026e-1 | 9.91287e-7 | 1.16396e-3 | 1.55604e-8 |
 
 Here `fO2 = 1e-10` is bar-relative (`pO2 / 1 bar`), not `log10(fO2)` and not a
 buffer offset such as ΔIW.

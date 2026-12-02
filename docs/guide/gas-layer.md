@@ -546,12 +546,12 @@ For the README basalt, the new-channel magnitude is:
 
 | T (K) | fO2 | p(Na2O)/p(Na) | p(K2O)/p(K) |
 |---:|---:|---:|---:|
-| 1800 | 1e-10 | 3.10041e-11 | 2.70081e-13 |
-| 1800 | 1e-6 | 3.10041e-10 | 2.70081e-12 |
-| 2200 | 1e-10 | 4.41418e-11 | 2.01182e-13 |
-| 2200 | 1e-6 | 4.41418e-10 | 2.01182e-12 |
-| 2600 | 1e-10 | 5.31024e-11 | 1.53256e-13 |
-| 2600 | 1e-6 | 5.31024e-10 | 1.53256e-12 |
+| 1800 | 1e-10 | 8.08372e-10 | 2.49441e-11 |
+| 1800 | 1e-6 | 8.08372e-9 | 2.49441e-10 |
+| 2200 | 1e-10 | 5.14287e-9 | 1.85812e-10 |
+| 2200 | 1e-6 | 5.14287e-8 | 1.85812e-9 |
+| 2600 | 1e-10 | 1.80300e-8 | 7.29821e-10 |
+| 2600 | 1e-6 | 1.80300e-7 | 7.29821e-9 |
 
 ### Comparing with VapoRock
 
@@ -569,7 +569,8 @@ stays neutral-only and returns the same mapping as before. Ion rows cover
 1200–3000 K, and their domain flags include the neutral and charge-species
 source rows.
 
-With every parent supplied there are 86 ions and the electron:
+With every parent supplied, the 572-species set has 486 neutrals and 85 ions
+plus e−(g):
 
 | Kind | Species | Source |
 |---|---|---|
