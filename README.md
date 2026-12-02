@@ -35,8 +35,8 @@ over magma-ocean-like melts.
 - **Open, auditable IMCC.** The model, its equations and every coefficient row
   are public, and each row carries a source record and provenance class.
 - **Vapour over the melt.** Melt activities feed equilibrium gas partial
-  pressures at a chosen oxygen fugacity, using a packaged table of 572 gas
-  formulas.
+  pressures at a chosen oxygen fugacity, using a packaged table of 572 distinct
+  gas formulas; 86 ions or electrons are off by default.
 - **Refusals instead of silent extrapolation.** Out-of-domain or unsupported
   requests return a machine-readable refusal code. Extrapolation is opt-in and
   always flagged.

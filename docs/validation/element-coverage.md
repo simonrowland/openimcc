@@ -3,7 +3,13 @@
 The [periodic table](../img/species-coverage.svg) is generated from
 `ELEMENT_STATUS` in `src/openimcc/gas_data.py` by
 `tools/render_species_coverage.py`. Its `--check` mode verifies that the
-committed SVG matches the source data.
+committed SVG and generated gas-table count match the source data.
+
+<!-- BEGIN GENERATED GAS TABLE SUMMARY -->
+The default gas table contains **572 distinct gas formulas**.
+Source: `src/openimcc/data/gas/gas-shomate-default-v2.csv`.
+Of these, **86** are ions or electrons, off by default and require `include_ions=True`.
+<!-- END GENERATED GAS TABLE SUMMARY -->
 
 The colours classify each element's top-level `ELEMENT_STATUS["status"]`:
 

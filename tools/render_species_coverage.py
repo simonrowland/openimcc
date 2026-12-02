@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -16,6 +18,10 @@ from openimcc.gas_data import ELEMENT_STATUS  # noqa: E402
 
 
 TARGET = ROOT / "docs" / "img" / "species-coverage.svg"
+COVERAGE_DOC = ROOT / "docs" / "validation" / "element-coverage.md"
+GAS_TABLE = ROOT / "src" / "openimcc" / "data" / "gas" / "gas-shomate-default-v2.csv"
+GAS_SUMMARY_START = "<!-- BEGIN GENERATED GAS TABLE SUMMARY -->"
+GAS_SUMMARY_END = "<!-- END GENERATED GAS TABLE SUMMARY -->"
 CELL_W = 50
 CELL_H = 42
 GAP = 4
@@ -98,6 +104,39 @@ def _cell(symbol: str, period_row: int, group: int, classification: str) -> str:
     )
 
 
+def gas_formula_counts() -> tuple[int, int]:
+    """Count distinct default-table gas formulas and opt-in ions/electrons."""
+    formulas: set[str] = set()
+    opt_in_ions: set[str] = set()
+    with GAS_TABLE.open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            if row["state"] != "g":
+                continue
+            match = re.fullmatch(r"(.+)\(g\)", row["species_name"])
+            if match is None:
+                raise ValueError(f"unexpected gas species name: {row['species_name']!r}")
+            formula = match.group(1)
+            formulas.add(formula)
+            if formula == "e-" or formula.endswith(("+", "-")):
+                opt_in_ions.add(formula)
+    return len(formulas), len(opt_in_ions)
+
+
+def _coverage_doc_with_gas_counts(formula_count: int, opt_in_count: int) -> str:
+    source = COVERAGE_DOC.read_text(encoding="utf-8")
+    if source.count(GAS_SUMMARY_START) != 1 or source.count(GAS_SUMMARY_END) != 1:
+        raise ValueError("element-coverage.md must contain one generated gas-summary block")
+    start = source.index(GAS_SUMMARY_START) + len(GAS_SUMMARY_START)
+    end = source.index(GAS_SUMMARY_END, start)
+    summary = (
+        f"\nThe default gas table contains **{formula_count} distinct gas formulas**.\n"
+        "Source: `src/openimcc/data/gas/gas-shomate-default-v2.csv`.\n"
+        f"Of these, **{opt_in_count}** are ions or electrons, off by default and require "
+        "`include_ions=True`.\n"
+    )
+    return source[:start] + summary + source[end:]
+
+
 def render() -> str:
     positions = {
         symbol: (row, group)
@@ -153,18 +192,28 @@ def render() -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail if the SVG is stale")
+    parser.add_argument("--check", action="store_true", help="fail if generated coverage files are stale")
     args = parser.parse_args()
-    rendered = render()
+    formula_count, opt_in_count = gas_formula_counts()
+    rendered_files = (
+        (TARGET, render()),
+        (COVERAGE_DOC, _coverage_doc_with_gas_counts(formula_count, opt_in_count)),
+    )
     if args.check:
-        if not TARGET.is_file() or TARGET.read_text(encoding="utf-8") != rendered:
-            print("species coverage SVG is stale; run tools/render_species_coverage.py", file=sys.stderr)
+        stale = [
+            path for path, expected in rendered_files
+            if not path.is_file() or path.read_text(encoding="utf-8") != expected
+        ]
+        if stale:
+            names = ", ".join(str(path.relative_to(ROOT)) for path in stale)
+            print(f"generated coverage files are stale ({names}); run tools/render_species_coverage.py", file=sys.stderr)
             return 1
-        print("species coverage SVG is current")
+        print("species coverage SVG and gas table count are current")
         return 0
-    TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_text(rendered, encoding="utf-8")
-    print("rendered species coverage SVG")
+    for path, rendered in rendered_files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(rendered, encoding="utf-8")
+    print("rendered species coverage SVG and gas table count")
     return 0
 
 

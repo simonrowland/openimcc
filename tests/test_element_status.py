@@ -2137,7 +2137,7 @@ def test_roadmap_status_table_matches_element_status() -> None:
     assert "1.621e-7 (2800 K, 1e-4; within the 1200-3000 K fitted interval)" in roadmap
 
 
-def test_species_coverage_svg_is_current() -> None:
+def test_species_coverage_svg_and_gas_count_are_current() -> None:
     result = subprocess.run(
         [
             sys.executable,
@@ -2150,4 +2150,4 @@ def test_species_coverage_svg_is_current() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "species coverage SVG is current" in result.stdout
+    assert "species coverage SVG and gas table count are current" in result.stdout
