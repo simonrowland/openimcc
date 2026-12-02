@@ -16,16 +16,15 @@ both shipped row functions are defined, but outside that window the D&G/Masson
 anchor is extrapolated, consistent with the FeO(l) authority record.
 
 For equal chemical potential,
-\(\mu = G_A^\circ + RT\ln a_A = G_B^\circ + RT\ln a_B\), where A is the
+$`\mu = G_A^\circ + RT\ln a_A = G_B^\circ + RT\ln a_B`$, where A is the
 profile standard and B is JANAF Fe-019. Rearranging gives
-\(\ln a_B = \ln a_A + (G_A^\circ-G_B^\circ)/(RT)\), so the scorer uses
-\(\log_{10}a(FeO)_{canonical}=\log_{10}a(FeO)_{openimcc}+
-\text{offset}/(RT\ln 10)\). At 1649.15 K the live shipped-row offset is
+$`\ln a_B = \ln a_A + (G_A^\circ-G_B^\circ)/(RT)`$, so the scorer uses
+$`\log_{10}a(FeO)_{canonical}=\log_{10}a(FeO)_{openimcc}+ \text{offset}/(RT\ln 10)`$. At 1649.15 K the live shipped-row offset is
 +9.7017 kJ/mol, giving a +0.3073 dex activity correction; this verifies the
 positive sign. The rounded D&G anchor target is +9.6546 kJ/mol there, and the
 47 J/mol difference is the documented candidate-fit residual.
 
-The offset subtracts the same runtime apparent \(G^\circ=H_{app}-TS\) for
+The offset subtracts the same runtime apparent $`G^\circ=H_{app}-TS`$ for
 stoichiometric FeO(l) on both tables. It uses the selected row through
 `species_thermo`, rather than a pasted anchor table. Results carry `profile`
 and `condensate_table_digest`; the digest identifies the exact condensate
