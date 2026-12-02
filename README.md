@@ -4,7 +4,6 @@
 
 **Oxide activities and equilibrium vapour over high-temperature silicate melts, in open Python.**
 
-[![CI](https://github.com/simonrowland/openimcc/actions/workflows/ci.yml/badge.svg)](https://github.com/simonrowland/openimcc/actions/workflows/ci.yml)
 [![Code licence: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue.svg)](LICENSE)
 [![Data licence: CC-BY-4.0](https://img.shields.io/badge/data-CC--BY--4.0-lightgrey.svg)](LICENSE-DATA)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
