@@ -21,12 +21,12 @@ over magma-ocean-like melts.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/species-coverage.svg">
-    <img src="docs/img/species-coverage.svg" width="860" alt="Periodic table of 118 elements coloured by openimcc coverage: green is covered and scored, yellow is covered with limits, grey has no coverage record. The legend shows current counts.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/species-coverage-dark.svg">
+    <img src="docs/img/species-coverage.svg" width="860" alt="Periodic table of 118 elements coloured by openimcc coverage: green is covered and scored, yellow is covered but limited, candidate or opt-in, grey is not covered. The legend shows current counts.">
   </picture>
   <br>
   <sub>Element coverage in the gas and melt-parent registry. Green: covered and scored.
-  Yellow: covered, but partial, pending or not yet scored. Grey: no coverage record.
+  Yellow: covered but limited, candidate or opt-in. Grey: not covered.
   <a href="docs/validation/element-coverage.md">How the colours are assigned</a>.</sub>
 </p>
 

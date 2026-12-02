@@ -18,6 +18,7 @@ from openimcc.gas_data import ELEMENT_STATUS  # noqa: E402
 
 
 TARGET = ROOT / "docs" / "img" / "species-coverage.svg"
+DARK_TARGET = ROOT / "docs" / "img" / "species-coverage-dark.svg"
 COVERAGE_DOC = ROOT / "docs" / "validation" / "element-coverage.md"
 GAS_TABLE = ROOT / "src" / "openimcc" / "data" / "gas" / "gas-shomate-default-v2.csv"
 GAS_SUMMARY_START = "<!-- BEGIN GENERATED GAS TABLE SUMMARY -->"
@@ -55,6 +56,7 @@ COLORS = {
     "yellow": "#f2c94c",
     "grey": "#c8c8c8",
 }
+DARK_COLORS = {**COLORS, "grey": "#484f58"}
 STATUS_CLASSES = {
     "input (fO2 pinned)": "yellow",
     "gas-complete-melt-pending": "yellow",
@@ -81,7 +83,16 @@ def element_class(symbol: str, record: dict[str, object] | None) -> str:
     return STATUS_CLASSES[status]
 
 
-def _cell(symbol: str, period_row: int, group: int, classification: str) -> str:
+def _cell(
+    symbol: str,
+    period_row: int,
+    group: int,
+    classification: str,
+    *,
+    class_colors: dict[str, str],
+    text_color: str,
+    stroke_color: str,
+) -> str:
     x = LEFT + (group - 1) * (CELL_W + GAP)
     y = TOP + period_row * (CELL_H + GAP)
     title = (
@@ -95,11 +106,11 @@ def _cell(symbol: str, period_row: int, group: int, classification: str) -> str:
         f'<g aria-label="{title}">'
         f'<title>{title}</title>'
         f'<rect x="{x}" y="{y}" width="{CELL_W}" height="{CELL_H}" '
-        f'rx="3" fill="{COLORS[classification]}" stroke="#333333" stroke-width="1"/>'
-        f'<text x="{x + 4}" y="{y + 11}" font-family="sans-serif" font-size="9">'
+        f'rx="3" fill="{class_colors[classification]}" stroke="{stroke_color}" stroke-width="1"/>'
+        f'<text x="{x + 4}" y="{y + 11}" fill="{text_color}" font-family="sans-serif" font-size="9">'
         f'{ATOMIC_NUMBER[symbol]}</text>'
         f'<text x="{x + CELL_W / 2:g}" y="{y + 29}" text-anchor="middle" '
-        f'font-family="sans-serif" font-size="16" font-weight="700">{symbol}</text>'
+        f'fill="{text_color}" font-family="sans-serif" font-size="16" font-weight="700">{symbol}</text>'
         "</g>"
     )
 
@@ -137,7 +148,12 @@ def _coverage_doc_with_gas_counts(formula_count: int, opt_in_count: int) -> str:
     return source[:start] + summary + source[end:]
 
 
-def render() -> str:
+def render(*, dark: bool = False) -> str:
+    class_colors = DARK_COLORS if dark else COLORS
+    background = "#0d1117" if dark else "#ffffff"
+    text_color = "#e6edf3" if dark else "#222222"
+    muted_text_color = "#8b949e" if dark else "#333333"
+    stroke_color = "#8b949e" if dark else "#333333"
     positions = {
         symbol: (row, group)
         for row, elements in enumerate(MAIN_TABLE)
@@ -154,36 +170,47 @@ def render() -> str:
     }
     counts = Counter(classes.values())
     elements = "\n".join(
-        _cell(symbol, *positions[symbol], classes[symbol]) for symbol in SYMBOLS
+        _cell(
+            symbol,
+            *positions[symbol],
+            classes[symbol],
+            class_colors=class_colors,
+            text_color=(
+                "#0d1117"
+                if dark and classes[symbol] in {"green", "yellow"}
+                else text_color
+            ),
+            stroke_color=stroke_color,
+        )
+        for symbol in SYMBOLS
     )
     legend_items = []
     for index, (classification, label) in enumerate((
-        ("green", "Covered and scored (validated)"),
-        ("yellow", "Partial or unvalidated"),
-        ("grey", "No element-status coverage record"),
+        ("green", "Covered and scored"),
+        ("yellow", "Covered: limited/candidate/opt-in"),
+        ("grey", "Not covered (no registry record)"),
     )):
         x = 20 + index * 325
         legend_items.append(
             f'<rect x="{x}" y="490" width="18" height="18" rx="2" '
-            f'fill="{COLORS[classification]}" stroke="#333333"/>'
-            f'<text x="{x + 25}" y="504" font-family="sans-serif" font-size="13">'
+            f'fill="{class_colors[classification]}" stroke="{stroke_color}"/>'
+            f'<text x="{x + 25}" y="504" fill="{text_color}" font-family="sans-serif" font-size="13">'
             f'{label} ({counts[classification]})</text>'
         )
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="530" '
         'viewBox="0 0 1000 530" role="img" aria-labelledby="title desc">\n'
         '<title id="title">openimcc element-status coverage periodic table</title>\n'
-        '<desc id="desc">118 elements. Green means covered and scored (complete and validated), yellow means '
-        'partial, limited, pending, or unvalidated, and grey means there is no element-status '
-        'coverage record. Counts are shown in the legend.</desc>\n'
-        '<rect x="0" y="0" width="1000" height="530" fill="#ffffff"/>\n'
-        '<text x="20" y="28" font-family="sans-serif" font-size="20" font-weight="700">'
+        '<desc id="desc">118 elements. Green means covered and scored, yellow means covered but limited, '
+        'candidate, opt-in, or unscored, and grey means not covered in this registry. Counts are shown in the legend.</desc>\n'
+        f'<rect x="0" y="0" width="1000" height="530" fill="{background}"/>\n'
+        f'<text x="20" y="28" fill="{text_color}" font-family="sans-serif" font-size="20" font-weight="700">'
         'Element-status coverage</text>\n'
-        '<text x="20" y="45" font-family="sans-serif" font-size="11" fill="#333333">'
+        f'<text x="20" y="45" font-family="sans-serif" font-size="11" fill="{muted_text_color}">'
         'One cell per element; classifications come from ELEMENT_STATUS.</text>\n'
         f'{elements}\n'
         f'{"".join(legend_items)}\n'
-        '<text x="20" y="523" font-family="sans-serif" font-size="10" fill="#333333">'
+        f'<text x="20" y="523" font-family="sans-serif" font-size="10" fill="{muted_text_color}">'
         'Grey means no entry in the element-status registry; it does not enumerate every '
         'trace-component helper.</text>\n'
         '</svg>\n'
@@ -197,6 +224,7 @@ def main() -> int:
     formula_count, opt_in_count = gas_formula_counts()
     rendered_files = (
         (TARGET, render()),
+        (DARK_TARGET, render(dark=True)),
         (COVERAGE_DOC, _coverage_doc_with_gas_counts(formula_count, opt_in_count)),
     )
     if args.check:
@@ -208,12 +236,12 @@ def main() -> int:
             names = ", ".join(str(path.relative_to(ROOT)) for path in stale)
             print(f"generated coverage files are stale ({names}); run tools/render_species_coverage.py", file=sys.stderr)
             return 1
-        print("species coverage SVG and gas table count are current")
+        print("species coverage assets and gas table count are current")
         return 0
     for path, rendered in rendered_files:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(rendered, encoding="utf-8")
-    print("rendered species coverage SVG and gas table count")
+    print("rendered species coverage assets and gas table count")
     return 0
 
 
