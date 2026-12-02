@@ -361,7 +361,7 @@ def test_evaluate_redox_accepts_frozen_thermochemistry_rows() -> None:
     assert math.isfinite(result.lambda_ln_f_o2)
 
 
-def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> None:
+def test_mqm_closed_redox_accepts_in_scope_partitioned_inventory() -> None:
     inventory = {
         "Mg": 0.441,
         "Si": 0.54005,
@@ -397,6 +397,42 @@ def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> Non
     )
     _assert_redox_parent_mass_balance(result, redox_pack, profile.melt_pack)
     _assert_valence_totals_conserve(result, inventory)
+
+
+def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> None:
+    inventory = {
+        "Mg": 0.40,
+        "Si": 0.45,
+        "Ca": 0.10,
+        "Fe": 0.05,
+        "Al": 0.0196,
+        "O": 1.4394,
+    }
+    profile = load_profile("mqm-candidate")
+    redox_pack = profile.redox_pack
+    parent_names = redox_module._redox_parent_names(redox_pack)
+    parent_moles, _oxygen = redox_module._inventory_parent_moles(
+        inventory, parent_names, redox_pack, require_oxygen=True
+    )
+    candidate = profile.melt_pack.mqm_candidate
+    assert candidate is not None and candidate.pair_parameters
+    assert redox_module._effectively_within_parent_set_moles(
+        parent_names, parent_moles, candidate.free_pool
+    )
+
+    al_index = parent_names.index("Al2O3")
+    fe_index = parent_names.index("FeO")
+    after_iron_partition = parent_moles.copy()
+    after_iron_partition[fe_index] -= 0.04
+    assert parent_moles[al_index] / np.sum(parent_moles) < 0.01
+    assert not redox_module._effectively_within_parent_set_moles(
+        parent_names, after_iron_partition, candidate.free_pool
+    )
+
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
+        evaluate_redox(inventory, 1873.0, "closed", profile=profile)
+
+    assert refusal.value.code == "imcc_mqm_candidate_binary_only"
 
 
 def test_redox_reference_outputs_before_generalized_rows() -> None:

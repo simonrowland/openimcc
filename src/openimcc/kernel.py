@@ -1501,18 +1501,26 @@ def _mqm_multicomponent_pool_state(
         return g, mu, hessian, equivalent, enthalpy
 
     total = float(np.sum(moles))
+    mu_without_insertion: np.ndarray | None = None
     for column in np.flatnonzero(moles > 0.0):
         step = min(total * 1.0e-4, float(moles[column]) * 0.25)
         if step <= 0.0:
             continue
-        plus = moles.copy()
-        plus[column] += step
         if step < total * np.cbrt(np.finfo(float).eps):
             # A central difference at a trace amount can be smaller than the
             # precision of the pool-scale chemical potentials. Use a
             # resolvable forward step; the solver multiplies this Hessian
             # column by the trace amount in its log-coordinate Jacobian.
             step = total * np.cbrt(np.finfo(float).eps)
+            if mu_without_insertion is None:
+                _, mu_without_insertion, _, _, _ = (
+                    _mqm_multicomponent_pool_core(
+                        moles,
+                        temperature_K,
+                        block,
+                        insertion_potentials=False,
+                    )
+                )
             plus = moles.copy()
             plus[column] += step
             _g_plus, mu_plus, _y_plus, _p_plus, _h_plus = (
@@ -1520,8 +1528,10 @@ def _mqm_multicomponent_pool_state(
                     plus, temperature_K, block, insertion_potentials=False
                 )
             )
-            hessian[:, column] = (mu_plus - mu) / step
+            hessian[:, column] = (mu_plus - mu_without_insertion) / step
             continue
+        plus = moles.copy()
+        plus[column] += step
         minus = moles.copy()
         minus[column] -= step
         _g_plus, mu_plus, _y_plus, _p_plus, _h_plus = (

@@ -453,6 +453,21 @@ def test_multicomponent_pool_potentials_and_tangent_plane_are_consistent() -> No
     assert tangent_plane <= 1.0e-5
 
 
+def test_multicomponent_trace_pool_hessian_ignores_absent_insertion_potential() -> None:
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    assert block is not None and block.pair_parameters
+    pool = np.asarray((0.0, 0.40, 1.0e-12, 0.60))
+    _g, mu, hessian, _equivalent, _enthalpy = (
+        _mqm_multicomponent_pool_state(pool, 1873.15, block)
+    )
+
+    cao_index = block.free_pool.index("CaO")
+    feo_index = block.free_pool.index("FeO")
+    assert mu[cao_index] != 0.0
+    assert hessian[cao_index, feo_index] == pytest.approx(0.0, abs=1.0e-8)
+    assert hessian[feo_index, cao_index] == pytest.approx(0.0, abs=1.0e-8)
+
+
 @pytest.mark.parametrize(
     "composition",
     (
