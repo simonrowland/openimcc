@@ -1957,7 +1957,11 @@ def _solve_species_pair_active(
         return inside, y_pool, bounds
 
     def refuse_nonconvex(y_pool: float, bounds: tuple[float, float] | None) -> NoReturn:
-        if mqm_candidate is not None and mqm_candidate.pair_parameters:
+        if (
+            mqm_candidate is not None
+            and mqm_candidate.pair_parameters
+            and bounds is None
+        ):
             raise ImccMQMCandidateNonconvexError(
                 "the multicomponent Wu MQM free pool has a negative tangent-"
                 "plane distance "
@@ -3652,8 +3656,20 @@ def _solve_imcc_sf04_with_seed(
     mqm_candidate = datapack.mqm_candidate
     mqm_active = (
         mqm_candidate is not None
-        and "MgO" in active_parent_names
         and "SiO2" in active_parent_names
+        and (
+            (
+                bool(mqm_candidate.pair_parameters)
+                and any(
+                    oxide != "SiO2" and oxide in active_parent_names
+                    for oxide in mqm_candidate.free_pool
+                )
+            )
+            or (
+                not mqm_candidate.pair_parameters
+                and "MgO" in active_parent_names
+            )
+        )
     )
     if mqm_active:
         if active_interaction is not None and np.any(active_interaction != 0.0):

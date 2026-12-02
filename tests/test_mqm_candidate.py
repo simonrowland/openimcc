@@ -1071,11 +1071,13 @@ def test_mno_multicomponent_feed_is_outside_candidate_scope() -> None:
 
 
 def test_binary_gap_refusal_and_multicomponent_scope_refusals() -> None:
-    with pytest.raises(ImccMQMCandidateNonconvexError):
+    with pytest.raises(ImccMQMCandidateNonconvexError) as binary_refusal:
         evaluate(
             {"MgO": 0.30, "SiO2": 0.70}, 1960.0,
             profile="mqm-candidate", allow_extrapolation=True,
         )
+    assert "y_Si=0.7" in str(binary_refusal.value)
+    assert "J/mol" not in str(binary_refusal.value)
 
     with pytest.raises(ImccMQMCandidateNonconvexError):
         evaluate(
@@ -1095,6 +1097,60 @@ def test_binary_gap_refusal_and_multicomponent_scope_refusals() -> None:
             _HASHIMOTO_START, 1973.15, profile="mqm-candidate",
             allow_extrapolation=True, allow_out_of_envelope=True,
         )
+
+
+@pytest.mark.parametrize(
+    "composition",
+    (
+        {"FeO": 0.40, "SiO2": 0.60},
+        {"CaO": 0.30, "SiO2": 0.70},
+        {"CaO": 0.20, "SiO2": 0.80},
+    ),
+)
+def test_mqm_candidate_refuses_nonconvex_silicate_binaries_without_mgo(
+    composition: dict[str, float],
+) -> None:
+    with pytest.raises(ImccMQMCandidateNonconvexError) as refusal:
+        evaluate(
+            composition,
+            1873.15,
+            profile="mqm-candidate",
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+    message = str(refusal.value)
+    assert "negative tangent-plane distance" in message
+    assert "J/mol oxide" in message
+
+
+def test_mqm_candidate_fringe_aluminate_mass_action_uses_corrected_activities() -> None:
+    temperature = 1873.15
+    result = evaluate(
+        {"CaO": 0.50, "SiO2": 0.495, "Al2O3": 0.005},
+        temperature,
+        profile="mqm-candidate",
+        allow_extrapolation=True,
+        allow_out_of_envelope=True,
+    )
+    pack = load_profile("mqm-candidate").melt_pack.kernel_datapack
+    reaction_index = pack.reactions.index("Ca2Al2SiO7")
+    stoichiometry = pack.nu[:, reaction_index]
+    log_k = math.log(10.0) * (
+        float(pack.A[reaction_index])
+        + float(pack.B[reaction_index]) / temperature
+    )
+    log_activity_product = math.fsum(
+        float(coefficient) * math.log(result.activity(parent))
+        for parent, coefficient in zip(
+            pack.parent_oxides, stoichiometry, strict=True
+        )
+        if coefficient > 0.0
+    )
+    assert result.complex_x[reaction_index] > 0.0
+    assert math.log(float(result.complex_x[reaction_index])) == pytest.approx(
+        log_k + log_activity_product,
+        abs=1.0e-8,
+    )
 
 
 def test_default_output_is_bitwise_unchanged_by_candidate_evaluation() -> None:
