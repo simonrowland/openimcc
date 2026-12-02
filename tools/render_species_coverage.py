@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the element-status SVG and summarize source-derived species coverage."""
+"""Render the species-coverage periodic table and per-element coverage data."""
 
 from __future__ import annotations
 
@@ -40,11 +40,17 @@ CRYSTAL_TABLES = (
 )
 COVERAGE_DATA_START = "<!-- BEGIN GENERATED COVERAGE DATA -->"
 COVERAGE_DATA_END = "<!-- END GENERATED COVERAGE DATA -->"
-CELL_W = 50
-CELL_H = 42
-GAP = 4
-LEFT = 20
-TOP = 54
+VIEW_W = 1000
+CELL_W = 51
+CELL_H = 54
+GAP = 3
+PITCH_X = CELL_W + GAP
+PITCH_Y = CELL_H + GAP
+LEFT = (VIEW_W - (18 * CELL_W + 17 * GAP)) / 2
+TABLE_TOP = 76
+DETACHED_GAP = 12
+VIEW_H = TABLE_TOP + 9 * PITCH_Y - GAP + DETACHED_GAP + 16
+FONT_STACK = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 # Main table, using each element once: La and Ac stay in group 3; the
 # remaining lanthanides and actinides occupy their conventional detached rows.
@@ -68,68 +74,51 @@ SYMBOLS = (
     "Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og"
 ).split()
 ATOMIC_NUMBER = {symbol: index for index, symbol in enumerate(SYMBOLS, start=1)}
-COLORS = {
-    "green": "#63ad62",
-    "yellow": "#f2c94c",
-    "grey": "#c8c8c8",
+ROLE_ORDER = (
+    "major_melt_parent",
+    "candidate_parent_only",
+    "trace_melt_component",
+    "gas_phase_only",
+    "not_covered",
+)
+FIGURE_ROLE_LABELS = {
+    "major_melt_parent": "Major melt oxide",
+    "candidate_parent_only": "Opt-in melt oxide",
+    "trace_melt_component": "Trace melt component",
+    "gas_phase_only": "Gas phase only",
+    "not_covered": "Not covered",
 }
-DARK_COLORS = {**COLORS, "grey": "#484f58"}
-STATUS_CLASSES = {
-    "input (fO2 pinned)": "yellow",
-    "gas-complete-melt-pending": "yellow",
-    "complete-except-ions": "yellow",
-    "gas-partial": "yellow",
+# Warm fills for melt roles (deepest = most central to the melt model), a cool
+# fill for gas-only elements, and a quiet grey for elements with no species.
+# Each role maps to (cell fill, ink for the text and dots on that fill).
+PALETTES = {
+    "light": {
+        "background": "#ffffff",
+        "text": "#1f2328",
+        "muted": "#656d76",
+        "accent": "#c2410c",
+        "roles": {
+            "major_melt_parent": ("#c2410c", "#ffffff"),
+            "candidate_parent_only": ("#f47c20", "#ffffff"),
+            "trace_melt_component": ("#fbc54a", "#3b2300"),
+            "gas_phase_only": ("#9fd4f5", "#0b2a40"),
+            "not_covered": ("#eff1f3", "#afb6bd"),
+        },
+    },
+    "dark": {
+        "background": "#0d1117",
+        "text": "#e6edf3",
+        "muted": "#8b949e",
+        "accent": "#f0883e",
+        "roles": {
+            "major_melt_parent": ("#d9541a", "#ffffff"),
+            "candidate_parent_only": ("#f59342", "#2a1200"),
+            "trace_melt_component": ("#e9b949", "#2a1a00"),
+            "gas_phase_only": ("#5fa9d6", "#061c2c"),
+            "not_covered": ("#1b2129", "#4d5662"),
+        },
+    },
 }
-
-
-def element_class(symbol: str, record: dict[str, object] | None) -> str:
-    """Map ELEMENT_STATUS['status'] to the owner-approved colour classes.
-
-    `complete` is green only when its separate validation field is validated.
-    Pending, partial, input-only and unvalidated coverage is yellow. Elements
-    absent from ELEMENT_STATUS are grey. Any newly introduced status must be
-    classified here explicitly before the graphic can be regenerated.
-    """
-    if record is None:
-        return "grey"
-    status = str(record["status"])
-    if status == "complete":
-        return "green" if record.get("validation") == "validated" else "yellow"
-    if status not in STATUS_CLASSES:
-        raise ValueError(f"{symbol}: add a colour mapping for ELEMENT_STATUS status {status!r}")
-    return STATUS_CLASSES[status]
-
-
-def _cell(
-    symbol: str,
-    period_row: int,
-    group: int,
-    classification: str,
-    *,
-    class_colors: dict[str, str],
-    text_color: str,
-    stroke_color: str,
-) -> str:
-    x = LEFT + (group - 1) * (CELL_W + GAP)
-    y = TOP + period_row * (CELL_H + GAP)
-    title = (
-        f"{symbol} (element {ATOMIC_NUMBER[symbol]}): "
-        f"{classification}; ELEMENT_STATUS status="
-        f"{ELEMENT_STATUS[symbol]['status']!r}"
-        if symbol in ELEMENT_STATUS
-        else f"{symbol} (element {ATOMIC_NUMBER[symbol]}): grey; no ELEMENT_STATUS record"
-    )
-    return (
-        f'<g aria-label="{title}">'
-        f'<title>{title}</title>'
-        f'<rect x="{x}" y="{y}" width="{CELL_W}" height="{CELL_H}" '
-        f'rx="3" fill="{class_colors[classification]}" stroke="{stroke_color}" stroke-width="1"/>'
-        f'<text x="{x + 4}" y="{y + 11}" fill="{text_color}" font-family="sans-serif" font-size="9">'
-        f'{ATOMIC_NUMBER[symbol]}</text>'
-        f'<text x="{x + CELL_W / 2:g}" y="{y + 29}" text-anchor="middle" '
-        f'fill="{text_color}" font-family="sans-serif" font-size="16" font-weight="700">{symbol}</text>'
-        "</g>"
-    )
 
 
 def _read_json(path: Path) -> dict[str, object]:
@@ -451,72 +440,153 @@ def _coverage_doc_with_data(data: dict[str, object]) -> str:
     return source[:start] + generated + source[end:]
 
 
-def render(*, dark: bool = False) -> str:
-    class_colors = DARK_COLORS if dark else COLORS
-    background = "#0d1117" if dark else "#ffffff"
-    text_color = "#e6edf3" if dark else "#222222"
-    muted_text_color = "#8b949e" if dark else "#333333"
-    stroke_color = "#8b949e" if dark else "#333333"
-    positions = {
+def _n(value: float) -> str:
+    """Format a coordinate compactly and deterministically."""
+    return f"{value:.2f}".rstrip("0").rstrip(".")
+
+
+def _positions() -> dict[str, tuple[float, float]]:
+    """Return the top-left (x, y) of each element cell."""
+    grid = {
         symbol: (row, group)
         for row, elements in enumerate(MAIN_TABLE)
         for group, symbol in elements
     }
     for row, elements in DETACHED_TABLE:
         for offset, symbol in enumerate(elements, start=4):
-            positions[symbol] = (row, offset)
-    if set(positions) != set(SYMBOLS) or len(positions) != 118:
+            grid[symbol] = (row, offset)
+    if set(grid) != set(SYMBOLS) or len(grid) != 118:
         raise ValueError("periodic table layout must contain each element exactly once")
-
-    classes = {
-        symbol: element_class(symbol, ELEMENT_STATUS.get(symbol)) for symbol in SYMBOLS
+    return {
+        symbol: (
+            LEFT + (group - 1) * PITCH_X,
+            TABLE_TOP + row * PITCH_Y + (DETACHED_GAP if row >= len(MAIN_TABLE) else 0),
+        )
+        for symbol, (row, group) in grid.items()
     }
-    counts = Counter(classes.values())
-    elements = "\n".join(
-        _cell(
-            symbol,
-            *positions[symbol],
-            classes[symbol],
-            class_colors=class_colors,
-            text_color=(
-                "#0d1117"
-                if dark and classes[symbol] in {"green", "yellow"}
-                else text_color
-            ),
-            stroke_color=stroke_color,
+
+
+def _cell(symbol: str, record: dict[str, object], palette: dict[str, object]) -> str:
+    """Draw one cell at the origin: symbol, oxide-species count, redox dots."""
+    role = str(record["melt_role"])
+    fill, ink = palette["roles"][role]
+    parts = [
+        f'<rect width="{CELL_W}" height="{CELL_H}" rx="4" fill="{fill}"/>'
+    ]
+    if role == "not_covered":
+        parts.append(
+            f'<text x="{_n(CELL_W / 2)}" y="{_n(CELL_H / 2 + 5)}" class="off" fill="{ink}">{symbol}</text>'
         )
-        for symbol in SYMBOLS
+        return "".join(parts)
+    parts.append(f'<text x="5" y="15" class="sym" fill="{ink}">{symbol}</text>')
+    if record["oxide_count"]:
+        parts.append(
+            f'<text x="{_n(CELL_W / 2)}" y="38" class="num" fill="{ink}">{record["oxide_count"]}</text>'
+        )
+    states = len(record["oxidation_states"])
+    radius, spacing = 2.3, 6.5
+    first = CELL_W / 2 - (states - 1) * spacing / 2
+    parts.extend(
+        f'<circle cx="{_n(first + index * spacing)}" cy="{CELL_H - 8}" r="{radius}" fill="{ink}"/>'
+        for index in range(states)
     )
-    legend_items = []
-    for index, (classification, label) in enumerate((
-        ("green", "Covered and scored"),
-        ("yellow", "Covered: limited/candidate/opt-in"),
-        ("grey", "Not covered (no registry record)"),
-    )):
-        x = 20 + index * 325
-        legend_items.append(
-            f'<rect x="{x}" y="490" width="18" height="18" rx="2" '
-            f'fill="{class_colors[classification]}" stroke="{stroke_color}"/>'
-            f'<text x="{x + 25}" y="504" fill="{text_color}" font-family="sans-serif" font-size="13">'
-            f'{label} ({counts[classification]})</text>'
+    return "".join(parts)
+
+
+def render(data: dict[str, object], *, dark: bool = False) -> str:
+    """Render the coverage periodic table for a light or dark page."""
+    palette = PALETTES["dark" if dark else "light"]
+    elements = data["elements"]
+    totals = data["totals"]
+    for symbol, record in elements.items():
+        if bool(record["covered"]) != (record["melt_role"] != "not_covered"):
+            raise ValueError(f"{symbol}: covered flag disagrees with melt role")
+    role_counts = Counter(str(record["melt_role"]) for record in elements.values())
+    positions = _positions()
+
+    cells = "\n".join(
+        f'<g transform="translate({_n(x)} {_n(y)})">{_cell(symbol, elements[symbol], palette)}</g>'
+        for symbol, (x, y) in positions.items()
+    )
+
+    # Legend sits in the empty block above the transition metals (groups 3-12,
+    # periods 2-3).
+    gap_x = LEFT + 2 * PITCH_X
+    gap_y = TABLE_TOP + PITCH_Y
+    gap_h = 2 * PITCH_Y - GAP
+    scale = 1.6
+    key_x, key_y = gap_x + 10, gap_y + (gap_h - CELL_H * scale) / 2
+    key_right = key_x + CELL_W * scale
+    key_example = {**elements["Fe"]}
+    callouts = (
+        (14, "element"),
+        (32, "oxide species"),
+        (CELL_H - 8, "oxidation states"),
+    )
+    legend = [
+        f'<g transform="translate({_n(key_x)} {_n(key_y)}) scale({scale})">'
+        f'{_cell("Fe", key_example, palette)}</g>'
+    ]
+    for local_y, label in callouts:
+        y = key_y + local_y * scale
+        legend.append(
+            f'<path d="M{_n(key_right + 4)} {_n(y)}h12" stroke="{palette["muted"]}" stroke-width="1"/>'
+            f'<text x="{_n(key_right + 20)}" y="{_n(y + 4)}" class="lab" fill="{palette["text"]}">{label}</text>'
         )
+    swatch_x = gap_x + 268
+    for index, role in enumerate(ROLE_ORDER):
+        fill, _ = palette["roles"][role]
+        y = gap_y + 6 + index * 20.5
+        legend.append(
+            f'<rect x="{_n(swatch_x)}" y="{_n(y)}" width="14" height="14" rx="3" fill="{fill}"/>'
+            f'<text x="{_n(swatch_x + 22)}" y="{_n(y + 11.5)}" class="lab" fill="{palette["text"]}">'
+            f'{FIGURE_ROLE_LABELS[role]}'
+            f'<tspan dx="6" class="cnt" fill="{palette["muted"]}">{role_counts[role]}</tspan></text>'
+        )
+
+    stats = (
+        (totals["covered_elements"], "elements"),
+        (totals["distinct_oxide_species"], "oxide species"),
+        (totals["neutral_gas_species"], "gas species"),
+        (totals["multi_valence_elements"], "multi-valence elements"),
+    )
+    banner = "".join(
+        f'<tspan dx="{0 if index == 0 else 22}" class="big" fill="{palette["accent"]}">{value}</tspan>'
+        f'<tspan dx="5" class="unit" fill="{palette["muted"]}">{label}</tspan>'
+        for index, (value, label) in enumerate(stats)
+    )
+    desc = (
+        f"Periodic table of 118 elements coloured by their role in openimcc: "
+        + "; ".join(
+            f"{role_counts[role]} {FIGURE_ROLE_LABELS[role].lower()}" for role in ROLE_ORDER
+        )
+        + ". Each covered cell shows how many oxide species contain the element "
+        "and one dot per covered oxidation state. Totals: "
+        + ", ".join(f"{value} {label}" for value, label in stats)
+        + "."
+    )
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="530" '
-        'viewBox="0 0 1000 530" role="img" aria-labelledby="title desc">\n'
-        '<title id="title">openimcc element-status coverage periodic table</title>\n'
-        '<desc id="desc">118 elements. Green means covered and scored, yellow means covered but limited, '
-        'candidate, opt-in, or unscored, and grey means not covered in this registry. Counts are shown in the legend.</desc>\n'
-        f'<rect x="0" y="0" width="1000" height="530" fill="{background}"/>\n'
-        f'<text x="20" y="28" fill="{text_color}" font-family="sans-serif" font-size="20" font-weight="700">'
-        'Element-status coverage</text>\n'
-        f'<text x="20" y="45" font-family="sans-serif" font-size="11" fill="{muted_text_color}">'
-        'One cell per element; classifications come from ELEMENT_STATUS.</text>\n'
-        f'{elements}\n'
-        f'{"".join(legend_items)}\n'
-        f'<text x="20" y="523" font-family="sans-serif" font-size="10" fill="{muted_text_color}">'
-        'Grey means no entry in the element-status registry; it does not enumerate every '
-        'trace-component helper.</text>\n'
-        '</svg>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{VIEW_W}" height="{_n(VIEW_H)}" '
+        f'viewBox="0 0 {VIEW_W} {_n(VIEW_H)}" role="img" aria-labelledby="title desc">\n'
+        '<title id="title">OpenIMCC Coverage</title>\n'
+        f'<desc id="desc">{desc}</desc>\n'
+        "<style>\n"
+        f"text{{font-family:{FONT_STACK}}}\n"
+        ".title{font-size:27px;font-weight:700}\n"
+        ".big{font-size:25px;font-weight:700}\n"
+        ".unit{font-size:13px}\n"
+        ".sym{font-size:12.5px;font-weight:700}\n"
+        ".num{font-size:19px;font-weight:700;text-anchor:middle}\n"
+        ".off{font-size:13px;font-weight:600;text-anchor:middle}\n"
+        ".lab{font-size:12.5px}\n"
+        ".cnt{font-weight:700}\n"
+        "</style>\n"
+        f'<rect width="{VIEW_W}" height="{_n(VIEW_H)}" fill="{palette["background"]}"/>\n'
+        f'<text x="{_n(LEFT)}" y="46" class="title" fill="{palette["text"]}">OpenIMCC Coverage</text>\n'
+        f'<text x="{_n(VIEW_W - LEFT)}" y="46" text-anchor="end">{banner}</text>\n'
+        f"{cells}\n"
+        f'{"".join(legend)}\n'
+        "</svg>\n"
     )
 
 
@@ -526,8 +596,8 @@ def main() -> int:
     args = parser.parse_args()
     data = coverage_data()
     rendered_files = (
-        (TARGET, render()),
-        (DARK_TARGET, render(dark=True)),
+        (TARGET, render(data)),
+        (DARK_TARGET, render(data, dark=True)),
         (COVERAGE_DOC, _coverage_doc_with_data(data)),
     )
     if args.check:
