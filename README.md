@@ -1,137 +1,80 @@
+<div align="center">
+
 # openimcc
 
-**Ideal mixing of complex components for silicate melts, with equilibrium vapour
-over the melt.**
+**Oxide activities and equilibrium vapour over high-temperature silicate melts, in open Python.**
 
-openimcc is an open-source Python implementation of ideal mixing of complex
-components (IMCC). From composition and temperature, it returns parent-oxide
-activities, activity coefficients and melt speciation, with equilibrium gas
-partial pressures available through its vapour layer. The package also has
-Fe³⁺/Fe²⁺ redox calculations, trace-component estimates, a fixed-pressure
-crystal-equilibrium path for line compounds, and opt-in candidate profiles.
+[![CI](https://github.com/simonrowland/openimcc/actions/workflows/ci.yml/badge.svg)](https://github.com/simonrowland/openimcc/actions/workflows/ci.yml)
+[![Code licence: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue.svg)](LICENSE)
+[![Data licence: CC-BY-4.0](https://img.shields.io/badge/data-CC--BY--4.0-lightgrey.svg)](LICENSE-DATA)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
+[![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange.svg)](CHANGELOG.md)
 
-## Status
+</div>
 
-Pre-release `0.1.0.dev0`. The release gate is still open.
+openimcc computes parent-oxide activities, melt speciation and the equilibrium
+vapour over silicate melts at high temperature. It is an open implementation of
+the ideal mixing of complex components (IMCC) model: oxides associate into
+complexes such as CaSiO3 and NaAlO2, and the melt's non-ideality comes from that
+speciation rather than from fitted interaction parameters. It is built for
+regolith and silicate pyrolysis, lunar and planetary processing, and vapour
+over magma-ocean-like melts.
 
-## What it's for
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/species-coverage.svg">
+    <img src="docs/img/species-coverage.svg" width="860" alt="Periodic table of 118 elements coloured by openimcc coverage: green is covered and scored, yellow is covered with limits, grey has no coverage record. The legend shows current counts.">
+  </picture>
+  <br>
+  <sub>Element coverage in the gas and melt-parent registry. Green: covered and scored.
+  Yellow: covered, but partial, pending or not yet scored. Grey: no coverage record.
+  <a href="docs/validation/element-coverage.md">How the colours are assigned</a>.</sub>
+</p>
 
-The project is built for high-temperature vaporisation and pyrolysis of
-silicates and regolith, lunar and planetary processing, and vapour above
-magma-ocean-like melts. Its receipts, source records and explicit refusals are
-intended to make process-model inputs and outputs auditable.
+## Why openimcc
 
-## Calculation paths
+- **Open, auditable IMCC.** The model, its equations and every coefficient row
+  are public, and each row carries a source record and provenance class.
+- **Vapour over the melt.** Melt activities feed equilibrium gas partial
+  pressures at a chosen oxygen fugacity, using a packaged table of 572 gas
+  formulas.
+- **Refusals instead of silent extrapolation.** Out-of-domain or unsupported
+  requests return a machine-readable refusal code. Extrapolation is opt-in and
+  always flagged.
+- **Reproducibility receipts.** Melt, redox and gas results record their inputs,
+  data digests, code and dependency versions and solver settings; SHA-256
+  manifests make in-place datapack edits detectable.
+- **Candidates never change the defaults.** Alternative packs and models load
+  by profile name and report their own limits.
+- **Measured against data.** `openimcc-bench` scores a tracked set of 402
+  published measurements, and a separate battery compares openimcc with
+  MELTS-family engines and VapoRock on shared rows.
 
-Each calculation exposes its inputs and assumptions so results from separate
-models are not mistaken for one coupled equilibrium calculation.
+## Where it fits
 
-- **Melt activities:** `evaluate()` takes oxide composition and temperature. It
-  returns parent-oxide activities and activity coefficients, plus the solved
-  complex-species distribution. The default D066 v4 pack has 45 active species
-  from eight parent oxides; activities use pure-liquid oxide standards.
-- **Vapour:** `evaluate_gas()` takes melt activities, temperature, and an
-  oxygen fugacity. It returns equilibrium gas partial pressures from the
-  selected gas channels. It does not consume melt or close a gas–melt mass
-  balance.
-- **Redox:** `evaluate_redox()` supports closed or imposed-oxygen bookkeeping,
-  including ferric/ferrous iron. Profile and input limits are reported in the
-  result.
-- **Trace components:** supported trace activities can be passed to gas
-  calculations; unsupported or unscored channels retain explicit status and
-  reason fields.
-- **Crystal equilibrium:** a separate fixed-pressure path compares the liquid
-  against supported line-compound crystals. It does not use a solid-solution
-  model.
-- **Candidate profiles:** opt-in profiles select alternative rows or models.
-  They do not silently replace the default pack, and profile-specific limits
-  remain visible in notices or typed refusals.
+| Engine | Liquid model | Vapour over melt | Crystal–liquid equilibrium | Access |
+|---|---|---|---|---|
+| **openimcc** | IMCC association model | Yes, through the gas layer | Line compounds only, fixed pressure | Open, Apache-2.0 |
+| MELTS family (MELTS, pMELTS, rhyolite-MELTS; alphaMELTS, ThermoEngine) | MELTS liquid models | Model-specific volatile fluids | Yes, assemblages and paths | Public source |
+| MAGEMin | Database liquid models (igneous) | Not its main use | Yes | Open, GPL-3.0 |
+| VapoRock | MELTS liquid | Yes | No general path | Open, AGPL-3.0 |
+| LavAtmos | MELTS-based liquid | Yes | No general path | Open, GPL-3.0 |
+| FactSage, Thermo-Calc, MTDATA | CALPHAD and assessed oxide databases | With selected gas data or modules | Yes, multiphase | Licensed |
+| Perple_X | Selected solution models | Not its main use | Yes, data-file dependent | Open, GPL |
+| MAGMA | Complex-species model; openimcc's ancestry | Yes | Not a general path | Closed source |
 
-See [model details](docs/model/model.md), the [Python API](docs/reference/api.md), and the
-[equilibrium path](docs/guide/equilibrium.md) for equations, result fields, and
-supported phases.
-
-## Reading a result
-
-A successful melt evaluation describes one liquid state at the requested
-composition and temperature. Its oxide activities use pure-liquid standards;
-they are thermodynamic outputs, not oxide weight percentages.
-
-- **Activity** is the effective thermodynamic amount of a parent oxide in the
-  model and is the input used by the gas layer.
-- **Activity coefficient** relates that activity to the parent-oxide mole
-  fraction. It is undefined when that oxide is absent.
-- **Species fractions** show how much material the IMCC solve assigns to each
-  unbound oxide or complex.
-- **Degree of association** compares the total species amount with the input
-  oxide amount; it summarizes the model's speciation, not a phase fraction.
-
-Gas results are species partial pressures in bar for the supplied activities,
-temperature, and `fO2`. A gas composition is not a prediction of how much melt
-has evaporated. Receipts and typed statuses distinguish a calculated value
-from an unsupported channel, a run outside its data domain, or an opt-in
-candidate result. The [API reference](docs/reference/api.md) defines these fields and
-statuses in detail.
-
-## Strengths
-
-- **Inspectable coefficients.** Pack rows carry provenance classes and source
-  records; SHA-256 manifests make in-place datapack changes detectable.
-- **High-temperature scope is explicit.** Default melt-association rows have a
-  1700–3000 K run domain. That is a calculation limit, not an accuracy range.
-- **Broad gas thermochemistry.** The default packaged Shomate table contains
-  572 distinct gas formulas; availability varies by channel and temperature.
-- **Typed refusals.** Unsupported inputs and out-of-domain requests return
-  machine-readable refusal codes. Extrapolation is explicit and flagged.
-- **Reproducibility receipts.** Melt, redox and gas results expose input,
-  datapack, code and solver identity in a JSON-safe receipt.
-- **An empirical benchmark harness.** `openimcc-bench` records scored points
-  and residuals separately from the core solver. Its sample and held-out limits
-  are documented with the results.
-- **A small core dependency set.** The melt solver depends on NumPy and SciPy;
-  the gas extra adds pandas and the benchmark extra adds PyYAML. No speed claim
-  is made here.
-- **Opt-in candidates.** Candidate profiles select alternative data without
-  changing the default melt, gas or redox profiles.
-
-### Element-status coverage
-
-This periodic table summarizes the element-status registry. Green means
-covered and scored (validated); yellow means covered but partial, limited,
-pending or unvalidated; grey means not covered in the registry. Declined
-subchannels are described in the per-element reasons.
-
-![Periodic table of 118 elements: green is covered and scored, yellow is covered with limits, and grey is not covered. The legend shows current counts.](docs/img/species-coverage.svg)
-
-The [element-coverage notes](docs/validation/element-coverage.md) explain the mapping and
-link to the full per-element criteria and reasons.
-
-## Where it fits among silicate engines
-
-| Engine | Typical focus | Melt / crystals / vapour over melt | Method and access |
-|---|---|---|---|
-| MELTS family: MELTS, pMELTS, rhyolite-MELTS; alphaMELTS and ThermoEngine | Natural magma phase paths; model pressure ranges differ | Melt activities / crystal–liquid equilibria / model-specific volatile fluids | Non-ideal silicate-liquid thermodynamics; open-source tools |
-| MAGEMin | Petrologic P–T–X phase equilibria, including igneous systems | Liquid models / stable phases / vapour is not its main focus | Gibbs-energy minimization; GPL-3.0 |
-| VapoRock | High-temperature outgassing and magma-ocean atmospheres | Melt activities / no general crystallization path / yes | MELTS liquid model and vaporisation reactions; AGPL-3.0 |
-| LavAtmos | Lava-world vaporisation and atmospheric chemistry | MELTS-backed liquid thermodynamics / no general crystallization path / yes | Gas–melt equilibrium; GPL-3.0 |
-| FactSage, FToxid/MQM | Industrial oxide liquids, slags and related phases | Activities / multiphase equilibrium / with selected gas data | CALPHAD databases and quasichemical oxide-solution model; licensed |
-| Thermo-Calc, TCOX | Oxide and slag properties and equilibria | Activities / multiphase equilibrium / selected process modules and data | Assessed CALPHAD databases; licensed |
-| MTDATA, MTOX | Multicomponent oxide, sulphide and fluoride equilibria | Activities / multiphase equilibrium / database-dependent | Assessed thermodynamic databases; licensed |
-| Perple_X | Petrologic phase diagrams and thermobarometry | Solution phases / database-dependent / vapour is not its main focus | Gibbs-energy phase calculations; GPL |
-| MAGMA | High-temperature silicate-lava vaporisation; the SF04 study covers 1700–2400 K | Melt equilibria / not a general crystal–liquid path / yes | Published IMCC complex-species model; closed source |
-
-openimcc's niche is an inspectable IMCC melt model paired with high-temperature
-vapour calculations, traceable data and explicit refusal behaviour. For natural
-magma crystal–liquid phase equilibria, use MELTS or MAGEMin; for solid-state
-petrology, use Perple_X; for industrial slags requiring a full multicomponent
-quasichemical model, use FactSage. The [full comparison](docs/validation/comparison.md)
-documents the evidence and sources for each row.
+openimcc's niche is that combination in one open package: an IMCC liquid,
+high-temperature vapour, traceable data and typed refusals. It does not claim
+to be the best-calibrated model for every melt. For natural-magma crystal–liquid
+equilibria use MELTS or MAGEMin, for solid-state petrology Perple_X, and for
+industrial slags FactSage; VapoRock and LavAtmos also suit lava vapour. Sources
+are in the [comparison](docs/validation/comparison.md).
 
 ## Quickstart
 
 Python >= 3.12 is required. Until a release is published, install from a
-source checkout. Add `[gas]` for vapour calculations and `[bench]` for the
-empirical benchmark command.
+source checkout. The core needs only NumPy and SciPy; `[gas]` adds pandas for
+vapour calculations and `[bench]` adds PyYAML for the benchmark command.
 
 ```bash
 git clone https://github.com/simonrowland/openimcc
@@ -141,7 +84,8 @@ python -m pip install -e ".[gas]"
 python -m pip install -e ".[bench]"
 ```
 
-### Melt activities
+**Melt activities.** Silica activity of a basalt at 1800 K, relative to pure
+liquid SiO2.
 
 ```python
 from openimcc import evaluate
@@ -161,10 +105,8 @@ Output:
 a(SiO2) = 0.315634
 ```
 
-Activities use pure-liquid oxide standard states. The model's melt result is
-not a vapour pressure.
-
-### Vapour over a basalt
+**Vapour over a basalt.** Partial pressures at `fO2 = 1e-10` (relative to
+1 bar). The gas layer does not consume melt.
 
 ```python
 from openimcc import evaluate, evaluate_gas, load_gas_datapack
@@ -186,12 +128,8 @@ Output:
 p(Na) = 0.000266815 bar; p(K) = 6.99669e-06 bar
 ```
 
-Here `1e-10` is `fO2` relative to 1 bar.
-
-### A refusal as data
-
-At 1600 K, the default association rows are outside their run domain. The CLI
-returns a typed JSON refusal and exit status 2:
+**A refusal as data.** 1600 K is below the default run domain, so the CLI
+returns a typed JSON refusal with exit status 2.
 
 ```bash
 openimcc solve --temperature 1600 --basis-type mol --oxide SiO2=0.6 --oxide MgO=0.4 --json
@@ -204,50 +142,80 @@ Output (exit status 2):
   "status": "refused",
 ```
 
-`--allow-extrapolation` requests a result outside the run domain and marks it
-as extrapolated; it does not turn the run limit into an accuracy claim.
+`--allow-extrapolation` returns a result marked as extrapolated; it does not
+turn the run limit into an accuracy claim.
+
+<details>
+<summary>CLI exit codes</summary>
+
+| Code | Meaning |
+|--:|---|
+| `0` | Solved |
+| `1` | Usage error |
+| `2` | Typed refusal, with a machine-readable code |
+
+</details>
+
+<details>
+<summary>Profiles</summary>
+
+| Profile | What it selects |
+|---|---|
+| `openimcc` | The default melt, gas, condensate and redox packs |
+| `published` | The frozen published-paper melt records and gas tables; no redox model |
+| `sr-candidate`, `sr-candidate-v1` | Nine parent oxides, with full-component SrO |
+| `p2o5-candidate` | Adds P2O5 as a parent, with Mg and Ca phosphates |
+| `cao-aluminate-candidate` | Refitted CaAl4O7 and CaAl12O19 rows |
+| `silicate-candidate` | Refitted Mg2SiO4 and MgSiO3 intercepts |
+| `mgsio-candidate` | A minimal MgO–SiO2 associate set (MgSiO3 off, Mg2SiO4 refitted) |
+| `mqm-candidate` | The fixed-parameter Wu et al. (1993) quasichemical MgO–SiO2 liquid |
+
+Pass a profile with `profile=` in Python or `--profile` on the CLI. Every
+candidate is opt-in; see [candidate profiles](docs/candidates/README.md).
+
+</details>
 
 ## Known limits
 
-- In silica-rich MgO–SiO2 melts, the default ideal-mixing model has a
-  stoichiometric ceiling on silica activity. Measurements also show low silica
-  activity in CaO–SiO2 melts. See the comparisons and derivation in the
-  [benchmark notes](docs/validation/benchmark.md).
-- `T_domain_K` is a run limit, not an accuracy range. The association rows have
-  no accuracy bands. Thirty-four rows carry a 2500–3500 K FC87 paper interval;
-  the default run domain also permits calculations below that interval.
-- Crystals are stoichiometric line compounds. Solid solutions such as
-  `spinel_solid_solution` remain typed gaps in the [equilibrium path](docs/guide/equilibrium.md).
-- The MQM candidate is opt-in and limited to the MgO–SiO2 binary; it does not
-  change the default model. See the [candidate report](docs/candidates/mgo-sio2-mqm-candidate.md).
-- Single-liquid activity data are sparse for SiO2-poor melts. The benchmark
-  page records the available populations and their coverage.
+- **Silica activity in silicate binaries.** In silica-rich MgO–SiO2 melts the
+  default model caps silica activity at a stoichiometric ceiling that
+  measurements exceed; in CaO–, MgO– and MnO–SiO2 liquids near 1773–1873 K it
+  predicts silica activity about 0.4 dex low ([benchmark](docs/validation/benchmark.md)).
+- **`T_domain_K` is a run limit, not an accuracy range.** Default association
+  rows run over 1700–3000 K and carry no accuracy bands ([benchmark](docs/validation/benchmark.md)).
+- **Crystals are line compounds.** Solid solutions such as spinel remain typed
+  gaps ([equilibrium](docs/guide/equilibrium.md)).
+- **Candidates are opt-in.** Each has its own scope and open limits; none
+  replaces the default model ([candidates](docs/candidates/README.md)).
+- **Check data are thin.** Independent CaO–SiO2 activity data at these
+  temperatures are lacking, and most benchmark rows also informed the choice of
+  default pack, so its errors are in-sample ([benchmark](docs/validation/benchmark.md)).
 
-## Documentation map
+## Documentation
 
-See the [documentation index](docs/README.md) for all project pages.
-
-| Topic | Page |
+| Area | Pages |
 |---|---|
-| Installation, extras and gas tables | [Install](docs/getting-started/install.md) |
-| Examples, profiles and command behavior | [Usage](docs/getting-started/usage.md) |
-| Python interface | [API](docs/reference/api.md) |
-| Melt equations and species | [Model details](docs/model/model.md) |
-| Trace-component activities and limits | [Trace components](docs/guide/trace-components.md) |
-| Reproducibility receipts | [Receipts](docs/data/reproducibility.md) |
-| Crystal and liquid equilibrium | [Equilibrium](docs/guide/equilibrium.md) |
-| Element-status colors and detail table | [Element coverage](docs/validation/element-coverage.md) |
-| Empirical benchmark data and caveats | [Benchmark](docs/validation/benchmark.md) |
-| Other engines and source-backed comparison | [Comparison](docs/validation/comparison.md) |
-| Coefficient sources and datapack hashes | [Data provenance](docs/data/provenance.md) |
-| Datapack fields | [Datapack format](docs/data/datapack-format.md) |
+| Start | [Docs index](docs/README.md) · [Install](docs/getting-started/install.md) · [Usage](docs/getting-started/usage.md) · [API](docs/reference/api.md) |
+| Guides | [Gas saturation](docs/guide/gas-saturation.md) · [Redox basis](docs/guide/redox-basis.md) · [Equilibrium](docs/guide/equilibrium.md) · [Liquidus](docs/guide/liquidus.md) · [Sulfur](docs/guide/sulfur.md) · [Melt notices](docs/guide/melt-notices.md) · [Trace components](docs/guide/trace-components.md) |
+| Model | [Model](docs/model/model.md) · [Specification](docs/model/spec.md) · [Liquids from solid references](docs/model/liquid-from-solid.md) |
+| Data | [Datapack format](docs/data/datapack-format.md) · [Provenance](docs/data/provenance.md) · [Reproducibility](docs/data/reproducibility.md) |
+| Validation | [Benchmark](docs/validation/benchmark.md) · [Comparison](docs/validation/comparison.md) · [Element coverage](docs/validation/element-coverage.md) · [SiO accuracy](docs/validation/sio-accuracy.md) |
+| Candidates | [Candidate profiles](docs/candidates/README.md) |
+| Project | [Roadmap](docs/project/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](docs/project/contributing.md) |
 
-## Citing, author and licence
+## Citing and contributing
 
-- Cite openimcc using [`CITATION.cff`](CITATION.cff).
-- Author: Simon Rowland <simon@simonrowland.com>.
-- Code is Apache-2.0; project data and derived tables are CC-BY-4.0. See
-  [`LICENSE`](LICENSE), [`LICENSE-DATA`](LICENSE-DATA) and [`NOTICE`](NOTICE).
+Cite openimcc with [`CITATION.cff`](CITATION.cff) (GitHub's "Cite this
+repository" button). If you use a datapack, also cite its source papers; the
+coefficients belong to their authors. Issues and pull requests are welcome, and
+the benchmark is the part we would most like others to attack. Datapack rules
+and local checks are in [`CONTRIBUTING.md`](docs/project/contributing.md).
 
-Packaged coefficient and thermochemical data retain source and provenance
-records; see [data provenance](docs/data/provenance.md).
+## Licence
+
+Code is Apache-2.0 ([`LICENSE`](LICENSE)). The project's own data arrangement,
+provenance text and derived tables are CC-BY-4.0
+([`LICENSE-DATA`](LICENSE-DATA)). NIST-JANAF records and published coefficients
+keep their own status; see [`NOTICE`](NOTICE).
+
+Author: Simon Rowland (simon@simonrowland.com).
