@@ -9,6 +9,7 @@ Project documentation grouped by how readers use it.
 
 ## Guide
 
+- [Gas layer](guide/gas-layer.md) — Look up gas channels, parent activities and their data sources.
 - [Gas saturation](guide/gas-saturation.md) — Calculate saturated vapour and boiling temperature.
 - [Redox basis](guide/redox-basis.md) — Understand element inventories and redox packs.
 - [Melt and crystal equilibrium](guide/equilibrium.md) — Calculate fixed-pressure melt and crystal equilibrium.

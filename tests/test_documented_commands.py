@@ -55,6 +55,7 @@ def _document_paths() -> list[Path]:
         for section, name in (
             ("getting-started", "install.md"),
             ("getting-started", "usage.md"),
+            ("guide", "gas-layer.md"),
             ("reference", "api.md"),
             ("validation", "benchmark.md"),
         )
