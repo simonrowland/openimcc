@@ -153,11 +153,12 @@ def load_profile(name: str) -> Profile:
     if name == "mqm-candidate":
         return _candidate_profile(
             name,
-            "imcc-sf04-d066-mqm-candidate-v1.json",
+            "imcc-sf04-d066-mqm-candidate-v2.json",
             (
-                "Opt-in fixed Wu 1993 MgO–SiO2 free-pool MQM candidate with "
-                "Mg2SiO4 and MgSiO3 inactive; versioned openimcc gas and "
-                "condensate tables and the v6 redox pack."
+                "Opt-in fixed Wu 1993 CaO–MgO–FeO–SiO2 free-pool MQM "
+                "candidate with the binary silicate associations inactive; "
+                "versioned openimcc gas and condensate tables and the v6 "
+                "redox pack."
             ),
         )
     if name == "published":

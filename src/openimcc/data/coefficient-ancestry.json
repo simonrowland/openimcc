@@ -41756,8 +41756,8 @@
     {
       "identity": "liquid-standards-v2",
       "file": "data/liquid-standards.json",
-      "digest": "29712d308540fa915c7afdbc58a90af2f0830bb13871ae19e32e645d637c0c2e",
-      "runtime_digest": "29712d308540fa915c7afdbc58a90af2f0830bb13871ae19e32e645d637c0c2e",
+      "digest": "d79115f52b4375e98d695688fa7744c22c5bcdc239501b91580bb0f57d3c0ad6",
+      "runtime_digest": "d79115f52b4375e98d695688fa7744c22c5bcdc239501b91580bb0f57d3c0ad6",
       "rows": [
         {
           "id": "02c88c04fe09f8f494adda8a76e1f95fee536d11b2b6d66639aaea097fce5e75:standard:SiO2",
@@ -46597,6 +46597,156 @@
           "id": "e920cfd3ba57e184188dcb97f6137e6be3fcb364abe3691586dc215ae101afa7:diagnostic:KCaAlSi2O7",
           "label": "KCaAlSi2O7",
           "sources": []
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:SiO2",
+          "label": "SiO2",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "selected",
+              "citation": "O-035"
+            }
+          ],
+          "basis": "source"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:MgO",
+          "label": "MgO",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "selected",
+              "citation": "Mg-009"
+            }
+          ],
+          "basis": "source"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:CaO",
+          "label": "CaO",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "selected",
+              "citation": "Ca-028"
+            }
+          ],
+          "basis": "source"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:Al2O3",
+          "label": "Al2O3",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "selected",
+              "citation": "Al-100"
+            }
+          ],
+          "basis": "source"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:TiO2",
+          "label": "TiO2",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "selected",
+              "citation": "O-044"
+            }
+          ],
+          "basis": "source"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:Na2O",
+          "label": "Na2O",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "selected",
+              "citation": "Na-012"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "selected",
+              "citation": "Na-013"
+            }
+          ],
+          "basis": "source"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:K2O",
+          "label": "K2O",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "K-012"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "D066 K-row translation record preserves the absolute complex Gibbs energy"
+            }
+          ],
+          "basis": "translation-record"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:FeO",
+          "label": "FeO",
+          "sources": [
+            {
+              "work_id": "darken-gurry-1946-iron-oxygen-ii",
+              "role": "selected",
+              "citation": "Darken & Gurry (1946), Tables IIIA/B/VI"
+            }
+          ],
+          "basis": "source"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:override:K2SiO3:K2O",
+          "label": "K2SiO3/K2O",
+          "sources": [],
+          "basis": "best available"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:override:K2Si2O5:K2O",
+          "label": "K2Si2O5/K2O",
+          "sources": [],
+          "basis": "best available"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:override:K2Si4O9:K2O",
+          "label": "K2Si4O9/K2O",
+          "sources": [],
+          "basis": "best available"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:override:KCaAlSi2O7:K2O",
+          "label": "KCaAlSi2O7/K2O",
+          "sources": [],
+          "basis": "best available"
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:diagnostic:K2SiO3",
+          "label": "K2SiO3",
+          "sources": []
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:diagnostic:K2Si2O5",
+          "label": "K2Si2O5",
+          "sources": []
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:diagnostic:K2Si4O9",
+          "label": "K2Si4O9",
+          "sources": []
+        },
+        {
+          "id": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:diagnostic:KCaAlSi2O7",
+          "label": "KCaAlSi2O7",
+          "sources": []
         }
       ],
       "work_ids": [
@@ -48361,14 +48511,88 @@
           "row": "e920cfd3ba57e184188dcb97f6137e6be3fcb364abe3691586dc215ae101afa7:diagnostic:KCaAlSi2O7",
           "citation": "No source citation is recorded in the row provenance.",
           "reason": "The row has no source citation to resolve to a vocabulary work ID."
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:SiO2",
+          "citation": "Richet, Bottinga & Tequi (1984)",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:SiO2",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:Na2O",
+          "citation": "Richet, Bottinga & Tequi (1984)",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:Na2O",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:standard:FeO",
+          "citation": "Masson (1965), Eq. 17",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:override:K2SiO3:K2O",
+          "citation": "disclosed reference-unknown marker",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:override:K2Si2O5:K2O",
+          "citation": "disclosed reference-unknown marker",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:override:K2Si4O9:K2O",
+          "citation": "disclosed reference-unknown marker",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:override:KCaAlSi2O7:K2O",
+          "citation": "disclosed reference-unknown marker",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "selected"
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:diagnostic:K2SiO3",
+          "citation": "No source citation is recorded in the row provenance.",
+          "reason": "The row has no source citation to resolve to a vocabulary work ID."
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:diagnostic:K2Si2O5",
+          "citation": "No source citation is recorded in the row provenance.",
+          "reason": "The row has no source citation to resolve to a vocabulary work ID."
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:diagnostic:K2Si4O9",
+          "citation": "No source citation is recorded in the row provenance.",
+          "reason": "The row has no source citation to resolve to a vocabulary work ID."
+        },
+        {
+          "row": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144:diagnostic:KCaAlSi2O7",
+          "citation": "No source citation is recorded in the row provenance.",
+          "reason": "The row has no source citation to resolve to a vocabulary work ID."
         }
       ],
       "complete": false,
       "counts": {
-        "rows": 434,
-        "mapped_rows": 271,
-        "unmapped_citations": 305,
-        "rows_with_unmapped": 267
+        "rows": 450,
+        "mapped_rows": 279,
+        "unmapped_citations": 318,
+        "rows_with_unmapped": 278
       }
     },
     {
@@ -66590,6 +66814,1488 @@
             }
           ],
           "refit": false
+        }
+      ]
+    },
+    {
+      "identity": "IMCC-SF04-D066@1.0.0-d066-mqm-candidate-v2",
+      "file": "data/packs/imcc-sf04-d066-mqm-candidate-v2.json",
+      "digest": "a45ea43d3fec6ee0fc6a5468288318bbcbaf1561b07d760c32dd425aa61745ab",
+      "runtime_digest": "5084bb55f0e15f00291dd57dddf182d5f694a1246e3939963f5d47b24b20a144",
+      "rows": [
+        {
+          "id": "1:Mg2SiO4",
+          "label": "Mg2SiO4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ],
+          "active": false,
+          "inactive_reason": "inactive because the separate Wu 1993 pair-approximation Gibbs term replaces this simple binary oxide association in the free-pool candidate"
+        },
+        {
+          "id": "2:MgSiO3",
+          "label": "MgSiO3",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ],
+          "active": false,
+          "inactive_reason": "inactive because the separate Wu 1993 pair-approximation Gibbs term replaces this simple binary oxide association in the free-pool candidate"
+        },
+        {
+          "id": "3:MgAl2O4",
+          "label": "MgAl2O4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "shornikov-2017-spinel-thermodynamics",
+              "role": "selected",
+              "citation": "10.1134/s0036024417020303"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "JANAF Al-090 analogy estimate"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "JANAF Al-089 MgAl2O4(cr)"
+            }
+          ]
+        },
+        {
+          "id": "4:MgTiO3",
+          "label": "MgTiO3",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ]
+        },
+        {
+          "id": "5:MgTi2O5",
+          "label": "MgTi2O5",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ]
+        },
+        {
+          "id": "6:Mg2TiO4",
+          "label": "Mg2TiO4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ]
+        },
+        {
+          "id": "7:Al6Si2O13",
+          "label": "Al6Si2O13",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF solid mullite"
+            }
+          ]
+        },
+        {
+          "id": "8:CaAl2O4",
+          "label": "CaAl2O4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ]
+        },
+        {
+          "id": "9:CaAl4O7",
+          "label": "CaAl4O7",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": null,
+              "role": "derived",
+              "citation": "Allibert et al."
+            }
+          ]
+        },
+        {
+          "id": "10:Ca12Al14O33",
+          "label": "Ca12Al14O33",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "11:CaSiO3",
+          "label": "CaSiO3",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ],
+          "active": false,
+          "inactive_reason": "inactive because the separate Wu 1993 pair-approximation Gibbs term replaces this simple binary oxide association in the free-pool candidate"
+        },
+        {
+          "id": "12:CaAl2Si2O8",
+          "label": "CaAl2Si2O8",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "13:CaMgSi2O6",
+          "label": "CaMgSi2O6",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "14:Ca2MgSi2O7",
+          "label": "Ca2MgSi2O7",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "15:Ca2Al2SiO7",
+          "label": "Ca2Al2SiO7",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "16:CaTiO3",
+          "label": "CaTiO3",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "17:Ca2SiO4",
+          "label": "Ca2SiO4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ],
+          "active": false,
+          "inactive_reason": "inactive because the separate Wu 1993 pair-approximation Gibbs term replaces this simple binary oxide association in the free-pool candidate"
+        },
+        {
+          "id": "18:CaTiSiO5",
+          "label": "CaTiSiO5",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "19:FeTiO3",
+          "label": "FeTiO3",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "darken-gurry-1946-iron-oxygen-ii",
+              "role": "derived",
+              "citation": "10.1021/ja01209a030"
+            }
+          ]
+        },
+        {
+          "id": "20:Fe2SiO4",
+          "label": "Fe2SiO4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "darken-gurry-1946-iron-oxygen-ii",
+              "role": "derived",
+              "citation": "10.1021/ja01209a030"
+            }
+          ],
+          "active": false,
+          "inactive_reason": "inactive because the separate Wu 1993 pair-approximation Gibbs term replaces this simple binary oxide association in the free-pool candidate"
+        },
+        {
+          "id": "21:FeAl2O4",
+          "label": "FeAl2O4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "darken-gurry-1946-iron-oxygen-ii",
+              "role": "derived",
+              "citation": "10.1021/ja01209a030"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ]
+        },
+        {
+          "id": "22:CaAl12O19",
+          "label": "CaAl12O19",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": null,
+              "role": "derived",
+              "citation": "Allibert et al."
+            }
+          ]
+        },
+        {
+          "id": "23:Mg2Al4Si5O18",
+          "label": "Mg2Al4Si5O18",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "24:Na2SiO3",
+          "label": "Na2SiO3",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ]
+        },
+        {
+          "id": "25:Na2Si2O5",
+          "label": "Na2Si2O5",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ]
+        },
+        {
+          "id": "26:NaAlSiO4",
+          "label": "NaAlSiO4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "27:NaAlSi3O8",
+          "label": "NaAlSi3O8",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "28:NaAlO2",
+          "label": "NaAlO2",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "29:Na2TiO3",
+          "label": "Na2TiO3",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "30:NaAlSi2O6",
+          "label": "NaAlSi2O6",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "31:K2SiO3",
+          "label": "K2SiO3",
+          "sources": [
+            {
+              "work_id": "sf04-magma-companion-workbook",
+              "role": "derived",
+              "citation": "10.1016/j.icarus.2003.08.023"
+            },
+            {
+              "work_id": "janaf-4th",
+              "role": "derived",
+              "citation": "JANAF"
+            }
+          ]
+        },
+        {
+          "id": "32:K2Si2O5",
+          "label": "K2Si2O5",
+          "sources": [
+            {
+              "work_id": "sf04-magma-companion-workbook",
+              "role": "derived",
+              "citation": "10.1016/j.icarus.2003.08.023"
+            }
+          ]
+        },
+        {
+          "id": "33:KAlSiO4",
+          "label": "KAlSiO4",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "34:KAlSi3O8",
+          "label": "KAlSi3O8",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "35:KAlO2",
+          "label": "KAlO2",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "36:KAlSi2O6",
+          "label": "KAlSi2O6",
+          "sources": [
+            {
+              "work_id": "no27-fegley-cameron-1987-epsl",
+              "role": "derived",
+              "citation": "10.1016/0012-821x(87)90196-8"
+            }
+          ]
+        },
+        {
+          "id": "37:K2Si4O9",
+          "label": "K2Si4O9",
+          "sources": [
+            {
+              "work_id": "sf04-magma-companion-workbook",
+              "role": "derived",
+              "citation": "10.1016/j.icarus.2003.08.023"
+            }
+          ]
+        },
+        {
+          "id": "38:KCaAlSi2O7",
+          "label": "KCaAlSi2O7",
+          "sources": [
+            {
+              "work_id": "sf04-magma-companion-workbook",
+              "role": "derived",
+              "citation": "10.1016/j.icarus.2003.08.023"
+            }
+          ]
+        }
+      ],
+      "work_ids": [
+        "darken-gurry-1946-iron-oxygen-ii",
+        "janaf-4th",
+        "no27-fegley-cameron-1987-epsl",
+        "sf04-magma-companion-workbook",
+        "shornikov-2017-spinel-thermodynamics"
+      ],
+      "unmapped": [
+        {
+          "row": "1:Mg2SiO4",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "1:Mg2SiO4",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "2:MgSiO3",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "2:MgSiO3",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "3:MgAl2O4",
+          "citation": "independent Richet et al. DTA value is 53.50 ± 5.50 kJ/mol",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "anchor"
+        },
+        {
+          "row": "7:Al6Si2O13",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "7:Al6Si2O13",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "8:CaAl2O4",
+          "citation": "Rein & Chipman",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "9:CaAl4O7",
+          "citation": "Blander & Pelton",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "10:Ca12Al14O33",
+          "citation": "Rein & Chipman",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "11:CaSiO3",
+          "citation": "drop calorimetry 900-1850 K (Richet & Bottinga)",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "11:CaSiO3",
+          "citation": "cross-checks 1700-2600 K (Stout & Piwinskii)",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "11:CaSiO3",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "11:CaSiO3",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "12:CaAl2Si2O8",
+          "citation": "Richet & Bottinga",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "12:CaAl2Si2O8",
+          "citation": "Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "12:CaAl2Si2O8",
+          "citation": "Hemingway et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "12:CaAl2Si2O8",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "12:CaAl2Si2O8",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "13:CaMgSi2O6",
+          "citation": "Stebbins et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "13:CaMgSi2O6",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "13:CaMgSi2O6",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "13:CaMgSi2O6",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "14:Ca2MgSi2O7",
+          "citation": "Proks et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "14:Ca2MgSi2O7",
+          "citation": "Pankratz & Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "14:Ca2MgSi2O7",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "14:Ca2MgSi2O7",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "14:Ca2MgSi2O7",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "15:Ca2Al2SiO7",
+          "citation": "Pankratz & Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "15:Ca2Al2SiO7",
+          "citation": "Hemingway et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "15:Ca2Al2SiO7",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "15:Ca2Al2SiO7",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "16:CaTiO3",
+          "citation": "Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "16:CaTiO3",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "17:Ca2SiO4",
+          "citation": "Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "17:Ca2SiO4",
+          "citation": "Hemingway et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "17:Ca2SiO4",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "17:Ca2SiO4",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "18:CaTiSiO5",
+          "citation": "Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "18:CaTiSiO5",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "18:CaTiSiO5",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "18:CaTiSiO5",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "19:FeTiO3",
+          "citation": "Masson (1965)",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "derived"
+        },
+        {
+          "row": "19:FeTiO3",
+          "citation": "10.1098/rspa.1965.0176",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "derived"
+        },
+        {
+          "row": "19:FeTiO3",
+          "citation": "Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "19:FeTiO3",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "20:Fe2SiO4",
+          "citation": "Masson (1965)",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "derived"
+        },
+        {
+          "row": "20:Fe2SiO4",
+          "citation": "10.1098/rspa.1965.0176",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "derived"
+        },
+        {
+          "row": "20:Fe2SiO4",
+          "citation": "Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "20:Fe2SiO4",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "20:Fe2SiO4",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "20:Fe2SiO4",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "21:FeAl2O4",
+          "citation": "Masson (1965)",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "derived"
+        },
+        {
+          "row": "21:FeAl2O4",
+          "citation": "10.1098/rspa.1965.0176",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "derived"
+        },
+        {
+          "row": "21:FeAl2O4",
+          "citation": "Chan et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "22:CaAl12O19",
+          "citation": "Blander & Pelton",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "23:Mg2Al4Si5O18",
+          "citation": "Pankratz & Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "23:Mg2Al4Si5O18",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "23:Mg2Al4Si5O18",
+          "citation": "Richet & Bottinga drop calorimetry",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "23:Mg2Al4Si5O18",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "23:Mg2Al4Si5O18",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "24:Na2SiO3",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "24:Na2SiO3",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "25:Na2Si2O5",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "25:Na2Si2O5",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "26:NaAlSiO4",
+          "citation": "Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "26:NaAlSiO4",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "26:NaAlSiO4",
+          "citation": "Stebbins et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "26:NaAlSiO4",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "26:NaAlSiO4",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "27:NaAlSi3O8",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "27:NaAlSi3O8",
+          "citation": "Stebbins et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "27:NaAlSi3O8",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "27:NaAlSi3O8",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "28:NaAlO2",
+          "citation": "NBS compilation",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "28:NaAlO2",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "28:NaAlO2",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "29:Na2TiO3",
+          "citation": "Richet & Bottinga",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "29:Na2TiO3",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "29:Na2TiO3",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "30:NaAlSi2O6",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "30:NaAlSi2O6",
+          "citation": "Kelley",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "30:NaAlSi2O6",
+          "citation": "Bell & Roseboom",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "30:NaAlSi2O6",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "30:NaAlSi2O6",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "31:K2SiO3",
+          "citation": "Glushko et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "31:K2SiO3",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "31:K2SiO3",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "32:K2Si2O5",
+          "citation": "Beyer et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "32:K2Si2O5",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "32:K2Si2O5",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "33:KAlSiO4",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "33:KAlSiO4",
+          "citation": "Schairer & Bowen",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "33:KAlSiO4",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "33:KAlSiO4",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "34:KAlSi3O8",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "34:KAlSi3O8",
+          "citation": "Stebbins et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "34:KAlSi3O8",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "34:KAlSi3O8",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "35:KAlO2",
+          "citation": "Glushko et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "36:KAlSi2O6",
+          "citation": "Robie et al.",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "36:KAlSi2O6",
+          "citation": "Pankratz",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "36:KAlSi2O6",
+          "citation": "Schairer & Bowen",
+          "reason": "No public vocabulary work ID is known for this citation.",
+          "role": "derived"
+        },
+        {
+          "row": "36:KAlSi2O6",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "36:KAlSi2O6",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "37:K2Si4O9",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "37:K2Si4O9",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "38:KCaAlSi2O7",
+          "citation": "Richet, Bottinga & Tequi (1984), J. Am. Ceram. Soc. 67",
+          "reason": "No curated citation-key mapping resolves to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "38:KCaAlSi2O7",
+          "citation": "10.1111/j.1151-2916.1984.tb19155.x",
+          "reason": "No curated mapping resolves this DOI to a work ID in the vocabulary.",
+          "role": "anchor"
+        },
+        {
+          "row": "9:CaAl4O7",
+          "citation": "Allibert et al.",
+          "reason": "This unchanged D066 v4 source mapping is recorded in the default pack ancestry artifact.",
+          "role": "derived"
+        },
+        {
+          "row": "22:CaAl12O19",
+          "citation": "Allibert et al.",
+          "reason": "This unchanged D066 v4 source mapping is recorded in the default pack ancestry artifact.",
+          "role": "derived"
+        }
+      ],
+      "complete": false,
+      "counts": {
+        "rows": 38,
+        "mapped_rows": 38,
+        "unmapped_citations": 111,
+        "rows_with_unmapped": 35
+      },
+      "parent_standards": [
+        {
+          "standard": "SiO2",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json#parent_standard_candidates.SiO2 and rows.standard_state_refit; Richet, Bottinga & Tequi (1984), DOI 10.1111/j.1151-2916.1984.tb19155.x; JANAF O-035 crystal and fusion anchor"
+            }
+          ]
+        },
+        {
+          "standard": "MgO",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json#parent MgO source rows; NIST-JANAF table Mg-009"
+            }
+          ]
+        },
+        {
+          "standard": "FeO",
+          "sources": [
+            {
+              "work_id": "darken-gurry-1946-iron-oxygen-ii",
+              "role": "anchor",
+              "citation": "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json#feo_liquid_candidate; Darken & Gurry (1946), Tables IIIA/B/VI; Masson (1965), Eq. 17"
+            }
+          ]
+        },
+        {
+          "standard": "CaO",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json#parent CaO source rows; NIST-JANAF table Ca-028"
+            }
+          ]
+        },
+        {
+          "standard": "Al2O3",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json#parent Al2O3 source rows; NIST-JANAF table Al-100"
+            }
+          ]
+        },
+        {
+          "standard": "TiO2",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json#parent TiO2 source rows; NIST-JANAF table O-044"
+            }
+          ]
+        },
+        {
+          "standard": "Na2O",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json#parent_standard_candidates.Na2O and rows.standard_state_refit; Richet, Bottinga & Tequi (1984), DOI 10.1111/j.1151-2916.1984.tb19155.x; JANAF Na-012 crystal and Na-013 transition marker"
+            }
+          ]
+        },
+        {
+          "standard": "K2O",
+          "sources": [
+            {
+              "work_id": "janaf-4th",
+              "role": "anchor",
+              "citation": "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json#errata and rows.standard_state_refit; JANAF K-012; D066 K-row translation record preserves the absolute complex Gibbs energy"
+            }
+          ]
+        }
+      ],
+      "model_terms": [
+        {
+          "id": "mqm_candidate",
+          "model": "wu-1993-pair-approximation-toop",
+          "parameters": [
+            {
+              "parameter": "coordination_numbers",
+              "values": {
+                "CaO": 1.37744375,
+                "MgO": 1.37744375,
+                "FeO": 1.37744375,
+                "SiO2": 2.7548875
+              },
+              "role": "published",
+              "citation": "Wu, P., Eriksson, G., Pelton, A.D. & Blander, M. (1993), ISIJ International 33, 26–35, DOI 10.2355/isijinternational.33.26; Wu, P. (1992), Multicomponent Oxide Thermodynamics, PhD thesis."
+            },
+            {
+              "parameter": "omega_J_mol",
+              "values": {
+                "constant": -86090.0,
+                "Y_Si": -48974.0,
+                "Y_Si^7": 328109.0
+              },
+              "role": "published",
+              "citation": "Wu, P., Eriksson, G., Pelton, A.D. & Blander, M. (1993), ISIJ International 33, 26–35, DOI 10.2355/isijinternational.33.26; Wu, P. (1992), Multicomponent Oxide Thermodynamics, PhD thesis."
+            },
+            {
+              "parameter": "eta_J_mol_K",
+              "values": {
+                "Y_Si": -37.656,
+                "Y_Si^7": 125.52
+              },
+              "role": "published",
+              "citation": "Wu, P., Eriksson, G., Pelton, A.D. & Blander, M. (1993), ISIJ International 33, 26–35, DOI 10.2355/isijinternational.33.26; Wu, P. (1992), Multicomponent Oxide Thermodynamics, PhD thesis."
+            },
+            {
+              "parameter": "binary_parameters",
+              "values": [
+                {
+                  "pair": [
+                    "CaO",
+                    "SiO2"
+                  ],
+                  "expansion": "Y_component",
+                  "expansion_oxide": "SiO2",
+                  "omega_J_mol": {
+                    "0": -158218.0,
+                    "1": -37932.0,
+                    "5": -90148.0,
+                    "7": 439893.0
+                  },
+                  "eta_J_mol_K": {
+                    "0": -19.456,
+                    "7": 133.888
+                  }
+                },
+                {
+                  "pair": [
+                    "FeO",
+                    "SiO2"
+                  ],
+                  "expansion": "Y_component",
+                  "expansion_oxide": "SiO2",
+                  "omega_J_mol": {
+                    "0": -17697.0,
+                    "1": -38528.0,
+                    "5": 842570.0,
+                    "6": -1549201.0,
+                    "7": 962015.0
+                  },
+                  "eta_J_mol_K": {
+                    "0": -16.736,
+                    "7": 62.76
+                  }
+                },
+                {
+                  "pair": [
+                    "CaO",
+                    "MgO"
+                  ],
+                  "expansion": "pair_fraction",
+                  "expansion_oxide": "CaO",
+                  "omega_J_mol": {
+                    "0": 45329.0,
+                    "1": -30583.0
+                  },
+                  "eta_J_mol_K": {}
+                },
+                {
+                  "pair": [
+                    "CaO",
+                    "FeO"
+                  ],
+                  "expansion": "pair_fraction",
+                  "expansion_oxide": "FeO",
+                  "omega_J_mol": {
+                    "0": -82362.0,
+                    "7": -40052.0
+                  },
+                  "eta_J_mol_K": {
+                    "0": -20.92
+                  }
+                },
+                {
+                  "pair": [
+                    "FeO",
+                    "MgO"
+                  ],
+                  "expansion": "constant",
+                  "expansion_oxide": null,
+                  "omega_J_mol": {
+                    "0": 3347.0
+                  },
+                  "eta_J_mol_K": {}
+                }
+              ],
+              "role": "published",
+              "citation": "Wu, P., Eriksson, G., Pelton, A.D. & Blander, M. (1993), ISIJ International 33, 26–35, DOI 10.2355/isijinternational.33.26; Wu, P. (1992), Multicomponent Oxide Thermodynamics, PhD thesis."
+            }
+          ],
+          "refit": false,
+          "source_provenance": [
+            {
+              "pair": "MgO–SiO2",
+              "source": "Wu 1992 thesis",
+              "locator": "printed p. 114, PDF p. 148, Eqs. 2-3-5/6",
+              "expansion_variable": "Y_SiO2",
+              "omega_units": "J/mol pair exchange",
+              "eta_units": "J/(mol K) pair exchange",
+              "cross_check": "byte-identical to the existing Wu 1993 ISIJ Eqs. 7–8 set"
+            },
+            {
+              "pair": "CaO–SiO2",
+              "source": "Wu 1992 thesis",
+              "locator": "printed p. 118, PDF p. 152, Eqs. 2-3-7/8",
+              "expansion_variable": "Y_SiO2",
+              "omega_units": "J/mol pair exchange",
+              "eta_units": "J/(mol K) pair exchange",
+              "cross_check": "Hudon, Jung & Baker 2004 JGR 109 B03207, Eq. 14 at P=0"
+            },
+            {
+              "pair": "FeO–SiO2",
+              "source": "Wu 1992 thesis",
+              "locator": "printed p. 122, PDF p. 156, Eqs. 2-3-9/10",
+              "expansion_variable": "Y_SiO2; total Fe as FeO at Fe saturation",
+              "omega_units": "J/mol pair exchange",
+              "eta_units": "J/(mol K) pair exchange",
+              "cross_check": "Wu et al. 1993 ISIJ 33, pp. 30–31, Eqs. 9–10"
+            },
+            {
+              "pair": "CaO–MgO",
+              "source": "Wu 1992 thesis",
+              "locator": "printed p. 181, PDF p. 215, Eq. 2-3-48",
+              "expansion_variable": "Y_CaO/(Y_CaO+Y_MgO)",
+              "omega_units": "J/mol pair exchange",
+              "eta_units": "J/(mol K) pair exchange; eta=0",
+              "cross_check": "Wu 1993 JACerS set, also reprinted by Hudon 2004 and Konar 2018"
+            },
+            {
+              "pair": "CaO–FeO",
+              "source": "Wu 1992 thesis",
+              "locator": "printed p. 173, PDF p. 207, Eqs. 2-3-40/41",
+              "expansion_variable": "Y_FeO/(Y_CaO+Y_FeO)",
+              "omega_units": "J/mol pair exchange",
+              "eta_units": "J/(mol K) pair exchange",
+              "cross_check": "direct page-image transcription"
+            },
+            {
+              "pair": "FeO–MgO",
+              "source": "Wu 1992 thesis",
+              "locator": "printed p. 183, PDF p. 217, Eq. 2-3-50",
+              "expansion_variable": "constant",
+              "omega_units": "J/mol pair exchange",
+              "eta_units": "J/(mol K) pair exchange; eta=0",
+              "cross_check": "three Wu-group sources print 3347 J/mol and eta=0"
+            }
+          ],
+          "model_basis_provenance": {
+            "source": "Wu 1992 thesis",
+            "locator": "printed p. 59, PDF p. 93, model-basis parameters",
+            "expansion_variable": "none; coordination numbers are dimensionless",
+            "cross_check": "Pelton–Blander 1986 variant with z=2"
+          },
+          "interpolation": "Wu 1992 thesis, printed p. 291, PDF p. 325, Eq. 4-1-8a: SiO2 is the asymmetric component; silica-basic pairs use full-pool Y_SiO2 and basic-basic pairs use the pair-normalized equivalent fraction of the named oxide.",
+          "ternary_limit": "No ternary coefficients are added. Wu 1992 Table 4-7 reports CaO-MgO-SiO2 ternary terms about zero and marks CaO–FeO–SiO2 as optimized, but its compatible ternary coefficients are not available in the published source set; those compositions are binary-derived Toop predictions, not the optimized CaO–FeO–SiO2 assessment."
         }
       ]
     }

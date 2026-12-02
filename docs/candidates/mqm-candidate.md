@@ -1,147 +1,129 @@
-# Opt-in Wu MgO–SiO₂ MQM candidate
+# Opt-in CaO–MgO–FeO–SiO₂ MQM candidate
 
-Select this fixed-parameter candidate with
-`evaluate(composition, T_K, profile="mqm-candidate")`. It is opt-in; the
-default D066 pack and its outputs are unchanged. The public candidate is
-binary-only: MgO and SiO₂ must both be positive, their combined amount must be
-at least 0.98 of total parent moles, and every other parent must be below
-0.01 of total parent moles. Other feeds raise
-`ImccMQMCandidateOutOfScopeError` (`imcc_mqm_candidate_binary_only`) because
-multicomponent melts need a multicomponent extension. If a feed also exceeds
-the general composition envelope, that envelope refusal takes precedence;
-allowing the envelope check does not bypass the MQM binary-only refusal. The
-fixed binary
-activities come from Wu, Eriksson, Pelton & Blander (1993),
-*ISIJ International* 33, 26–35, Eqs. (7)–(8), p. 30,
-[doi:10.2355/isijinternational.33.26](https://doi.org/10.2355/isijinternational.33.26).
-They are transcribed as published and are not fitted to the multicomponent
-results.
+Select the fixed-parameter candidate with
+`evaluate(composition, T_K, profile="mqm-candidate")`. The named profile now
+loads the immutable v2 pack, `imcc-sf04-d066-mqm-candidate-v2.json`. The
+binary-only v1 pack remains in the manifest as a historical version. Neither
+pack is the default: the default D066 profile and its outputs remain
+unchanged.
 
-## Gibbs function
+The v2 scope gate accepts feeds whose CaO, MgO, FeO, and SiO₂ parent moles
+sum to at least 0.98 of total parent moles, while each other parent is below
+0.01. Feeds outside that set raise
+`ImccMQMCandidateOutOfScopeError` with code
+`imcc_mqm_candidate_binary_only`. The same gate applies to `evaluate_redox()`
+and `equilibrate()`. An independent composition-envelope refusal can occur
+first; allowing envelope extrapolation does not bypass this MQM scope gate.
+The v1 pack and its binary-only rule remain available by loading the pack
+directly. Closed-redox evaluation uses the selected MQM profile within its
+scope. `equilibrate()` and liquid-boundary calculations apply the same scope
+gate, then return `unsupported_nonconvex_model` for an in-scope feed with an
+active MQM term because their crystal optimizer does not carry that term.
 
-The candidate starts from default D066 with `Mg2SiO4` and `MgSiO3` inactive,
-then adds
+## Free-pool model
 
-~~~text
-G = G_D066(with Mg2SiO4 and MgSiO3 removed) + N_f * g_E(y)
-y = n*(SiO2) / (n*(MgO) + n*(SiO2))
-g_E = g_Wu(y,T) - R*T*((1-y)*ln(1-y) + y*ln(y))
-mu*_Mg,E = g_E - y * dg_E/dy
-mu*_Si,E = g_E + (1-y) * dg_E/dy
-~~~
+The pack starts from D066 v4 and deactivates the five simple binary silicate
+associations `Mg₂SiO₄`, `MgSiO₃`, `CaSiO₃`, `Ca₂SiO₄`, and `Fe₂SiO₄`. All other
+D066 rows and parent liquid standards are retained. The fixed Wu
+pair-approximation term is added to the free CaO–MgO–FeO–SiO₂ oxide pool. The
+D066 free-pool ideal entropy remains in the base Gibbs function; the embedded
+term supplies the pair-model excess only.
 
-`g_Wu` is the existing binary pair-approximation mixing function, including
-its ideal free-oxide entropy. D066 already supplies that ideal entropy, so the
-embedded Gibbs function adds only the excess part. There is no Wu standard-
-state sum in `G`: the binary join is reported in Wu standards before
-conversion. Algebraically, a melt with no MgO has no MQM contribution, but the
-public candidate refuses it as outside the binary scope. Only
-`evaluate_mgo_sio2_mqm()` converts its returned binary activities to OpenIMCC
-liquid standards.
+For free-pool amounts `nᵢ` and coordination numbers `zᵢ`, the model uses
+equivalent fractions `Yᵢ = zᵢ nᵢ / Σⱼ zⱼ nⱼ`. Pair fractions `pᵢⱼ` are symmetric,
+sum to one, and satisfy `Yᵢ = pᵢᵢ + ½ Σⱼ≠ᵢ pᵢⱼ`. With `pᵢᵢ = uᵢ²`, pair
+equilibrium gives `pᵢⱼ = 2 exp(−Δgᵢⱼ/(2RT)) uᵢuⱼ`, where
+`Δgᵢⱼ = ωᵢⱼ − Tηᵢⱼ`. Solving these balances minimizes the pair Gibbs energy.
+The excess per mole of free-pool oxide formula units is
 
-The free-pool subsystem uses only MgO and SiO₂. It is not Wu's Toop extension,
-and other oxides do not dilute `y`. Retained D066 associates—including
-CaMgSi2O6, Ca2MgSi2O7, and Mg2Al4Si5O18—keep their coefficients and respond to
-the corrected free-parent potentials. They were calibrated alongside the two
-removed binary silicates. The solver normalizes the full Gibbs function by
-`D = 1 + Σⱼ(Sⱼ−1)xⱼ`, the oxide formula units per total-species mole; the
-candidate excess contributes `(xMgO+xSiO2)gE(y)` on that same basis. The
-partial potentials are derivatives of the extensive `N_f*gE` term and enter
-every active complex's mass-action equation. No Na interaction is added. The
-earlier multicomponent integration allowed Na activities to move indirectly
-through shared speciation and the changed `D`; those feeds are now refused by
-the binary-only gate described above.
+```text
+gE = [Σ zᵢnᵢ / (2Σ nᵢ)] *
+     [RT Σᵢ≤ⱼ pᵢⱼ ln(pᵢⱼ / ((2−δᵢⱼ)YᵢYⱼ))
+      + 1/2 Σᵢ<ⱼ pᵢⱼ Δgᵢⱼ]
+```
 
-Before the scope gate, an exposed Na₂O–SiO₂ control (xNa2O=0.291,
-xSiO2=0.709, 1673 K) returned the same parent activities and `D` as default,
-with common species fractions within 1e-14. That historical result is no longer
-returned by `profile="mqm-candidate"`, because the feed has no MgO. The exposed
-lunar-mare basalt recipe contains several major oxides; an earlier
-single-liquid calculation reported `D=1.99953→1.89853`,
-`Δlog10 a(Na2O)=−1.85791`, and `Δlog10 a(SiO2)=+0.34398`. The current
-candidate returns `ImccMQMCandidateOutOfScopeError` for that feed, not a
-two-liquid refusal. These historical multicomponent results motivate keeping
-the candidate binary-only. The Wu coefficients remain fixed and unfitted.
+The logarithm arguments are dimensionless; `ω` is in J/mol pair exchange,
+`η` is in J/(mol K) pair exchange, and `gE` and the resulting excess
+chemical potentials are in J/mol oxide. In the asymmetric Toop rule, each
+silica–basic pair evaluates its binary polynomial at the full-pool
+`Y_SiO₂`. Each basic–basic pair evaluates its polynomial at the pair-normalized
+fraction of the named oxide: `Y_first/(Y_first+Y_second)`. There is no fitted
+ternary coefficient.
 
-For accepted effectively-binary feeds, the loaded solve uses deterministic
-multistart and adds the Wu-strength
-continuation endpoint to the converged root candidates. It discards roots that
-fail the projected speciation stability check or the free-pool split check,
-then chooses the remaining root with the lowest Gibbs energy per feed formula
-unit. With `x` denoting total-species mole fractions and `Sⱼ` the oxide units
-in complex `j`, that comparison is
-`[RT(Σᵢxᵢln xᵢ − Σⱼxⱼln Kⱼ) + (xMgO+xSiO2)gE(y)] / D`.
-At fixed feed, the parent standard-state terms are common to every root and
-cancel. The binary-join regression test compares the selected activities to
-Wu's published mixing curve. The continuation follows the ideal association
-root with the Wu term raised adaptively from zero to full strength, and its
-endpoint is considered alongside direct roots. If neither path produces a
-converged root, the solve raises a typed `ImccNonconvergenceError`.
+The free-pool excess chemical potentials enter parent activities as
+`aᵢ = aᵢ,D066 exp(μᵢ,E/RT)`. They also enter the mass-action equations for every
+retained D066 associate. The same multicomponent excess Gibbs function is
+included in root ranking. Deterministic multistart and continuation remain in
+place; roots failing the projected-speciation stability test or pool
+tangent-plane check are removed before selecting the lowest-Gibbs stable
+root.
 
-For accepted effectively-binary feeds, the embedded solver checks each
-converged free MgO–SiO₂ pool against the sampled lower convex hull of Wu's
-binary Gibbs curve. A pool inside or within one hull-grid step of the
-silica-rich two-liquid interval raises `ImccMQMCandidateNonconvexError`. The
-other-parent threshold admits trace oxides; this remains a binary pool test,
-not a multicomponent common-tangent calculation. A rootless solve alone is not
-classified as proof of a miscibility gap. `evaluate_redox()` and
-`equilibrate()` return the binary-only refusal for feeds outside this scope.
-For effectively binary feeds with both MgO and SiO₂, `equilibrate()` retains
-its separate typed `unsupported_nonconvex_model` refusal because its crystal
-optimizer does not carry the MQM block through the liquid path.
+The pool stability check minimizes the free-pool Gibbs tangent plane over the
+active oxide simplex. It starts from the current pool, simplex vertices,
+center, and edge midpoints, then uses constrained local minimization. The
+reported tangent-plane distance and tolerance are in J/mol oxide. This is a
+multistart numerical stability check, not a certified global minimization.
+For an effectively binary MgO–SiO₂ pool, v2 routes through the original v1
+binary evaluator and preserves its binary miscibility-gap check and numerical
+behavior.
 
-## Exposed-source diagnostics
+## Published binary parameters
 
-These are historical diagnostics from the previous multicomponent candidate
-behavior; the current binary-only profile refuses the Hashimoto and Markova
-feeds. Under the same self-buffered oxygen-balance flux calculation, Hashimoto's
-Table 5 starting composition changes the predicted Fe/Si preference from
-`+1.19` to `+0.50` dex. The previously reported Markova panel VI diagnostics
-at the evolved residue compositions are Mg-first at `+1.18` and `+2.51` dex.
-Replaying the gas calculation with this candidate's OpenIMCC-standard
-activities gives `+1.16` and `+2.49` dex; both calculations remain Mg-first.
-The Markova compositions come from a table transcription that has not been
-checked against the page images, so these values and the observed direction of
-loss are provisional. The calculation treats the charge as fully liquid, and
-crystal saturation is unresolved. These are model diagnostics,
-not fitted binary activities or independent validation of the gas calculation.
+The thesis equations below were transcribed from rendered page images. `Y`
+means the silica equivalent fraction in the complete pair basis for a
+silica–basic pair. The basic–basic expansion variable is the pair-normalized
+equivalent fraction named in the table. All `ω` coefficients are J/mol pair
+exchange; all `η` coefficients are J/(mol K) pair exchange.
 
-## Full residual replay
+| Pair | `ω` | `η` | Expansion variable and locator |
+|---|---|---|---|
+| MgO–SiO₂ | `−86090 − 48974Y + 328109Y⁷` | `−37.656Y + 125.52Y⁷` | `Y = Y_SiO₂`; Wu 1992 thesis, printed p. 114 / PDF p. 148, Eqs. 2-3-5/6; byte-identical to v1 and cross-checked against Wu et al. 1993 ISIJ Eqs. 7–8 |
+| CaO–SiO₂ | `−158218 − 37932Y − 90148Y⁵ + 439893Y⁷` | `−19.456 + 133.888Y⁷` | `Y = Y_SiO₂`; printed p. 118 / PDF p. 152, Eqs. 2-3-7/8; cross-check: Hudon, Jung & Baker 2004, JGR 109 B03207, Eq. 14 at P = 0 |
+| FeO–SiO₂ | `−17697 − 38528Y + 842570Y⁵ − 1549201Y⁶ + 962015Y⁷` | `−16.736 + 62.76Y⁷` | `Y = Y_SiO₂`; printed p. 122 / PDF p. 156, Eqs. 2-3-9/10; cross-check: Wu et al. 1993 ISIJ Eqs. 9–10; total Fe as FeO on the Fe-saturated basis |
+| CaO–MgO | `45329 − 30583X_Ca` | `0` | `X_Ca = Y_Ca/(Y_Ca+Y_Mg)`; printed p. 181 / PDF p. 215, Eq. 2-3-48 |
+| CaO–FeO | `−82362 − 40052X_Fe⁷` | `−20.92` | `X_Fe = Y_Fe/(Y_Ca+Y_Fe)`; printed p. 173 / PDF p. 207, Eqs. 2-3-40/41 |
+| FeO–MgO | `3347` | `0` | constant; printed p. 183 / PDF p. 217, Eq. 2-3-50 |
 
-The pre-scope-change candidate was replayed against the full scored residual
-set on the same rows as the default (melt activity 1,023, vapour 1,750, SiO
-evolution 164; the default replay reproduces the stored predictions to
-1.5e-13 dex). The table records historical multicomponent behavior; the
-current candidate refuses feeds that fail the effectively-binary MgO–SiO₂
-gate.
-Median
-|log10(model/measured)| per melt-activity cell, default → candidate:
+The model-basis locator is Wu 1992 thesis, printed p. 59 / PDF p. 93. It uses
+the Pelton–Blander 1986 variant with `z = 2`,
+`b_SiO₂ = 1.3774`, and `b_MO = 0.6887` for MgO, CaO, and FeO. The stored
+coordination numbers are `z_SiO₂ = 2.7548875` and
+`z_MO = 1.37744375`, unchanged from the existing MgO–SiO₂ candidate. The
+asymmetric interpolation is from Wu 1992 thesis Eq. 4-1-8a (printed p. 291 /
+PDF p. 325). The CaO–SiO₂ expression matches Hudon et al. at zero pressure.
+The FeO–SiO₂ expression agrees with Wu et al. ISIJ Eqs. 9–10. No
+coefficients were fitted to benchmark or scored data.
 
-| Cell | n | Median abs residual (dex) | Signed median (dex) |
-|---|---:|---:|---:|
-| binary silicate, 1700–1950 K | 102 | 0.371 → 0.268 | −0.334 → −0.029 |
-| binary silicate, 1950–2200 K | 27 | 0.358 → 0.036 | −0.014 → +0.003 |
-| ternary silicate, 1700–1950 K | 112 | 0.411 → 0.356 | −0.313 → −0.262 |
-| Na-silicate, 1323–1700 K | 253 | 0.161 → 0.201 | −0.001 → −0.074 |
-| CMAS, 1700–1950 K | 38 | 0.473 → 0.473 | −0.278 → −0.413 |
-| CAS, 1700–1950 K | 364 | unchanged | unchanged |
+Each two-oxide limit is tested against its published pair expression. In
+particular, the MgO–SiO₂-only v2 path calls the original v1 evaluator, so that
+limit remains numerically identical. A CaO–MgO–SiO₂ edge test checks
+continuity as CaO tends to zero.
 
-The MgO–SiO₂ binary bias is removed. The earlier Na-silicate 1323–1700 K
-regression, CMAS signed median, and mare-basalt Na₂O activity shift are
-multicomponent results from the previous behavior and are now refused by the
-binary-only gate. The CMAS regression remains unattributed: possible
-mechanisms include the binary-only free-pool treatment, changes to retained
-associate speciation, and root selection. No matched CMAS comparison isolates
-those effects, and the scored rows were not inspected. No coefficient was
-changed to reduce the residuals.
+## Exposed Kume comparison
 
-Before the root-selection, seed, and binary-only scope fixes, the candidate
-refused 46 rows that the default scored: 32
-`ImccSpeciesPairMultipleRootsError`, 11 `ImccMQMCandidateNonconvexError`, and
-3 `ImccNonconvergenceError`. The post-scope-change full replay has not been
-run, so these are historical counts, not current refusal totals. The
-candidate remains opt-in and binary-only.
+The exposed Kume 2000 ISIJ Table 1 CaO–SiO₂ measurements provide 12 binary
+slag compositions at 1823 and 1873 K and two oxide activities per composition.
+The measured values use pure-solid oxide standards; the comparison converts
+them to pure-liquid standards with the existing benchmark conversion, then
+reports `log10(model/measured)`. This is a diagnostic comparison only; these
+rows were not used to adjust any parameter.
 
-The opt-in profile uses the same packaged gas, condensate, and redox packs as
-the default profile. The new Gibbs parameters and inactive-row reasons are
-part of the candidate pack's binding digest and ancestry record.
+| Rows | Median absolute residual | Signed median residual |
+|---:|---:|---:|
+| 24 activities, 12 CaO–SiO₂ compositions | 0.24393 dex | +0.21058 dex |
+
+## Limits
+
+Wu's thesis Table 4-7 indicates that CaO–MgO–SiO₂ ternary terms are about
+zero. It also marks CaO–FeO–SiO₂ as optimized, but the compatible ternary
+coefficients for this parameterization are unavailable in the source set.
+The v2 values in that ternary are therefore binary-derived Toop predictions;
+they do not reproduce the separately optimized CaO–FeO–SiO₂ assessment.
+The model also does not add alumina. An Al₂O₃ extension needs the
+Eriksson–Pelton 1993 parameterization in *Metallurgical Transactions B* 24B,
+807. Alkalis, TiO₂, MnO, and other parents remain outside the stated scope.
+
+The default profile does not select this candidate. The full test suite
+retains default-output checks; focused candidate checks cover all six binary
+limits, CaO–MgO–SiO₂ continuity, pool tangent-plane stability, the typed
+basalt refusal, and the exposed Kume comparison.

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### CaO–MgO–FeO–SiO₂ MQM candidate
+
+- Published the opt-in v2 MQM candidate with Wu's six fixed binary parameter
+  sets and the asymmetric silica-based Toop interpolation on the free-oxide
+  pool. The binary-only v1 pack is immutable and retained as historical;
+  default D066 selection and outputs are unchanged.
+- Expanded the typed candidate scope to feeds whose CaO, MgO, FeO, and SiO₂
+  parents make up at least 0.98 of total parent moles, with each other parent
+  below 0.01. Added a multicomponent pool tangent-plane stability check.
+- Recorded the thesis image locators, units, expansion variables, binary
+  cross-checks, Kume 2000 exposed-row comparison, and the unavailable
+  CaO–FeO–SiO₂ ternary correction in the candidate documentation.
+
 ### ATcT SiO(g) gas candidate
 
 - Added the opt-in `gas-shomate-sio-atct-candidate.csv`, which uses the ATcT
@@ -14,28 +27,26 @@
   activity in binary MgO–SiO₂ melts, its measured comparison, and the
   implication for Mg/Si vapour-loss predictions.
 
-### Wu MgO–SiO2 MQM candidate
+### Wu MgO–SiO2 MQM candidate v1 (historical)
 
-- Added the opt-in `mqm-candidate` profile with Wu's published MgO–SiO2
-  pair-approximation Gibbs block on the free-oxide pool. The binary activities
-  are fixed and unfitted; the default pack and outputs are unchanged.
-- Restrict the candidate to effectively binary MgO–SiO2 feeds. Melt and redox
-  calls raise `ImccMQMCandidateOutOfScopeError` with code
-  `imcc_mqm_candidate_binary_only`; crystal equilibrium returns the same code
-  for out-of-scope feeds. Multicomponent melts need a multicomponent extension.
+- The immutable v1 pack carries Wu's fixed MgO–SiO2 binary pair-approximation
+  Gibbs block. Its feed gate remains binary-only; the current profile uses the
+  v2 CaO–MgO–FeO–SiO2 extension described above.
 - Under the previous multicomponent behavior, Hashimoto's starting composition
   changed the Fe/Si flux preference from +1.19 to +0.50 dex. For the
   transcribed Markova panel VI residues, the model favored Mg loss. The
   transcribed table indicates Si-first loss, but it has not been checked
-  against page images. Both feeds are now refused by the binary-only gate.
-- `equilibrate()` returns the binary-only refusal outside scope. For
-  effectively binary feeds containing both MgO and SiO2, it retains the typed
-  `unsupported_nonconvex_model` refusal because its crystal path does not
-  carry the candidate block.
+  against page images. The current v2 scope still refuses these feeds because
+  their Al2O3 parent is outside the four-oxide pool.
+- `equilibrate()` returns the typed out-of-scope refusal outside the expanded
+  CaO–MgO–FeO–SiO2 scope. For in-scope feeds with an active MQM term it retains
+  the typed `unsupported_nonconvex_model` refusal because its crystal path
+  does not carry the candidate block.
 - `evaluate_redox(profile=...)` speciates on the selected profile's melt pack
-  for in-scope feeds. Candidate redox uses the effectively-binary scope gate;
-  the `openimcc` profile remains bit-for-bit identical to the prior default-
-  pack behavior.
+  for in-scope feeds. Candidate redox follows the profile's scope gate: v2
+  uses the expanded four-oxide gate while v1 retains the binary gate. The
+  `openimcc` profile remains bit-for-bit identical to the prior default-pack
+  behavior.
 
 ### CaO–Al2O3 aluminate candidate
 

@@ -46,6 +46,7 @@ from openimcc.kernel import (
     ImccMQMCandidateKernelRequiresAdapterError,
     ImccMQMCandidateNonconvexError,
     ImccMQMCandidateOutOfScopeError,
+    MqmCandidatePairParameter,
     MqmCandidateBlock,
     ImccNonconvergenceError,
     PackRowParticipation,
@@ -104,7 +105,12 @@ _EXPECTED_PARENT_OXIDES = (
 _PUBLISHED_CORE_ROWS = 38
 
 _D066_MODEL_ID = "IMCC-SF04-D066"
-_MQM_CANDIDATE_VERSION = "1.0.0-d066-mqm-candidate-v1"
+_MQM_CANDIDATE_V1_VERSION = "1.0.0-d066-mqm-candidate-v1"
+_MQM_CANDIDATE_V2_VERSION = "1.0.0-d066-mqm-candidate-v2"
+_MQM_CANDIDATE_VERSIONS = {
+    _MQM_CANDIDATE_V1_VERSION,
+    _MQM_CANDIDATE_V2_VERSION,
+}
 _SR_CANDIDATE_MODEL_ID = "IMCC-SF04-D066-SR-CANDIDATE"
 _P2O5_CANDIDATE_MODEL_ID = "IMCC-SF04-D066-P2O5-CANDIDATE"
 _SR_CANDIDATE_PARENT_OXIDES = _EXPECTED_PARENT_OXIDES + ("SrO",)
@@ -605,6 +611,30 @@ def _effectively_binary_pair_moles(
     return first, second, binary
 
 
+def _effectively_within_parent_set_moles(
+    parent_oxides: Sequence[str],
+    moles: np.ndarray,
+    allowed_oxides: Sequence[str],
+) -> bool:
+    """Whether allowed parents cover 98% and each excluded parent is <1%."""
+    total = float(np.sum(moles))
+    if total <= 0.0:
+        return False
+    allowed = set(allowed_oxides)
+    allowed_amount = math.fsum(
+        float(moles[index])
+        for index, name in enumerate(parent_oxides)
+        if name in allowed
+    )
+    if allowed_amount / total < _BINARY_PAIR_MIN_SHARE:
+        return False
+    return all(
+        float(moles[index]) / total < _BINARY_PAIR_OTHER_PARENT_MAX
+        for index, name in enumerate(parent_oxides)
+        if name not in allowed
+    )
+
+
 # Sub-basis x(CaO) = n_CaO / (n_CaO + n_SiO2):
 #   moderate: 0.42 <= x(CaO) < 0.56
 #   strong:   0.56 <= x(CaO) <= 0.70
@@ -1059,7 +1089,7 @@ _MQM_CANDIDATE_CITATION = (
 )
 
 
-def _parse_mqm_candidate(section: Any) -> MqmCandidateBlock:
+def _parse_mqm_candidate_v1(section: Any) -> MqmCandidateBlock:
     expected_keys = {
         "model", "free_pool", "coordination_numbers", "omega_J_mol",
         "eta_J_mol_K", "T_range_K", "replaced_reactions",
@@ -1098,6 +1128,229 @@ def _parse_mqm_candidate(section: Any) -> MqmCandidateBlock:
         source_citation=_MQM_CANDIDATE_CITATION,
         replaced_reactions=("Mg2SiO4", "MgSiO3"),
     )
+
+
+_MQM_CANDIDATE_V2_CITATION = (
+    "Wu, P., Eriksson, G., Pelton, A.D. & Blander, M. (1993), "
+    "ISIJ International 33, 26–35, DOI 10.2355/isijinternational.33.26; "
+    "Wu, P. (1992), Multicomponent Oxide Thermodynamics, PhD thesis."
+)
+
+
+def _parse_mqm_candidate_v2(section: Any) -> MqmCandidateBlock:
+    expected_pairs = [
+        {
+            "pair": ["CaO", "SiO2"],
+            "expansion": "Y_component",
+            "expansion_oxide": "SiO2",
+            "omega_J_mol": {
+                "0": -158218.0, "1": -37932.0,
+                "5": -90148.0, "7": 439893.0,
+            },
+            "eta_J_mol_K": {"0": -19.456, "7": 133.888},
+        },
+        {
+            "pair": ["FeO", "SiO2"],
+            "expansion": "Y_component",
+            "expansion_oxide": "SiO2",
+            "omega_J_mol": {
+                "0": -17697.0, "1": -38528.0,
+                "5": 842570.0, "6": -1549201.0, "7": 962015.0,
+            },
+            "eta_J_mol_K": {"0": -16.736, "7": 62.76},
+        },
+        {
+            "pair": ["CaO", "MgO"],
+            "expansion": "pair_fraction",
+            "expansion_oxide": "CaO",
+            "omega_J_mol": {"0": 45329.0, "1": -30583.0},
+            "eta_J_mol_K": {},
+        },
+        {
+            "pair": ["CaO", "FeO"],
+            "expansion": "pair_fraction",
+            "expansion_oxide": "FeO",
+            "omega_J_mol": {"0": -82362.0, "7": -40052.0},
+            "eta_J_mol_K": {"0": -20.92},
+        },
+        {
+            "pair": ["FeO", "MgO"],
+            "expansion": "constant",
+            "expansion_oxide": None,
+            "omega_J_mol": {"0": 3347.0},
+            "eta_J_mol_K": {},
+        },
+    ]
+    expected_provenance = [
+        {
+            "pair": "MgO–SiO2",
+            "source": "Wu 1992 thesis",
+            "locator": "printed p. 114, PDF p. 148, Eqs. 2-3-5/6",
+            "expansion_variable": "Y_SiO2",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange",
+            "cross_check": "byte-identical to the existing Wu 1993 ISIJ Eqs. 7–8 set",
+        },
+        {
+            "pair": "CaO–SiO2",
+            "source": "Wu 1992 thesis",
+            "locator": "printed p. 118, PDF p. 152, Eqs. 2-3-7/8",
+            "expansion_variable": "Y_SiO2",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange",
+            "cross_check": "Hudon, Jung & Baker 2004 JGR 109 B03207, Eq. 14 at P=0",
+        },
+        {
+            "pair": "FeO–SiO2",
+            "source": "Wu 1992 thesis",
+            "locator": "printed p. 122, PDF p. 156, Eqs. 2-3-9/10",
+            "expansion_variable": "Y_SiO2; total Fe as FeO at Fe saturation",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange",
+            "cross_check": "Wu et al. 1993 ISIJ 33, pp. 30–31, Eqs. 9–10",
+        },
+        {
+            "pair": "CaO–MgO",
+            "source": "Wu 1992 thesis",
+            "locator": "printed p. 181, PDF p. 215, Eq. 2-3-48",
+            "expansion_variable": "Y_CaO/(Y_CaO+Y_MgO)",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange; eta=0",
+            "cross_check": "Wu 1993 JACerS set, also reprinted by Hudon 2004 and Konar 2018",
+        },
+        {
+            "pair": "CaO–FeO",
+            "source": "Wu 1992 thesis",
+            "locator": "printed p. 173, PDF p. 207, Eqs. 2-3-40/41",
+            "expansion_variable": "Y_FeO/(Y_CaO+Y_FeO)",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange",
+            "cross_check": "direct page-image transcription",
+        },
+        {
+            "pair": "FeO–MgO",
+            "source": "Wu 1992 thesis",
+            "locator": "printed p. 183, PDF p. 217, Eq. 2-3-50",
+            "expansion_variable": "constant",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange; eta=0",
+            "cross_check": "three Wu-group sources print 3347 J/mol and eta=0",
+        },
+    ]
+    expected_keys = {
+        "model", "free_pool", "coordination_numbers", "omega_J_mol",
+        "eta_J_mol_K", "binary_parameters", "interpolation",
+        "T_range_K", "replaced_reactions", "standard_state_conversion",
+        "citation", "parameter_provenance", "model_basis_provenance",
+        "model_basis", "ternary_limit",
+    }
+    expected_fixed = {
+        "model": "wu-1993-pair-approximation-toop",
+        "free_pool": ["CaO", "MgO", "FeO", "SiO2"],
+        "coordination_numbers": {
+            "CaO": 1.37744375, "MgO": 1.37744375,
+            "FeO": 1.37744375, "SiO2": 2.7548875,
+        },
+        # Preserve the existing MgO–SiO2 coefficient record exactly.
+        "omega_J_mol": {
+            "constant": -86090.0, "Y_Si": -48974.0, "Y_Si^7": 328109.0,
+        },
+        "eta_J_mol_K": {"Y_Si": -37.656, "Y_Si^7": 125.52},
+        "binary_parameters": expected_pairs,
+        "interpolation": (
+            "Wu 1992 thesis, printed p. 291, PDF p. 325, Eq. 4-1-8a: "
+            "SiO2 is the asymmetric component; "
+            "silica-basic pairs use full-pool Y_SiO2 and basic-basic pairs "
+            "use the pair-normalized equivalent fraction of the named oxide."
+        ),
+        "T_range_K": [1200.0, 3000.0],
+        "replaced_reactions": [
+            "Mg2SiO4", "MgSiO3", "CaSiO3", "Ca2SiO4", "Fe2SiO4",
+        ],
+        "standard_state_conversion": (
+            "none in the embedded Gibbs function; parent standards remain "
+            "the loaded D066 v4 liquid references"
+        ),
+        "citation": _MQM_CANDIDATE_V2_CITATION,
+        "parameter_provenance": expected_provenance,
+        "model_basis_provenance": {
+            "source": "Wu 1992 thesis",
+            "locator": "printed p. 59, PDF p. 93, model-basis parameters",
+            "expansion_variable": (
+                "none; coordination numbers are dimensionless"
+            ),
+            "cross_check": "Pelton–Blander 1986 variant with z=2",
+        },
+        "model_basis": (
+            "Pelton–Blander 1986 variant, z=2, b_SiO2=1.3774, "
+            "b_MO=0.6887; stored z_SiO2=2.7548875 and z_MO=1.37744375; "
+            "Wu 1992 thesis printed p. 59, PDF p. 93"
+        ),
+        "ternary_limit": (
+            "No ternary coefficients are added. Wu 1992 Table 4-7 reports "
+            "CaO-MgO-SiO2 ternary terms about zero and marks "
+            "CaO–FeO–SiO2 as optimized, but its compatible ternary "
+            "coefficients are not available in the published source set; "
+            "those compositions are binary-derived Toop predictions, not "
+            "the optimized CaO–FeO–SiO2 assessment."
+        ),
+    }
+    if (
+        not isinstance(section, dict)
+        or set(section) != expected_keys
+        or any(section.get(key) != value for key, value in expected_fixed.items())
+    ):
+        raise ImccMalformedDatapackError(
+            "mqm_candidate parameters or provenance do not match the Wu 1993 Toop block"
+        )
+
+    pair_parameters = [
+        MqmCandidatePairParameter(
+            first_oxide="MgO",
+            second_oxide="SiO2",
+            expansion="Y_component",
+            expansion_oxide="SiO2",
+            omega_coefficients_J_mol=((0, -86090.0), (1, -48974.0), (7, 328109.0)),
+            eta_coefficients_J_mol_K=((1, -37.656), (7, 125.52)),
+        )
+    ]
+    for record in expected_pairs:
+        omega = tuple(sorted(
+            (int(power), float(value))
+            for power, value in record["omega_J_mol"].items()
+        ))
+        eta = tuple(sorted(
+            (int(power), float(value))
+            for power, value in record["eta_J_mol_K"].items()
+        ))
+        pair_parameters.append(MqmCandidatePairParameter(
+            first_oxide=record["pair"][0],
+            second_oxide=record["pair"][1],
+            expansion=record["expansion"],
+            expansion_oxide=record["expansion_oxide"],
+            omega_coefficients_J_mol=omega,
+            eta_coefficients_J_mol_K=eta,
+        ))
+    return MqmCandidateBlock(
+        free_pool=("CaO", "MgO", "FeO", "SiO2"),
+        coordination_numbers=(1.37744375, 1.37744375, 1.37744375, 2.7548875),
+        omega_coefficients_J_mol=(-86090.0, -48974.0, 328109.0),
+        eta_coefficients_J_mol_K=(-37.656, 125.52),
+        T_range_K=(1200.0, 3000.0),
+        source_citation=_MQM_CANDIDATE_V2_CITATION,
+        replaced_reactions=(
+            "Mg2SiO4", "MgSiO3", "CaSiO3", "Ca2SiO4", "Fe2SiO4",
+        ),
+        pair_parameters=tuple(pair_parameters),
+    )
+
+
+def _parse_mqm_candidate(section: Any, version: str) -> MqmCandidateBlock:
+    if version == _MQM_CANDIDATE_V1_VERSION:
+        return _parse_mqm_candidate_v1(section)
+    if version == _MQM_CANDIDATE_V2_VERSION:
+        return _parse_mqm_candidate_v2(section)
+    raise ImccMalformedDatapackError("unsupported mqm_candidate pack version")
 
 
 @dataclass(frozen=True)
@@ -1479,35 +1732,53 @@ def _mqm_candidate_excess_result(
 ) -> ImccResult:
     """Install Wu free-pool activities and extensive Gibbs contributions."""
     parent_index = {name: index for index, name in enumerate(result.parent_oxides)}
-    mg_index, si_index = (parent_index[name] for name in block.free_pool)
-    n_mgo = float(result.parent_x_star[mg_index])
-    n_sio2 = float(result.parent_x_star[si_index])
-    if n_mgo <= 0.0 or n_sio2 <= 0.0:
-        return result
-
-    from openimcc.kernel import _mqm_free_pool_state
-    from openimcc.mqm_mgo_sio2 import _mixing_enthalpy_j_mol
-
-    g_ex, mu_mgo, mu_sio2, _gpp, y_sio2 = _mqm_free_pool_state(
-        n_mgo, n_sio2, temperature_K
-    )
     total_species_moles = float(basis) / float(result.D)
-    free_pool_moles = total_species_moles * (n_mgo + n_sio2)
-    # Wu's minimized pair Gibbs includes an ideal entropy baseline; the model
-    # already has it in D066. Subtracting it for g_E leaves the pair excess.
-    # At equilibrium the pair enthalpy is Npair*q*omega (gE−T*d(gE)/dT);
-    # all quantities are J/mol before multiplication by pool moles.
-    gibbs_excess = free_pool_moles * g_ex
-    enthalpy_excess = free_pool_moles * _mixing_enthalpy_j_mol(
-        y_sio2, temperature_K
-    )
     activities = result.parent_x_star.copy()
-    activities[mg_index] *= math.exp(
-        mu_mgo / (_R_J_MOL_K * temperature_K)
-    )
-    activities[si_index] *= math.exp(
-        mu_sio2 / (_R_J_MOL_K * temperature_K)
-    )
+    if block.pair_parameters:
+        from openimcc.kernel import _mqm_multicomponent_pool_state
+
+        pool_indices = [parent_index[name] for name in block.free_pool]
+        pool_moles = result.parent_x_star[pool_indices]
+        g_ex, pool_mu, _hessian, _equivalent, h_ex = (
+            _mqm_multicomponent_pool_state(
+                pool_moles,
+                temperature_K,
+                block,
+                with_hessian=False,
+            )
+        )
+        pool_total = float(np.sum(pool_moles))
+        gibbs_excess = total_species_moles * pool_total * g_ex
+        enthalpy_excess = total_species_moles * pool_total * h_ex
+        activities[pool_indices] *= np.exp(
+            pool_mu / (_R_J_MOL_K * temperature_K)
+        )
+    else:
+        mg_index, si_index = (parent_index[name] for name in block.free_pool)
+        n_mgo = float(result.parent_x_star[mg_index])
+        n_sio2 = float(result.parent_x_star[si_index])
+        if n_mgo <= 0.0 or n_sio2 <= 0.0:
+            return result
+
+        from openimcc.kernel import _mqm_free_pool_state
+        from openimcc.mqm_mgo_sio2 import _mixing_enthalpy_j_mol
+
+        g_ex, mu_mgo, mu_sio2, _gpp, y_sio2 = _mqm_free_pool_state(
+            n_mgo, n_sio2, temperature_K
+        )
+        free_pool_moles = total_species_moles * (n_mgo + n_sio2)
+        # Wu's minimized pair Gibbs includes an ideal entropy baseline; the
+        # model already has it in D066. Subtracting it leaves the pair excess.
+        gibbs_excess = free_pool_moles * g_ex
+        enthalpy_excess = free_pool_moles * _mixing_enthalpy_j_mol(
+            y_sio2, temperature_K
+        )
+        activities[mg_index] *= math.exp(
+            mu_mgo / (_R_J_MOL_K * temperature_K)
+        )
+        activities[si_index] *= math.exp(
+            mu_sio2 / (_R_J_MOL_K * temperature_K)
+        )
     gamma = np.divide(
         activities,
         result.parent_x,
@@ -1995,12 +2266,12 @@ def load_datapack(path: str | Path | None = None) -> ImccLoadedDatapack:
     has_excess_gibbs = "excess_gibbs" in data
     has_mqm_candidate = "mqm_candidate" in data
     if has_mqm_candidate and (
-        model_id != _D066_MODEL_ID or version != _MQM_CANDIDATE_VERSION
+        model_id != _D066_MODEL_ID or version not in _MQM_CANDIDATE_VERSIONS
     ):
         raise ImccMalformedDatapackError(
             "mqm_candidate is permitted only on the mqm-candidate pack identity"
         )
-    if version == _MQM_CANDIDATE_VERSION and not has_mqm_candidate:
+    if version in _MQM_CANDIDATE_VERSIONS and not has_mqm_candidate:
         raise ImccMalformedDatapackError(
             "the mqm-candidate pack identity requires an mqm_candidate section"
         )
@@ -2009,7 +2280,7 @@ def load_datapack(path: str | Path | None = None) -> ImccLoadedDatapack:
             "mqm_candidate cannot be combined with excess_gibbs or sp_extension"
         )
     mqm_candidate = (
-        _parse_mqm_candidate(data["mqm_candidate"])
+        _parse_mqm_candidate(data["mqm_candidate"], version)
         if has_mqm_candidate else None
     )
     if has_excess_gibbs and model_id != _EXCESS_GIBBS_MODEL_ID:
@@ -2086,6 +2357,8 @@ def load_datapack(path: str | Path | None = None) -> ImccLoadedDatapack:
                 if row.get("active", True) is False
             }
             required_inactive = {"Mg2SiO4", "MgSiO3"}
+            if version == _MQM_CANDIDATE_V2_VERSION:
+                required_inactive.update({"CaSiO3", "Ca2SiO4", "Fe2SiO4"})
             if (
                 not isinstance(data.get("candidate_provenance"), dict)
                 or not data["candidate_provenance"]
@@ -3122,11 +3395,23 @@ def evaluate(
 
     if (
         kernel_pack.mqm_candidate is not None
-        and _effectively_binary_pair_moles(
-            parent_oxides, vector, "MgO", "SiO2"
-        ) is None
+        and (
+            (
+                not _effectively_within_parent_set_moles(
+                    parent_oxides,
+                    vector,
+                    kernel_pack.mqm_candidate.free_pool,
+                )
+            )
+            if kernel_pack.mqm_candidate.pair_parameters
+            else _effectively_binary_pair_moles(
+                parent_oxides, vector, "MgO", "SiO2"
+            ) is None
+        )
     ):
-        raise ImccMQMCandidateOutOfScopeError()
+        raise ImccMQMCandidateOutOfScopeError(
+            kernel_pack.mqm_candidate.free_pool
+        )
 
     species_pair_W = None
     try:

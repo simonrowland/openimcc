@@ -491,7 +491,10 @@ _SR_CANDIDATE_FILES = (
 _P2O5_CANDIDATE_FILE = "imcc-sf04-d066-p2o5-candidate-v1.json"
 _SILICATE_CANDIDATE_FILE = "imcc-sf04-d066-silicate-candidate-v2.json"
 _MGSIO_CANDIDATE_FILE = "imcc-sf04-d066-mgsio-candidate-v1.json"
-_MQM_CANDIDATE_FILE = "imcc-sf04-d066-mqm-candidate-v1.json"
+_MQM_CANDIDATE_FILES = (
+    "imcc-sf04-d066-mqm-candidate-v1.json",
+    "imcc-sf04-d066-mqm-candidate-v2.json",
+)
 _CAO_ALUMINATE_CANDIDATE_FILE = "imcc-sf04-d066-cao-aluminate-candidate-v1.json"
 _ALLIBERT_1981 = (
     "Allibert et al. (1981), CaO–Al2O3 liquid activities; "
@@ -1549,7 +1552,7 @@ def _mqm_candidate_artifact(
         default_pack["rows"], candidate_rows, strict=True
     ):
         complex_name = base_row["complex"]
-        if complex_name in {"Mg2SiO4", "MgSiO3"}:
+        if complex_name in inactive_reasons:
             expected = dict(base_row)
             expected["active"] = False
             expected["inactive_reason"] = inactive_reasons[complex_name]
@@ -1584,8 +1587,42 @@ def _mqm_candidate_artifact(
         parent_standards=parent_standards,
         parent_unmapped=parent_unmapped,
     )
+    if "binary_parameters" in pack["mqm_candidate"]:
+        inherited_unmapped = []
+        for row in artifact["rows"]:
+            for source in row["sources"]:
+                work_id = source.get("work_id")
+                if isinstance(work_id, str) and work_id.startswith("kems-"):
+                    source["work_id"] = None
+                    inherited_unmapped.append({
+                        "row": row["id"],
+                        "citation": source["citation"],
+                        "reason": (
+                            "This unchanged D066 v4 source mapping is recorded "
+                            "in the default pack ancestry artifact."
+                        ),
+                        "role": source["role"],
+                    })
+        artifact["unmapped"].extend(inherited_unmapped)
+        artifact["work_ids"] = sorted({
+            source["work_id"]
+            for row in artifact["rows"]
+            for source in row["sources"]
+            if source.get("work_id") is not None
+        } | {
+            source["work_id"]
+            for standard in artifact["parent_standards"]
+            for source in standard["sources"]
+            if source.get("work_id") is not None
+        })
+        unmapped_row_ids = {item["row"] for item in artifact["unmapped"]}
+        artifact["complete"] = not artifact["unmapped"]
+        artifact["counts"]["unmapped_citations"] = len(artifact["unmapped"])
+        artifact["counts"]["rows_with_unmapped"] = sum(
+            row["id"] in unmapped_row_ids for row in artifact["rows"]
+        )
     block = pack["mqm_candidate"]
-    artifact["model_terms"] = [{
+    model_term = {
         "id": "mqm_candidate",
         "model": block["model"],
         "parameters": [
@@ -1609,7 +1646,21 @@ def _mqm_candidate_artifact(
             },
         ],
         "refit": False,
-    }]
+    }
+    if "binary_parameters" in block:
+        model_term["parameters"].append({
+            "parameter": "binary_parameters",
+            "values": block["binary_parameters"],
+            "role": "published",
+            "citation": block["citation"],
+        })
+        model_term["source_provenance"] = block["parameter_provenance"]
+        model_term["model_basis_provenance"] = block[
+            "model_basis_provenance"
+        ]
+        model_term["interpolation"] = block["interpolation"]
+        model_term["ternary_limit"] = block["ternary_limit"]
+    artifact["model_terms"] = [model_term]
     return artifact
 
 
@@ -2556,20 +2607,19 @@ def build() -> dict[str, Any]:
             default_melt_artifact=melt_artifact,
         )
     )
-    mqm_path = DATA / "packs" / _MQM_CANDIDATE_FILE
-    mqm_runtime_digest = load_datapack(mqm_path).binding_digest
-    if not mqm_runtime_digest:
-        raise ValueError(
-            f"MQM candidate {_MQM_CANDIDATE_FILE} has no runtime digest"
+    for filename in _MQM_CANDIDATE_FILES:
+        mqm_path = DATA / "packs" / filename
+        mqm_runtime_digest = load_datapack(mqm_path).binding_digest
+        if not mqm_runtime_digest:
+            raise ValueError(f"MQM candidate {filename} has no runtime digest")
+        artifacts.append(
+            _mqm_candidate_artifact(
+                path=mqm_path,
+                runtime_digest=mqm_runtime_digest,
+                mapper=mapper,
+                default_melt_artifact=melt_artifact,
+            )
         )
-    artifacts.append(
-        _mqm_candidate_artifact(
-            path=mqm_path,
-            runtime_digest=mqm_runtime_digest,
-            mapper=mapper,
-            default_melt_artifact=melt_artifact,
-        )
-    )
     referenced_work_ids = {
         work_id for artifact in artifacts for work_id in artifact["work_ids"]
     }

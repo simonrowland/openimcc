@@ -148,7 +148,32 @@
       "model": "Opt-in fixed Wu 1993 MgO\u2013SiO2 free-pool MQM candidate; Mg2SiO4 and MgSiO3 are inactive; not the default.",
       "n_rows": 38,
       "n_screened_not_activated": 0,
-      "not_default_reason": "Opt-in fixed-parameter Wu MQM candidate retained for explicit evaluation; default D066 remains unchanged.",
+      "not_default_reason": "Immutable binary-only MQM candidate superseded by the four-oxide v2 candidate.",
+      "provenance_classes": {
+        "authority_by_publication": 28,
+        "janaf_direct_liquid": 9,
+        "partial_non_janaf_direct_liquid": 1
+      },
+      "provenance_split": {
+        "authority_by_publication": 28,
+        "janaf_direct_liquid": 9,
+        "note": "9 JANAF rows (pack rows 1-6, 24, 25, 31) double as consistency checks per spec section 4, with the JANAF-table range caveat recorded per row. The 1 partial is row 35 (KAlO2): direct liquid compilation from Glushko/Gurvich cited by FC87 Appendix 1, not JANAF; exact modern table row needs acquisition.",
+        "partial_non_janaf_direct_liquid": 1
+      },
+      "role": "historical",
+      "sha256": "5e9b77fad905643983d82b020a67a408eaa2201c2565ca4d62423268a3ef47c7",
+      "superseded_by": "imcc-sf04-d066-mqm-candidate-v2.json"
+    },
+    {
+      "bytes": 106645,
+      "datapack_version": "1.0.0-d066-mqm-candidate-v2",
+      "family": "melt-mqm-candidate",
+      "file": "imcc-sf04-d066-mqm-candidate-v2.json",
+      "kind": "melt",
+      "model": "Opt-in fixed Wu 1993 CaO\u2013MgO\u2013FeO\u2013SiO2 free-pool MQM candidate; simple binary silicate associations are inactive; not the default.",
+      "n_rows": 38,
+      "n_screened_not_activated": 0,
+      "not_default_reason": "Opt-in fixed-parameter CaO\u2013MgO\u2013FeO\u2013SiO2 MQM candidate; the default D066 outputs remain unchanged.",
       "provenance_classes": {
         "authority_by_publication": 28,
         "janaf_direct_liquid": 9,
@@ -161,7 +186,7 @@
         "partial_non_janaf_direct_liquid": 1
       },
       "role": "opt-in",
-      "sha256": "5e9b77fad905643983d82b020a67a408eaa2201c2565ca4d62423268a3ef47c7"
+      "sha256": "a45ea43d3fec6ee0fc6a5468288318bbcbaf1561b07d760c32dd425aa61745ab"
     },
     {
       "bytes": 106038,

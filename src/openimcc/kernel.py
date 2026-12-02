@@ -24,7 +24,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Callable, Mapping, NoReturn, Sequence
 
 import numpy as np
-from scipy.optimize import least_squares
+from scipy.optimize import least_squares, minimize
 
 from openimcc._constants import R_J_MOL_K as _R_J_MOL_K
 from openimcc.receipt import CalculationReceipt
@@ -174,18 +174,27 @@ class ImccMQMCandidateNonconvexError(ImccRefusal):
 
 
 class ImccMQMCandidateOutOfScopeError(ImccRefusal):
-    """Raised when an MQM candidate is used outside its binary validation."""
+    """Raised when an MQM candidate is used outside its declared scope."""
 
     code = "imcc_mqm_candidate_binary_only"
 
-    def __init__(self) -> None:
-        super().__init__(
-            "mqm-candidate MgO-SiO2 block applies only to effectively binary "
-            "melts: MgO and SiO2 must both be positive, together make up at "
-            "least 0.98 of total parent moles, and every other parent must "
-            "be below 0.01 of total parent moles; multicomponent melts need "
-            "a multicomponent extension"
-        )
+    def __init__(self, free_pool: Sequence[str] = ("MgO", "SiO2")) -> None:
+        if tuple(free_pool) == ("MgO", "SiO2"):
+            message = (
+                "mqm-candidate MgO-SiO2 block applies only to effectively "
+                "binary melts: MgO and SiO2 must both be positive, together "
+                "make up at least 0.98 of total parent moles, and every "
+                "other parent must be below 0.01 of total parent moles; "
+                "multicomponent melts need a multicomponent extension"
+            )
+        else:
+            names = ", ".join(str(name) for name in free_pool)
+            message = (
+                f"mqm-candidate {names} block applies only to feeds whose "
+                "listed parents make up at least 0.98 of total parent moles "
+                "and every other parent is below 0.01 of total parent moles"
+            )
+        super().__init__(message)
 
 
 class ImccMQMCandidateKernelRequiresAdapterError(ImccRefusal):
@@ -226,16 +235,29 @@ class _ImccDatapackIdentity:
 
 
 @dataclass(frozen=True)
+class MqmCandidatePairParameter:
+    """One published Wu binary pair used by the multicomponent Toop rule."""
+
+    first_oxide: str
+    second_oxide: str
+    expansion: str
+    expansion_oxide: str | None
+    omega_coefficients_J_mol: tuple[tuple[int, float], ...]
+    eta_coefficients_J_mol_K: tuple[tuple[int, float], ...]
+
+
+@dataclass(frozen=True)
 class MqmCandidateBlock:
     """Fixed Wu 1993 free-pool subsystem declared by an opt-in melt pack."""
 
-    free_pool: tuple[str, str]
-    coordination_numbers: tuple[float, float]
+    free_pool: tuple[str, ...]
+    coordination_numbers: tuple[float, ...]
     omega_coefficients_J_mol: tuple[float, float, float]
     eta_coefficients_J_mol_K: tuple[float, float]
     T_range_K: tuple[float, float]
     source_citation: str
-    replaced_reactions: tuple[str, str]
+    replaced_reactions: tuple[str, ...]
+    pair_parameters: tuple[MqmCandidatePairParameter, ...] = ()
 
 
 def _untrusted_datapack_identity() -> _ImccDatapackIdentity:
@@ -1107,14 +1129,415 @@ def _mqm_free_pool_state(
     return g, mu_mgo, mu_sio2, gpp, y
 
 
+def _mqm_candidate_pair_value(
+    parameter: MqmCandidatePairParameter,
+    equivalent_fractions: np.ndarray,
+    block: MqmCandidateBlock,
+    temperature_K: float,
+) -> tuple[float, float, np.ndarray]:
+    """Evaluate Δg=ω−ηT and its equivalent-fraction gradient in J/mol."""
+    name_index = {name: index for index, name in enumerate(block.free_pool)}
+    derivative = np.zeros(len(block.free_pool), dtype=float)
+    if parameter.expansion == "Y_component":
+        assert parameter.expansion_oxide is not None
+        component = name_index[parameter.expansion_oxide]
+        variable = float(equivalent_fractions[component])
+        derivative[component] = 1.0
+    elif parameter.expansion == "pair_fraction":
+        assert parameter.expansion_oxide is not None
+        component = name_index[parameter.expansion_oxide]
+        first = name_index[parameter.first_oxide]
+        second = name_index[parameter.second_oxide]
+        denominator = float(
+            equivalent_fractions[first] + equivalent_fractions[second]
+        )
+        if denominator <= 0.0:
+            raise ArithmeticError("MQM pair expansion has an empty pair basis")
+        variable = float(equivalent_fractions[component]) / denominator
+        if component == first:
+            derivative[first] = float(equivalent_fractions[second]) / denominator**2
+            derivative[second] = -float(equivalent_fractions[first]) / denominator**2
+        else:
+            derivative[second] = float(equivalent_fractions[first]) / denominator**2
+            derivative[first] = -float(equivalent_fractions[second]) / denominator**2
+    elif parameter.expansion == "constant":
+        variable = 0.0
+    else:
+        raise AssertionError(f"unknown MQM expansion {parameter.expansion!r}")
+
+    omega = math.fsum(
+        coefficient * variable**power
+        for power, coefficient in parameter.omega_coefficients_J_mol
+    )
+    eta = math.fsum(
+        coefficient * variable**power
+        for power, coefficient in parameter.eta_coefficients_J_mol_K
+    )
+    domega = math.fsum(
+        power * coefficient * variable ** (power - 1)
+        for power, coefficient in parameter.omega_coefficients_J_mol
+        if power > 0
+    )
+    deta = math.fsum(
+        power * coefficient * variable ** (power - 1)
+        for power, coefficient in parameter.eta_coefficients_J_mol_K
+        if power > 0
+    )
+    delta_g = omega - eta * temperature_K
+    derivative *= domega - deta * temperature_K
+    return delta_g, omega, derivative
+
+
+def _mqm_solve_multicomponent_pair_fractions(
+    equivalent_fractions: np.ndarray,
+    delta_g: np.ndarray,
+    temperature_K: float,
+) -> np.ndarray:
+    """Solve all pair mass balances from positive homopair fractions."""
+    component_count = equivalent_fractions.size
+    if component_count == 1:
+        return np.ones((1, 1), dtype=float)
+    rt = _R_J_MOL_K * temperature_K
+    log_association = np.clip(-delta_g / (2.0 * rt), -650.0, 650.0)
+    association = np.exp(log_association)
+    np.fill_diagonal(association, 0.0)
+    log_u = 0.5 * (
+        np.log(equivalent_fractions)
+        - np.log1p(np.sum(association, axis=1))
+    )
+
+    def balances(value: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        u = np.exp(np.clip(value, -350.0, 350.0))
+        cross = association * np.outer(u, u)
+        calculated = u * u + np.sum(cross, axis=1)
+        jacobian = cross.copy()
+        np.fill_diagonal(
+            jacobian,
+            2.0 * u * u + np.sum(cross, axis=1),
+        )
+        residual = np.log(calculated) - np.log(equivalent_fractions)
+        jacobian /= calculated[:, None]
+        return residual, jacobian, u
+
+    for _ in range(100):
+        residual, jacobian, u = balances(log_u)
+        norm = float(np.max(np.abs(residual)))
+        if norm <= 2.0e-14:
+            break
+        try:
+            step = np.linalg.solve(jacobian, residual)
+        except np.linalg.LinAlgError:
+            step, *_ = np.linalg.lstsq(jacobian, residual, rcond=None)
+        accepted = False
+        damping = 1.0
+        while damping >= 2.0**-24:
+            trial = log_u - damping * step
+            trial_residual, _trial_jacobian, _trial_u = balances(trial)
+            if float(np.max(np.abs(trial_residual))) < norm:
+                log_u = trial
+                accepted = True
+                break
+            damping *= 0.5
+        if not accepted:
+            if norm <= 1.0e-11:
+                break
+            raise ArithmeticError("MQM pair-fraction balance did not descend")
+    else:
+        raise ArithmeticError("MQM pair-fraction balance did not converge")
+
+    residual, _jacobian, u = balances(log_u)
+    if float(np.max(np.abs(residual))) > 1.0e-10:
+        raise ArithmeticError("MQM pair-fraction balance did not converge")
+    cross = association * np.outer(u, u)
+    pairs = 2.0 * cross
+    np.fill_diagonal(pairs, u * u)
+    return pairs
+
+
+def _mqm_multicomponent_pool_core(
+    pool_moles: np.ndarray,
+    temperature_K: float,
+    block: MqmCandidateBlock,
+    *,
+    insertion_potentials: bool = True,
+) -> tuple[float, np.ndarray, np.ndarray, np.ndarray, float]:
+    """Return ``gE, μE, Y, p_ij, hE`` for the Toop-interpolated free pool.
+
+    For free-oxide amounts n_i and coordination numbers z_i, equivalent
+    fractions are Y_i=z_i*n_i/sum(z*n). The normalized pair fractions obey
+    sum(p_ij)=1 and Y_i=p_ii+1/2*sum(j!=i,p_ij). Pair equilibrium for the
+    exchange reaction (i-i)+(j-j)=2(i-j) is
+    p_ij^2/(4*p_ii*p_jj)=exp(-Δg_ij/(R*T)); p_ii=u_i^2 and
+    p_ij=2*exp(-Δg_ij/(2*R*T))*u_i*u_j solve that relation together with the
+    component balances.
+
+    The minimized pair excess per mole of oxide formula units is
+    (sum(z*n)/(2*sum(n))) * [R*T*sum(i<=j,p_ij*ln(p_ij/((2-δ_ij)*Y_i*Y_j)))
+    + 1/2*sum(i<j,p_ij*Δg_ij)]. The logarithm arguments are dimensionless;
+    Δg and R*T are J/mol of pair exchange, so gE and its partial potentials
+    are J/mol oxide. Wu's Toop rule evaluates every silica-basic binary
+    ω(Y_SiO2),η(Y_SiO2) at the full-pool Y_SiO2. For a basic-basic pair it
+    evaluates that binary at Y_first/(Y_first+Y_second). This uses the
+    published pair coefficients only and adds no fitted ternary term.
+
+    In a two-oxide limit, the pair balances reduce to Wu's binary q equation
+    with p_ij=2q, p_ii=Y_i-q and p_jj=Y_j-q; the expression above is then the
+    published binary pair Gibbs expression. The MgO–SiO2 limit calls its
+    original evaluator directly, preserving that implementation exactly.
+    """
+    oxide_count = len(block.free_pool)
+    moles = np.asarray(pool_moles, dtype=float)
+    if moles.shape != (oxide_count,) or np.any(moles < 0.0):
+        raise ValueError("MQM free-pool moles must be a nonnegative pool vector")
+    total_moles = float(np.sum(moles))
+    mu = np.zeros(oxide_count, dtype=float)
+    equivalent = np.zeros(oxide_count, dtype=float)
+    pair_fractions = np.zeros((oxide_count, oxide_count), dtype=float)
+    if total_moles <= 0.0:
+        return 0.0, mu, equivalent, pair_fractions, 0.0
+
+    coordination = np.asarray(block.coordination_numbers, dtype=float)
+    pair_basis = float(np.dot(coordination, moles))
+    active = np.flatnonzero(moles > 0.0)
+    equivalent = coordination * moles / pair_basis
+    if active.size == 1:
+        pair_fractions[active[0], active[0]] = 1.0
+        if insertion_potentials:
+            for index in range(oxide_count):
+                if index == active[0]:
+                    continue
+                step = total_moles * 1.0e-6
+                perturbed = moles.copy()
+                perturbed[index] = step
+                perturbed_g, *_ = _mqm_multicomponent_pool_core(
+                    perturbed,
+                    temperature_K,
+                    block,
+                    insertion_potentials=False,
+                )
+                mu[index] = (
+                    (total_moles + step) * perturbed_g
+                ) / step
+        return 0.0, mu, equivalent, pair_fractions, 0.0
+
+    active_names = tuple(block.free_pool[index] for index in active)
+    active_y = equivalent[active]
+    interaction_by_pair = {
+        frozenset((parameter.first_oxide, parameter.second_oxide)): parameter
+        for parameter in block.pair_parameters
+    }
+    delta = np.zeros((active.size, active.size), dtype=float)
+    omega = np.zeros_like(delta)
+    delta_gradient: dict[tuple[int, int], np.ndarray] = {}
+    for local_i, name_i in enumerate(active_names):
+        for local_j in range(local_i + 1, active.size):
+            name_j = active_names[local_j]
+            parameter = interaction_by_pair[frozenset((name_i, name_j))]
+            pair_delta, pair_omega, pair_gradient = _mqm_candidate_pair_value(
+                parameter, equivalent, block, temperature_K
+            )
+            delta[local_i, local_j] = pair_delta
+            delta[local_j, local_i] = pair_delta
+            omega[local_i, local_j] = pair_omega
+            omega[local_j, local_i] = pair_omega
+            delta_gradient[(local_i, local_j)] = pair_gradient
+
+    active_pairs = _mqm_solve_multicomponent_pair_fractions(
+        active_y, delta, temperature_K
+    )
+    for local_i, global_i in enumerate(active):
+        for local_j, global_j in enumerate(active):
+            pair_fractions[global_i, global_j] = active_pairs[local_i, local_j]
+
+    pair_entropy_terms = []
+    for local_i, global_i in enumerate(active):
+        pair = float(active_pairs[local_i, local_i])
+        y_i = float(active_y[local_i])
+        pair_entropy_terms.append(pair * math.log(pair / (y_i * y_i)))
+        for local_j in range(local_i + 1, active.size):
+            pair = float(active_pairs[local_i, local_j])
+            y_j = float(active_y[local_j])
+            pair_entropy_terms.append(
+                pair * math.log(pair / (2.0 * y_i * y_j))
+            )
+    pair_entropy = math.fsum(pair_entropy_terms)
+    pair_interaction = math.fsum(
+        float(active_pairs[i, j]) * float(delta[i, j]) / 2.0
+        for i in range(active.size)
+        for j in range(i + 1, active.size)
+    )
+    pair_objective = (
+        _R_J_MOL_K * temperature_K * pair_entropy + pair_interaction
+    )
+    pair_count_per_formula_mole = pair_basis / (2.0 * total_moles)
+    g_excess = pair_count_per_formula_mole * pair_objective
+
+    # At pair equilibrium the envelope theorem removes dp_ij/dY_k. The
+    # derivative of the minimized pair objective is RT*ln(p_ii/Y_i²), up to
+    # a common constant that cancels on the equivalent-fraction simplex,
+    # plus the explicit derivative of each Toop-interpolated Δg_ij/2 term.
+    objective_gradient = np.zeros(oxide_count, dtype=float)
+    for local_i, global_i in enumerate(active):
+        diagonal_pair = float(active_pairs[local_i, local_i])
+        y_i = float(active_y[local_i])
+        objective_gradient[global_i] = (
+            _R_J_MOL_K * temperature_K
+            * math.log(diagonal_pair / (y_i * y_i))
+        )
+        for local_j in range(local_i + 1, active.size):
+            global_j = active[local_j]
+            pair = float(active_pairs[local_i, local_j])
+            gradient = delta_gradient[(local_i, local_j)]
+            objective_gradient += 0.5 * pair * gradient
+    simplex_projection = float(np.dot(equivalent, objective_gradient))
+    for global_i in active:
+        mu[global_i] = (
+            coordination[global_i]
+            * 0.5
+            * (
+                pair_objective
+                + objective_gradient[global_i]
+                - simplex_projection
+            )
+        )
+
+    omega_pair_term = math.fsum(
+        float(active_pairs[i, j]) * float(omega[i, j]) / 2.0
+        for i in range(active.size)
+        for j in range(i + 1, active.size)
+    )
+    enthalpy_excess = pair_count_per_formula_mole * omega_pair_term
+    if insertion_potentials:
+        base_extensive = total_moles * g_excess
+        for index in range(oxide_count):
+            if moles[index] > 0.0:
+                continue
+            step = total_moles * 1.0e-6
+            perturbed = moles.copy()
+            perturbed[index] = step
+            perturbed_g, *_ = _mqm_multicomponent_pool_core(
+                perturbed,
+                temperature_K,
+                block,
+                insertion_potentials=False,
+            )
+            mu[index] = (
+                (total_moles + step) * perturbed_g - base_extensive
+            ) / step
+    return g_excess, mu, equivalent, pair_fractions, enthalpy_excess
+
+
+def _mqm_multicomponent_pool_state(
+    pool_moles: np.ndarray,
+    temperature_K: float,
+    block: MqmCandidateBlock,
+    *,
+    with_hessian: bool = True,
+) -> tuple[float, np.ndarray, np.ndarray, np.ndarray, float]:
+    """Return excess G, μ, Hessian, equivalent fractions, and excess H."""
+    moles = np.asarray(pool_moles, dtype=float)
+    count = len(block.free_pool)
+    hessian = np.zeros((count, count), dtype=float)
+    mu = np.zeros(count, dtype=float)
+    active_names = {
+        block.free_pool[index]
+        for index in np.flatnonzero(moles > 0.0)
+    }
+    # The original binary helper remains the exact MgO–SiO2 implementation.
+    # This makes that published sub-binary byte-for-byte behavior unchanged.
+    if active_names <= {"MgO", "SiO2"}:
+        name_index = {name: index for index, name in enumerate(block.free_pool)}
+        n_mgo = float(moles[name_index["MgO"]])
+        n_sio2 = float(moles[name_index["SiO2"]])
+        g, mu_mgo, mu_sio2, gpp, y = _mqm_free_pool_state(
+            n_mgo, n_sio2, temperature_K
+        )
+        mu[name_index["MgO"]] = mu_mgo
+        mu[name_index["SiO2"]] = mu_sio2
+        total = n_mgo + n_sio2
+        if (
+            with_hessian and total > 0.0
+            and n_mgo > 0.0 and n_sio2 > 0.0
+        ):
+            mg_index, si_index = name_index["MgO"], name_index["SiO2"]
+            x_mgo = 1.0 - y
+            hessian[mg_index, mg_index] = gpp * y * y / total
+            hessian[mg_index, si_index] = -gpp * y * x_mgo / total
+            hessian[si_index, mg_index] = hessian[mg_index, si_index]
+            hessian[si_index, si_index] = gpp * x_mgo * x_mgo / total
+        equivalent = np.zeros(count, dtype=float)
+        pair_fractions = np.zeros((count, count), dtype=float)
+        if total > 0.0:
+            z = np.asarray(block.coordination_numbers, dtype=float)
+            equivalent = z * moles / float(np.dot(z, moles))
+        enthalpy = 0.0
+        if total > 0.0:
+            from openimcc.mqm_mgo_sio2 import _mixing_enthalpy_j_mol
+            enthalpy = _mixing_enthalpy_j_mol(y, temperature_K)
+        return g, mu, hessian, equivalent, enthalpy
+
+    g, mu, equivalent, _pairs, enthalpy = _mqm_multicomponent_pool_core(
+        moles, temperature_K, block
+    )
+    if not with_hessian:
+        return g, mu, hessian, equivalent, enthalpy
+
+    total = float(np.sum(moles))
+    for column in np.flatnonzero(moles > 0.0):
+        step = min(total * 1.0e-4, float(moles[column]) * 0.25)
+        if step <= 0.0:
+            continue
+        plus = moles.copy()
+        minus = moles.copy()
+        plus[column] += step
+        minus[column] -= step
+        _g_plus, mu_plus, _y_plus, _p_plus, _h_plus = (
+            _mqm_multicomponent_pool_core(
+                plus, temperature_K, block, insertion_potentials=False
+            )
+        )
+        _g_minus, mu_minus, _y_minus, _p_minus, _h_minus = (
+            _mqm_multicomponent_pool_core(
+                minus, temperature_K, block, insertion_potentials=False
+            )
+        )
+        hessian[:, column] = (mu_plus - mu_minus) / (2.0 * step)
+    hessian = 0.5 * (hessian + hessian.T)
+    return g, mu, hessian, equivalent, enthalpy
+
+
 def _mqm_candidate_excess_hessian(
     species_x: np.ndarray,
     temperature_K: float,
     parent_names: Sequence[str],
     mqm_strength: float = 1.0,
+    mqm_candidate: MqmCandidateBlock | None = None,
 ) -> tuple[np.ndarray, float, float]:
     """Return the full-species Gibbs Hessian and free-pool excess state."""
     hessian = np.zeros((species_x.size, species_x.size), dtype=float)
+    if mqm_candidate is not None and mqm_candidate.pair_parameters:
+        pool_parent_indices: list[int] = []
+        pool_parameter_indices: list[int] = []
+        pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
+        for pool_index, name in enumerate(mqm_candidate.free_pool):
+            if name not in parent_names:
+                continue
+            parent_index = parent_names.index(name)
+            pool_parent_indices.append(parent_index)
+            pool_parameter_indices.append(pool_index)
+            pool_moles[pool_index] = species_x[parent_index]
+        g, _mu, pool_hessian, equivalent, _enthalpy = (
+            _mqm_multicomponent_pool_state(
+                pool_moles, temperature_K, mqm_candidate
+            )
+        )
+        hessian[np.ix_(pool_parent_indices, pool_parent_indices)] = (
+            pool_hessian[
+                np.ix_(pool_parameter_indices, pool_parameter_indices)
+            ] * mqm_strength
+        )
+        si_index = mqm_candidate.free_pool.index("SiO2")
+        return hessian, g * mqm_strength, float(equivalent[si_index])
     mg_index = parent_names.index("MgO") if "MgO" in parent_names else None
     si_index = parent_names.index("SiO2") if "SiO2" in parent_names else None
     if mg_index is None or si_index is None:
@@ -1142,6 +1565,7 @@ def _mqm_candidate_gibbs_j_mol(
     S: np.ndarray,
     temperature_K: float,
     parent_names: Sequence[str],
+    mqm_candidate: MqmCandidateBlock | None = None,
 ) -> float:
     """Return the MQM candidate Gibbs energy per mole of feed oxides.
 
@@ -1166,7 +1590,21 @@ def _mqm_candidate_gibbs_j_mol(
         return float("inf")
 
     excess_per_species_mole = 0.0
-    if "MgO" in parent_names and "SiO2" in parent_names:
+    if mqm_candidate is not None and mqm_candidate.pair_parameters:
+        pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
+        for pool_index, oxide in enumerate(mqm_candidate.free_pool):
+            if oxide in parent_names:
+                pool_moles[pool_index] = species_x[parent_names.index(oxide)]
+        g_excess, _mu, _hessian, _equivalent, _enthalpy = (
+            _mqm_multicomponent_pool_state(
+                pool_moles,
+                temperature_K,
+                mqm_candidate,
+                with_hessian=False,
+            )
+        )
+        excess_per_species_mole = float(np.sum(pool_moles)) * g_excess
+    elif "MgO" in parent_names and "SiO2" in parent_names:
         mg_index = parent_names.index("MgO")
         si_index = parent_names.index("SiO2")
         n_mgo = float(species_x[mg_index])
@@ -1199,6 +1637,84 @@ def _minimum_gibbs_stable_mqm_root(
     return min(stable_roots, key=gibbs_energy)
 
 
+def _mqm_candidate_pool_tangent_plane_distance(
+    pool_moles: np.ndarray,
+    temperature_K: float,
+    block: MqmCandidateBlock,
+) -> float:
+    """Return the lowest multicomponent free-pool tangent-plane distance.
+
+    The minimization covers the active oxide simplex and starts from the
+    current pool, its vertices, its center, and all edge midpoints. SLSQP is
+    used only after a speciation root converges, never inside the mass-action
+    residual. The measured quantity and tolerance are both J/mol oxide.
+    """
+    amounts = np.asarray(pool_moles, dtype=float)
+    total = float(np.sum(amounts))
+    active = np.flatnonzero(amounts > 0.0)
+    if total <= 0.0 or active.size < 2:
+        return 0.0
+    current = amounts[active] / total
+    pool_state = _mqm_multicomponent_pool_state(
+        amounts, temperature_K, block, with_hessian=False
+    )
+    mu_excess = pool_state[1][active]
+    rt = _R_J_MOL_K * temperature_K
+    mu_reference = rt * np.log(current) + mu_excess
+
+    def gibbs_mix(composition: np.ndarray) -> float:
+        full = np.zeros(len(block.free_pool), dtype=float)
+        full[active] = composition
+        g_excess, *_ = _mqm_multicomponent_pool_core(
+            full, temperature_K, block, insertion_potentials=False
+        )
+        ideal = math.fsum(
+            float(value) * math.log(float(value))
+            for value in composition if value > 0.0
+        )
+        return rt * ideal + g_excess
+
+    baseline = gibbs_mix(current) - float(np.dot(mu_reference, current))
+
+    def tangent_plane(composition: np.ndarray) -> float:
+        values = np.asarray(composition, dtype=float)
+        if np.any(values < -1.0e-10):
+            return float("inf")
+        values = np.maximum(values, 0.0)
+        subtotal = float(np.sum(values))
+        if subtotal <= 0.0:
+            return float("inf")
+        values /= subtotal
+        return (
+            gibbs_mix(values)
+            - float(np.dot(mu_reference, values))
+            - baseline
+        )
+
+    count = active.size
+    starts = [current, np.full(count, 1.0 / count)]
+    starts.extend(np.eye(count, dtype=float))
+    for first in range(count):
+        for second in range(first + 1, count):
+            midpoint = np.zeros(count, dtype=float)
+            midpoint[first] = midpoint[second] = 0.5
+            starts.append(midpoint)
+    minima = [tangent_plane(start) for start in starts]
+    constraints = ({"type": "eq", "fun": lambda value: float(np.sum(value) - 1.0)},)
+    for start in starts:
+        result = minimize(
+            tangent_plane,
+            start,
+            method="SLSQP",
+            bounds=[(0.0, 1.0)] * count,
+            constraints=constraints,
+            options={"ftol": 1.0e-9, "maxiter": 100},
+        )
+        if math.isfinite(float(result.fun)):
+            minima.append(float(result.fun))
+    return min(minima)
+
+
 def _mqm_candidate_residual_jacobian(
     z: np.ndarray,
     x_target: np.ndarray,
@@ -1208,6 +1724,7 @@ def _mqm_candidate_residual_jacobian(
     temperature_K: float,
     parent_names: Sequence[str],
     mqm_strength: float = 1.0,
+    mqm_candidate: MqmCandidateBlock | None = None,
 ) -> tuple[np.ndarray, np.ndarray, float, np.ndarray]:
     """Evaluate balances and mass action with the separate Wu Gibbs block."""
     n_parent = x_target.size
@@ -1218,10 +1735,29 @@ def _mqm_candidate_residual_jacobian(
     complex_x = np.exp(complex_log)
     species_x = np.concatenate((parent_x, complex_x))
     hessian, _g, _y = _mqm_candidate_excess_hessian(
-        species_x, temperature_K, parent_names, mqm_strength
+        species_x,
+        temperature_K,
+        parent_names,
+        mqm_strength,
+        mqm_candidate,
     )
     chemical_potential = np.zeros(species_x.size, dtype=float)
-    if "MgO" in parent_names and "SiO2" in parent_names:
+    if mqm_candidate is not None and mqm_candidate.pair_parameters:
+        pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
+        for pool_index, oxide in enumerate(mqm_candidate.free_pool):
+            if oxide in parent_names:
+                pool_moles[pool_index] = parent_x[parent_names.index(oxide)]
+        _g, pool_mu, _pool_hessian, _equivalent, _enthalpy = (
+            _mqm_multicomponent_pool_state(
+                pool_moles, temperature_K, mqm_candidate
+            )
+        )
+        for pool_index, oxide in enumerate(mqm_candidate.free_pool):
+            if oxide in parent_names:
+                chemical_potential[parent_names.index(oxide)] = (
+                    mqm_strength * pool_mu[pool_index]
+                )
+    elif "MgO" in parent_names and "SiO2" in parent_names:
         mg_index = parent_names.index("MgO")
         si_index = parent_names.index("SiO2")
         _g, mu_mgo, mu_sio2, _gpp, _y = _mqm_free_pool_state(
@@ -1266,11 +1802,19 @@ def _mqm_candidate_reduced_balance_jacobian(
     S: np.ndarray,
     temperature_K: float,
     parent_names: Sequence[str],
+    mqm_candidate: MqmCandidateBlock | None = None,
 ) -> np.ndarray:
     """Eliminate mass-action species from the MQM parent-balance Jacobian."""
     z = np.concatenate((y, np.log(complex_x)))
     _residual, _species, _D, jacobian = _mqm_candidate_residual_jacobian(
-        z, x_target, nu, lnK, S, temperature_K, parent_names
+        z,
+        x_target,
+        nu,
+        lnK,
+        S,
+        temperature_K,
+        parent_names,
+        mqm_candidate=mqm_candidate,
     )
     n_parent = x_target.size
     if complex_x.size == 0:
@@ -1329,12 +1873,51 @@ def _solve_species_pair_active(
             )
         return _mqm_candidate_residual_jacobian(
             value, x_target, nu, lnK, S, temperature_K, active_parent_names,
-            mqm_strength,
+            mqm_strength, mqm_candidate,
         )
 
     def in_mqm_gap(species_x: np.ndarray) -> tuple[bool, float, tuple[float, float] | None]:
         if mqm_candidate is None:
             return False, 0.0, None
+        if mqm_candidate.pair_parameters:
+            pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
+            for pool_index, oxide in enumerate(mqm_candidate.free_pool):
+                if oxide in active_parent_names:
+                    pool_moles[pool_index] = species_x[
+                        active_parent_names.index(oxide)
+                    ]
+            active_pool = {
+                mqm_candidate.free_pool[index]
+                for index in np.flatnonzero(pool_moles > 0.0)
+            }
+            if active_pool <= {"MgO", "SiO2"}:
+                mg_index = mqm_candidate.free_pool.index("MgO")
+                si_index = mqm_candidate.free_pool.index("SiO2")
+                _g, _mu_mgo, _mu_sio2, _gpp, y_pool = _mqm_free_pool_state(
+                    float(pool_moles[mg_index]),
+                    float(pool_moles[si_index]),
+                    temperature_K,
+                )
+                from openimcc.mqm_mgo_sio2 import (
+                    _BINODAL_STEP,
+                    _two_liquid_bounds,
+                )
+
+                bounds = _two_liquid_bounds(temperature_K)
+                inside = bounds is not None and (
+                    bounds[0] - _BINODAL_STEP
+                    <= y_pool
+                    <= bounds[1] + _BINODAL_STEP
+                )
+                return inside, y_pool, bounds
+            tangent_plane = _mqm_candidate_pool_tangent_plane_distance(
+                pool_moles, temperature_K, mqm_candidate
+            )
+            tolerance = max(
+                1.0e-6,
+                1.0e-8 * _R_J_MOL_K * temperature_K,
+            )
+            return tangent_plane < -tolerance, tangent_plane, None
         mg_index = active_parent_names.index("MgO") if "MgO" in active_parent_names else None
         si_index = active_parent_names.index("SiO2") if "SiO2" in active_parent_names else None
         if mg_index is None or si_index is None:
@@ -1356,6 +1939,12 @@ def _solve_species_pair_active(
         return inside, y_pool, bounds
 
     def refuse_nonconvex(y_pool: float, bounds: tuple[float, float] | None) -> NoReturn:
+        if mqm_candidate is not None and mqm_candidate.pair_parameters:
+            raise ImccMQMCandidateNonconvexError(
+                "the multicomponent Wu MQM free pool has a negative tangent-"
+                "plane distance "
+                f"({y_pool:.8g} J/mol oxide, T={temperature_K:.8g} K)"
+            )
         raise ImccMQMCandidateNonconvexError(
             "the Wu MQM free MgO/SiO2 pool lies inside or near the "
             "silica-rich two-liquid field "
@@ -1383,7 +1972,10 @@ def _solve_species_pair_active(
             )
         else:
             excess_hessian, _gex, _pool_y = _mqm_candidate_excess_hessian(
-                species_x, temperature_K, active_parent_names
+                species_x,
+                temperature_K,
+                active_parent_names,
+                mqm_candidate=mqm_candidate,
             )
         projected = ideal_projected + nullspace.T @ excess_hessian @ nullspace
         # Diagonal congruence preserves inertia while scaling trace-species
@@ -1438,9 +2030,14 @@ def _solve_species_pair_active(
     if interaction is not None:
         interacting = np.flatnonzero(np.any(interaction != 0.0, axis=0))
     else:
+        participating_names = (
+            mqm_candidate.free_pool
+            if mqm_candidate is not None and mqm_candidate.pair_parameters
+            else ("MgO", "SiO2")
+        )
         participating_parents = {
             active_parent_names.index(name)
-            for name in ("MgO", "SiO2")
+            for name in participating_names
             if name in active_parent_names
         }
         interacting = np.asarray(sorted(participating_parents), dtype=int)
@@ -1728,7 +2325,12 @@ def _solve_species_pair_active(
         root = _minimum_gibbs_stable_mqm_root(
             distinct_stable_roots,
             lambda candidate_root: _mqm_candidate_gibbs_j_mol(
-                candidate_root[1], lnK, S, temperature_K, active_parent_names
+                candidate_root[1],
+                lnK,
+                S,
+                temperature_K,
+                active_parent_names,
+                mqm_candidate,
             ),
             stability_tolerance,
         )

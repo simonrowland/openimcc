@@ -38,6 +38,7 @@ from openimcc.model import (
     _NO_FEO_LIQUID_CANDIDATE,
     PackRowParticipation,
     _effectively_binary_pair_moles,
+    _effectively_within_parent_set_moles,
     _pack_row_participation,
     load_datapack,
 )
@@ -667,13 +668,20 @@ def _inventory_parent_moles(
 def _require_mqm_candidate_scope(
     parent_names: Sequence[str], parent_moles: np.ndarray, base_datapack: Any
 ) -> None:
-    if (
-        base_datapack.mqm_candidate is not None
-        and _effectively_binary_pair_moles(
+    candidate = base_datapack.mqm_candidate
+    if candidate is None:
+        return
+    in_scope = (
+        _effectively_within_parent_set_moles(
+            parent_names, parent_moles, candidate.free_pool
+        )
+        if candidate.pair_parameters
+        else _effectively_binary_pair_moles(
             parent_names, parent_moles, "MgO", "SiO2"
-        ) is None
-    ):
-        raise ImccMQMCandidateOutOfScopeError()
+        ) is not None
+    )
+    if not in_scope:
+        raise ImccMQMCandidateOutOfScopeError(candidate.free_pool)
 
 
 def _active_inner_once(

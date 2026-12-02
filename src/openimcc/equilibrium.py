@@ -40,6 +40,7 @@ from openimcc.kernel import ImccMQMCandidateOutOfScopeError, ImccRefusal
 from openimcc.model import (
     ImccLoadedDatapack,
     _effectively_binary_pair_moles,
+    _effectively_within_parent_set_moles,
     evaluate,
     load_datapack,
 )
@@ -348,18 +349,27 @@ def _has_active_excess(pack: Any) -> bool:
     return any(term.active for term in getattr(pack, "excess_gibbs_terms", ()))
 
 
-def _has_mqm_candidate(pack: Any) -> bool:
-    if getattr(pack, "mqm_candidate", None) is not None:
-        return True
+def _mqm_candidate_block(pack: Any) -> Any | None:
+    block = getattr(pack, "mqm_candidate", None)
+    if block is not None:
+        return block
     return getattr(
         getattr(pack, "kernel_datapack", None), "mqm_candidate", None
-    ) is not None
+    )
+
+
+def _has_mqm_candidate(pack: Any) -> bool:
+    return _mqm_candidate_block(pack) is not None
 
 
 def _mqm_candidate_active(pack: Any, bulk: Mapping[str, float]) -> bool:
+    block = _mqm_candidate_block(pack)
+    if block is None:
+        return False
+    if block.pair_parameters:
+        return any(bulk.get(name, 0.0) > 0.0 for name in block.free_pool)
     return (
-        _has_mqm_candidate(pack)
-        and bulk.get("MgO", 0.0) > 0.0
+        bulk.get("MgO", 0.0) > 0.0
         and bulk.get("SiO2", 0.0) > 0.0
     )
 
@@ -369,11 +379,18 @@ def _mqm_candidate_out_of_scope(
     parent_names: Sequence[str],
     bulk: Mapping[str, float],
 ) -> ImccMQMCandidateOutOfScopeError | None:
-    if not _has_mqm_candidate(pack):
+    block = _mqm_candidate_block(pack)
+    if block is None:
         return None
     parent_moles = np.asarray(
         [bulk.get(name, 0.0) for name in parent_names], dtype=float
     )
+    if block.pair_parameters:
+        if _effectively_within_parent_set_moles(
+            parent_names, parent_moles, block.free_pool
+        ):
+            return None
+        return ImccMQMCandidateOutOfScopeError(block.free_pool)
     if _effectively_binary_pair_moles(
         parent_names, parent_moles, "MgO", "SiO2"
     ) is not None:

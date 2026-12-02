@@ -175,6 +175,7 @@ def _expected_row_ids(artifact: dict) -> set[str]:
         "packs/imcc-sf04-d066-silicate-candidate-v2.json",
         "packs/imcc-sf04-d066-mgsio-candidate-v1.json",
         "packs/imcc-sf04-d066-mqm-candidate-v1.json",
+        "packs/imcc-sf04-d066-mqm-candidate-v2.json",
     }:
         content = json.loads(path.read_text(encoding="utf-8"))
         return {f"{row['row']}:{row['complex']}" for row in content["rows"]}
@@ -265,7 +266,7 @@ def test_default_artifacts_match_the_loaded_package_data() -> None:
     profile = load_profile("openimcc")
 
     assert manifest["schema"] == "openimcc-coefficient-ancestry.v1"
-    assert len(entries) == 47
+    assert len(entries) == 48
     for entry in entries:
         raw = resources.files("openimcc").joinpath(*entry["file"].split("/")).read_bytes()
         assert hashlib.sha256(raw).hexdigest() == entry["digest"]
@@ -803,6 +804,75 @@ def test_mqm_candidate_ancestry_records_published_parameters_without_refits() ->
     )
 
 
+def test_mqm_candidate_v2_ancestry_records_binary_sources_and_inactive_rows() -> None:
+    entries = coefficient_ancestry()
+    loaded = load_datapack(
+        ROOT / "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json"
+    )
+    artifact = _artifact(
+        entries,
+        "IMCC-SF04-D066@1.0.0-d066-mqm-candidate-v2",
+    )
+    default = _artifact(entries, "IMCC-SF04-D066@1.0.6-d066-v4")
+    default_rows = {row["id"]: row for row in default["rows"]}
+    candidate_rows = {row["id"]: row for row in artifact["rows"]}
+
+    assert artifact["runtime_digest"] == loaded.binding_digest
+    assert len(candidate_rows) == 38
+    changed_rows = {
+        row_id
+        for row_id, row in candidate_rows.items()
+        if (
+            row.get("active") != default_rows[row_id].get("active")
+            or row.get("inactive_reason")
+            != default_rows[row_id].get("inactive_reason")
+        )
+    }
+    assert {
+        candidate_rows[row_id]["label"] for row_id in changed_rows
+    } == {"Mg2SiO4", "MgSiO3", "CaSiO3", "Ca2SiO4", "Fe2SiO4"}
+    for row_id, row in candidate_rows.items():
+        assert [
+            (source["role"], source["citation"]) for source in row["sources"]
+        ] == [
+            (source["role"], source["citation"])
+            for source in default_rows[row_id]["sources"]
+        ]
+        assert all(
+            source["work_id"] is not None
+            or any(
+                item["row"] == row_id
+                and item["citation"] == source["citation"]
+                for item in artifact["unmapped"]
+            )
+            for source in row["sources"]
+        )
+        if row_id in changed_rows:
+            assert row.get("active") is False
+            assert row.get("inactive_reason")
+        else:
+            assert {key: value for key, value in row.items() if key != "sources"} == {
+                key: value
+                for key, value in default_rows[row_id].items()
+                if key != "sources"
+            }
+
+    [term] = artifact["model_terms"]
+    parameters = {item["parameter"]: item for item in term["parameters"]}
+    assert term["refit"] is False
+    assert "binary_parameters" in parameters
+    assert len(parameters["binary_parameters"]["values"]) == 5
+    assert len(term["source_provenance"]) == 6
+    assert term["model_basis_provenance"]["locator"] == (
+        "printed p. 59, PDF p. 93, model-basis parameters"
+    )
+    assert "Eq. 4-1-8a" in term["interpolation"]
+    assert term["source_provenance"][1]["locator"] == (
+        "printed p. 118, PDF p. 152, Eqs. 2-3-7/8"
+    )
+    assert "CaO–FeO–SiO2 as optimized" in term["ternary_limit"]
+
+
 def test_elemental_reference_crystal_cards_are_registered_in_ancestry() -> None:
     entries = coefficient_ancestry()
     artifact = _artifact(
@@ -924,6 +994,7 @@ def test_manifest_work_ids_match_the_recorded_vocabulary() -> None:
             source["work_id"]
             for row in entry["rows"]
             for source in row["sources"]
+            if source["work_id"] is not None
         }
         assert used_ids <= vocabulary
         assert entry["work_ids"] == sorted(used_ids)
