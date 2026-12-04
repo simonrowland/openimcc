@@ -1311,7 +1311,7 @@ def test_pool_gate_judges_lowest_gibbs_stable_root(
         **_kwargs: Any,
     ) -> Any:
         nonlocal solve_count
-        result = lower_g_z if solve_count == 0 else higher_g_z
+        result = (higher_g_z, lower_g_z)[solve_count % 2]
         solve_count += 1
         return SimpleNamespace(x=result.copy(), nfev=1, success=True)
 

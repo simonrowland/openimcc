@@ -54,16 +54,19 @@ The free-pool excess chemical potentials enter parent activities as
 `aᵢ = aᵢ,D066 exp(μᵢ,E/RT)`. They also enter the mass-action equations for every
 retained D066 associate. The same multicomponent excess Gibbs function is
 included in root ranking. Deterministic multistart and continuation remain in
-place; roots failing the projected-speciation stability test or full-liquid
-tangent-plane check are removed before selecting the lowest-Gibbs stable
-root.
+place. The model first selects the lowest-Gibbs eigenvalue-stable root. If
+that root's pool TPD is below `−tolerance`, it evaluates the full-liquid TPD
+at that root's own pool witness(es), re-equilibrating the retained associates
+there. It refuses with `imcc_mqm_candidate_nonconvex` if the full-liquid TPD
+is below `−tolerance` or a witness solve fails; it does not fall through to a
+higher-Gibbs root.
 
 The stability gate first uses a free-pool tangent-plane multistart as a screen.
 Only when it finds a negative pool TPD, the model maps that pool minimizer to
 parent composition, re-equilibrates retained associates, and evaluates the
-full-liquid TPD there followed by one bounded local descent. This confirms the
-pool witness; it is not a certified global minimization. The pool and
-full-liquid distances and tolerance are in J/mol oxide.
+full-liquid distance at the selected root's own pool witness(es). This is a
+confirmation of the pool witness, not a certified global minimization. The
+pool and full-liquid distances and tolerance are in J/mol oxide.
 For an effectively binary MgO–SiO₂ pool, v2 routes through the original v1
 binary evaluator and preserves its binary miscibility-gap check and numerical
 behavior.
