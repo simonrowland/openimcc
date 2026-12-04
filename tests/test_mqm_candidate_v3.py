@@ -371,11 +371,23 @@ def test_mqm_profile_aliases_and_v2_reproduce_their_packs() -> None:
         alumina_feed, 1873.15, profile="mqm-candidate-v3",
         allow_extrapolation=True, allow_out_of_envelope=True,
     )
+    v3_pack = load_datapack(
+        Path(__file__).resolve().parents[1]
+        / "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v3.json"
+    )
+    v3_pack_result = evaluate(
+        alumina_feed, 1873.15, pack=v3_pack,
+        allow_extrapolation=True, allow_out_of_envelope=True,
+    )
     for attribute in ("parent_activity", "parent_gamma", "parent_x_star"):
         np.testing.assert_array_equal(
             getattr(newest, attribute), getattr(alias, attribute)
         )
+        np.testing.assert_array_equal(
+            getattr(alias, attribute), getattr(v3_pack_result, attribute)
+        )
     assert newest.D == alias.D
+    assert alias.D == v3_pack_result.D
 
     cao_mgo_silica_feed = {"CaO": 1.0, "MgO": 1.0, "SiO2": 2.0}
     options = {"allow_extrapolation": True, "allow_out_of_envelope": True}

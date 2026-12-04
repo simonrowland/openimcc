@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK_DIR = ROOT / "src" / "openimcc" / "data" / "packs"
 SIDECAR_PATH = ROOT / "src" / "openimcc" / "data" / "source-refs-sidecar.json"
 # Re-pinned after the CaO–MgO–FeO–Al2O3–SiO2 MQM v3 candidate was added.
-MANIFEST_SHA256 = "e020a1dcd27e81b2935052cfd350f88f568988def2952ff6d2fd464bb95dbb49"
+MANIFEST_SHA256 = "1a7ad6bf428f7f5b3c64f759c4bc9b93920f3137bdbf0ea5fe75f8ac22dd66fe"
 
 
 def _pack_data() -> dict[str, dict[str, Any]]:
