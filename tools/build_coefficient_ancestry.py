@@ -494,6 +494,7 @@ _MGSIO_CANDIDATE_FILE = "imcc-sf04-d066-mgsio-candidate-v1.json"
 _MQM_CANDIDATE_FILES = (
     "imcc-sf04-d066-mqm-candidate-v1.json",
     "imcc-sf04-d066-mqm-candidate-v2.json",
+    "imcc-sf04-d066-mqm-candidate-v3.json",
 )
 _CAO_ALUMINATE_CANDIDATE_FILE = "imcc-sf04-d066-cao-aluminate-candidate-v1.json"
 _ALLIBERT_1981 = (
@@ -1660,6 +1661,28 @@ def _mqm_candidate_artifact(
         ]
         model_term["interpolation"] = block["interpolation"]
         model_term["ternary_limit"] = block["ternary_limit"]
+    if "parent_oxide_names" in block:
+        model_term["parameters"].extend((
+            {
+                "parameter": "parent_oxide_names",
+                "values": block["parent_oxide_names"],
+                "role": "derived",
+                "citation": block["citation"],
+            },
+            {
+                "parameter": "component_moles_per_parent_mole",
+                "values": block["component_moles_per_parent_mole"],
+                "role": "derived",
+                "citation": block["citation"],
+            },
+        ))
+    if "ternary_parameters" in block:
+        model_term["parameters"].append({
+            "parameter": "ternary_parameters",
+            "values": block["ternary_parameters"],
+            "role": "published",
+            "citation": block["citation"],
+        })
     artifact["model_terms"] = [model_term]
     return artifact
 

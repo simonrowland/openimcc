@@ -247,8 +247,20 @@ class MqmCandidatePairParameter:
 
 
 @dataclass(frozen=True)
+class MqmCandidateTernaryParameter:
+    """One published ternary correction to a binary pair's omega."""
+
+    first_oxide: str
+    second_oxide: str
+    coefficient_J_mol: float
+    numerator_oxide: str
+    denominator_oxides: tuple[str, ...]
+    power: int
+
+
+@dataclass(frozen=True)
 class MqmCandidateBlock:
-    """Fixed Wu 1993 free-pool subsystem declared by an opt-in melt pack."""
+    """Fixed published free-pool subsystem declared by an opt-in melt pack."""
 
     free_pool: tuple[str, ...]
     coordination_numbers: tuple[float, ...]
@@ -258,6 +270,96 @@ class MqmCandidateBlock:
     source_citation: str
     replaced_reactions: tuple[str, ...]
     pair_parameters: tuple[MqmCandidatePairParameter, ...] = ()
+    parent_oxide_names: tuple[str, ...] = ()
+    component_moles_per_parent_mole: tuple[float, ...] = ()
+    ternary_parameters: tuple[MqmCandidateTernaryParameter, ...] = ()
+
+
+def _mqm_candidate_pool_parent_map(
+    parent_names: Sequence[str], block: MqmCandidateBlock
+) -> tuple[tuple[int, int, float], ...]:
+    """Map each MQM component to its D066 parent index and formula multiplier."""
+    parent_oxides = block.parent_oxide_names or block.free_pool
+    multipliers = block.component_moles_per_parent_mole or (1.0,) * len(
+        block.free_pool
+    )
+    return tuple(
+        (pool_index, parent_names.index(parent_oxide), float(multipliers[pool_index]))
+        for pool_index, parent_oxide in enumerate(parent_oxides)
+        if parent_oxide in parent_names
+    )
+
+
+def _mqm_candidate_pool_moles_from_parents(
+    parent_moles: np.ndarray,
+    parent_names: Sequence[str],
+    block: MqmCandidateBlock,
+) -> tuple[np.ndarray, tuple[tuple[int, int, float], ...]]:
+    """Convert D066 parent formula amounts to MQM model-component amounts."""
+    mapping = _mqm_candidate_pool_parent_map(parent_names, block)
+    pool_moles = np.zeros(len(block.free_pool), dtype=float)
+    for pool_index, parent_index, multiplier in mapping:
+        pool_moles[pool_index] = parent_moles[parent_index] * multiplier
+    return pool_moles, mapping
+
+
+def _mqm_candidate_component_basis_correction(
+    pool_moles: np.ndarray,
+    block: MqmCandidateBlock,
+    temperature_K: float,
+) -> tuple[float, np.ndarray, np.ndarray]:
+    """Return the ideal-entropy basis correction, parent μ, and Hessian.
+
+    D066 uses Al2O3 parent moles, whereas the published MQM component is
+    AlO1.5. The v3 pack records two model-component moles per Al2O3 parent
+    mole. Replace the free-parent ideal entropy by the equivalent-fraction
+    model-component ideal entropy, then add the separately evaluated pair
+    excess. The extensive correction is RT[Σmᵢln(mᵢ/M)−Σnⱼln(nⱼ/N)]; its
+    derivative and Hessian below are in J/mol parent and J/mol² parent.
+    Packs without a formula-basis conversion keep an exact zero correction.
+    """
+    count = len(block.free_pool)
+    mu = np.zeros(count, dtype=float)
+    hessian = np.zeros((count, count), dtype=float)
+    multipliers = np.asarray(
+        block.component_moles_per_parent_mole or (1.0,) * count,
+        dtype=float,
+    )
+    if np.all(multipliers == 1.0):
+        return 0.0, mu, hessian
+
+    components = np.asarray(pool_moles, dtype=float)
+    parents = components / multipliers
+    component_total = float(np.sum(components))
+    parent_total = float(np.sum(parents))
+    if component_total <= 0.0 or parent_total <= 0.0:
+        return 0.0, mu, hessian
+
+    component_entropy = math.fsum(
+        float(amount) * math.log(float(amount) / component_total)
+        for amount in components if amount > 0.0
+    )
+    parent_entropy = math.fsum(
+        float(amount) * math.log(float(amount) / parent_total)
+        for amount in parents if amount > 0.0
+    )
+    rt = _R_J_MOL_K * temperature_K
+    gibbs = rt * (component_entropy - parent_entropy)
+    active = np.flatnonzero(parents > 0.0)
+    component_fraction = components / component_total
+    parent_fraction = parents / parent_total
+    for i in active:
+        mu[i] = rt * (
+            multipliers[i] * math.log(component_fraction[i])
+            - math.log(parent_fraction[i])
+        )
+        for j in active:
+            hessian[i, j] = rt * (
+                ((multipliers[i] - 1.0) / parents[i] if i == j else 0.0)
+                - multipliers[i] * multipliers[j] / component_total
+                + 1.0 / parent_total
+            )
+    return gibbs, mu, hessian
 
 
 def _untrusted_datapack_identity() -> _ImccDatapackIdentity:
@@ -1185,6 +1287,45 @@ def _mqm_candidate_pair_value(
     )
     delta_g = omega - eta * temperature_K
     derivative *= domega - deta * temperature_K
+    pair_key = frozenset((parameter.first_oxide, parameter.second_oxide))
+    for ternary in block.ternary_parameters:
+        if pair_key != frozenset((ternary.first_oxide, ternary.second_oxide)):
+            continue
+        numerator = float(equivalent_fractions[
+            name_index[ternary.numerator_oxide]
+        ])
+        denominator = math.fsum(
+            float(equivalent_fractions[name_index[name]])
+            for name in ternary.denominator_oxides
+        )
+        if denominator <= 0.0:
+            raise ArithmeticError("MQM ternary correction has an empty basis")
+        ratio = numerator / denominator
+        correction = ternary.coefficient_J_mol * ratio**ternary.power
+        derivative_ratio = np.zeros(len(block.free_pool), dtype=float)
+        # For r=Y_Al/(Y_Ca+Y_Al), with C=Y_Ca+Y_Al,
+        # dr/dY_Ca=-Y_Al/C² and dr/dY_Al=Y_Ca/C². Thus the
+        # -88144*r² correction contributes +176288*Y_Al²/C³ and
+        # -176288*Y_Ca*Y_Al/C³ to those two partials. For
+        # s=Y_Ca/C, ds/dY_Ca=Y_Al/C² and ds/dY_Al=-Y_Ca/C²,
+        # so -48668*s contributes -48668*Y_Al/C² and
+        # +48668*Y_Ca/C². The quotient rule below gives these
+        # derivatives directly from the declared numerator and basis.
+        for index in range(len(block.free_pool)):
+            name = block.free_pool[index]
+            derivative_ratio[index] = (
+                (1.0 / denominator if name == ternary.numerator_oxide else 0.0)
+                - numerator / denominator**2
+                * (1.0 if name in ternary.denominator_oxides else 0.0)
+            )
+        derivative += (
+            ternary.coefficient_J_mol
+            * ternary.power
+            * ratio ** (ternary.power - 1)
+            * derivative_ratio
+        )
+        omega += correction
+        delta_g += correction
     return delta_g, omega, derivative
 
 
@@ -1559,26 +1700,36 @@ def _mqm_candidate_excess_hessian(
     """Return the full-species Gibbs Hessian and free-pool excess state."""
     hessian = np.zeros((species_x.size, species_x.size), dtype=float)
     if mqm_candidate is not None and mqm_candidate.pair_parameters:
-        pool_parent_indices: list[int] = []
-        pool_parameter_indices: list[int] = []
-        pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
-        for pool_index, name in enumerate(mqm_candidate.free_pool):
-            if name not in parent_names:
-                continue
-            parent_index = parent_names.index(name)
-            pool_parent_indices.append(parent_index)
-            pool_parameter_indices.append(pool_index)
-            pool_moles[pool_index] = species_x[parent_index]
+        pool_moles, mapping = _mqm_candidate_pool_moles_from_parents(
+            species_x[:len(parent_names)], parent_names, mqm_candidate
+        )
+        pool_parent_indices = [parent_index for _, parent_index, _ in mapping]
+        pool_parameter_indices = [pool_index for pool_index, _, _ in mapping]
+        multipliers = np.asarray([item[2] for item in mapping], dtype=float)
         g, _mu, pool_hessian, equivalent, _enthalpy = (
             _mqm_multicomponent_pool_state(
                 pool_moles, temperature_K, mqm_candidate
             )
         )
-        hessian[np.ix_(pool_parent_indices, pool_parent_indices)] = (
-            pool_hessian[
-                np.ix_(pool_parameter_indices, pool_parameter_indices)
-            ] * mqm_strength
-        )
+        parent_hessian = pool_hessian[
+            np.ix_(pool_parameter_indices, pool_parameter_indices)
+        ]
+        if np.all(multipliers == 1.0):
+            hessian[np.ix_(pool_parent_indices, pool_parent_indices)] = (
+                parent_hessian * mqm_strength
+            )
+        else:
+            _g_basis, _mu_basis, basis_hessian = (
+                _mqm_candidate_component_basis_correction(
+                    pool_moles, mqm_candidate, temperature_K
+                )
+            )
+            hessian[np.ix_(pool_parent_indices, pool_parent_indices)] = (
+                parent_hessian * np.outer(multipliers, multipliers)
+                + basis_hessian[
+                    np.ix_(pool_parameter_indices, pool_parameter_indices)
+                ]
+            ) * mqm_strength
         si_index = mqm_candidate.free_pool.index("SiO2")
         return hessian, g * mqm_strength, float(equivalent[si_index])
     mg_index = parent_names.index("MgO") if "MgO" in parent_names else None
@@ -1634,10 +1785,9 @@ def _mqm_candidate_gibbs_j_mol(
 
     excess_per_species_mole = 0.0
     if mqm_candidate is not None and mqm_candidate.pair_parameters:
-        pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
-        for pool_index, oxide in enumerate(mqm_candidate.free_pool):
-            if oxide in parent_names:
-                pool_moles[pool_index] = species_x[parent_names.index(oxide)]
+        pool_moles, _mapping = _mqm_candidate_pool_moles_from_parents(
+            species_x[:n_parent], parent_names, mqm_candidate
+        )
         g_excess, _mu, _hessian, _equivalent, _enthalpy = (
             _mqm_multicomponent_pool_state(
                 pool_moles,
@@ -1647,6 +1797,16 @@ def _mqm_candidate_gibbs_j_mol(
             )
         )
         excess_per_species_mole = float(np.sum(pool_moles)) * g_excess
+        if any(
+            multiplier != 1.0
+            for multiplier in mqm_candidate.component_moles_per_parent_mole
+        ):
+            basis_gibbs, _basis_mu, _basis_hessian = (
+                _mqm_candidate_component_basis_correction(
+                    pool_moles, mqm_candidate, temperature_K
+                )
+            )
+            excess_per_species_mole += basis_gibbs
     elif "MgO" in parent_names and "SiO2" in parent_names:
         mg_index = parent_names.index("MgO")
         si_index = parent_names.index("SiO2")
@@ -1819,20 +1979,23 @@ def _mqm_candidate_full_liquid_tangent_plane_distance(
     rt = _R_J_MOL_K * temperature_K
     reference_species = np.exp(reference_z)
     reference_mu = rt * reference_z[:n_parent]
-    reference_pool = np.zeros(len(block.free_pool), dtype=float)
-    for pool_index, oxide in enumerate(block.free_pool):
-        if oxide in parent_names:
-            reference_pool[pool_index] = reference_species[
-                parent_names.index(oxide)
-            ]
+    reference_pool, reference_mapping = _mqm_candidate_pool_moles_from_parents(
+        reference_species[:n_parent], parent_names, block
+    )
     _g, pool_mu, _hessian, _equivalent, _enthalpy = (
         _mqm_multicomponent_pool_state(
             reference_pool, temperature_K, block, with_hessian=False
         )
     )
-    for pool_index, oxide in enumerate(block.free_pool):
-        if oxide in parent_names:
-            reference_mu[parent_names.index(oxide)] += pool_mu[pool_index]
+    _basis_gibbs, basis_mu, _basis_hessian = (
+        _mqm_candidate_component_basis_correction(
+            reference_pool, block, temperature_K
+        )
+    )
+    for pool_index, parent_index, multiplier in reference_mapping:
+        reference_mu[parent_index] += (
+            multiplier * pool_mu[pool_index] + basis_mu[pool_index]
+        )
     reference_gibbs = _mqm_candidate_gibbs_j_mol(
         reference_species, lnK, S, temperature_K, parent_names, block
     )
@@ -1934,20 +2097,23 @@ def _mqm_candidate_residual_jacobian(
     )
     chemical_potential = np.zeros(species_x.size, dtype=float)
     if mqm_candidate is not None and mqm_candidate.pair_parameters:
-        pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
-        for pool_index, oxide in enumerate(mqm_candidate.free_pool):
-            if oxide in parent_names:
-                pool_moles[pool_index] = parent_x[parent_names.index(oxide)]
+        pool_moles, mapping = _mqm_candidate_pool_moles_from_parents(
+            parent_x, parent_names, mqm_candidate
+        )
         _g, pool_mu, _pool_hessian, _equivalent, _enthalpy = (
             _mqm_multicomponent_pool_state(
                 pool_moles, temperature_K, mqm_candidate
             )
         )
-        for pool_index, oxide in enumerate(mqm_candidate.free_pool):
-            if oxide in parent_names:
-                chemical_potential[parent_names.index(oxide)] = (
-                    mqm_strength * pool_mu[pool_index]
-                )
+        _basis_gibbs, basis_mu, _basis_hessian = (
+            _mqm_candidate_component_basis_correction(
+                pool_moles, mqm_candidate, temperature_K
+            )
+        )
+        for pool_index, parent_index, multiplier in mapping:
+            chemical_potential[parent_index] = mqm_strength * (
+                multiplier * pool_mu[pool_index] + basis_mu[pool_index]
+            )
     elif "MgO" in parent_names and "SiO2" in parent_names:
         mg_index = parent_names.index("MgO")
         si_index = parent_names.index("SiO2")
@@ -2080,12 +2246,11 @@ def _solve_species_pair_active(
         if mqm_candidate is None:
             return False, 0.0, None, None, None
         if mqm_candidate.pair_parameters:
-            pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
-            for pool_index, oxide in enumerate(mqm_candidate.free_pool):
-                if oxide in active_parent_names:
-                    pool_moles[pool_index] = species_x[
-                        active_parent_names.index(oxide)
-                    ]
+            pool_moles, _mapping = _mqm_candidate_pool_moles_from_parents(
+                species_x[:len(active_parent_names)],
+                active_parent_names,
+                mqm_candidate,
+            )
             active_pool = {
                 mqm_candidate.free_pool[index]
                 for index in np.flatnonzero(pool_moles > 0.0)
@@ -2257,7 +2422,7 @@ def _solve_species_pair_active(
         interacting = np.flatnonzero(np.any(interaction != 0.0, axis=0))
     else:
         participating_names = (
-            mqm_candidate.free_pool
+            (mqm_candidate.parent_oxide_names or mqm_candidate.free_pool)
             if mqm_candidate is not None and mqm_candidate.pair_parameters
             else ("MgO", "SiO2")
         )
@@ -2564,20 +2729,34 @@ def _solve_species_pair_active(
                 _min_eigenvalue,
             ) = candidate
             assert pool_trial is not None
-            pool_parent_indices = [
-                (active_parent_names.index(oxide), pool_index)
-                for pool_index, oxide in enumerate(mqm_candidate.free_pool)
-                if oxide in active_parent_names
-            ]
+            pool_parent_map = _mqm_candidate_pool_parent_map(
+                active_parent_names, mqm_candidate
+            )
             pool_parent_total = math.fsum(
                 float(x_target[parent_index])
-                for parent_index, _pool_index in pool_parent_indices
+                for _pool_index, parent_index, _multiplier in pool_parent_map
             )
             mapped_pool_trial = x_target.copy()
-            for parent_index, pool_index in pool_parent_indices:
-                mapped_pool_trial[parent_index] = (
-                    pool_parent_total * pool_trial[pool_index]
-                )
+            if all(multiplier == 1.0 for _, _, multiplier in pool_parent_map):
+                for pool_index, parent_index, _multiplier in pool_parent_map:
+                    mapped_pool_trial[parent_index] = (
+                        pool_parent_total * pool_trial[pool_index]
+                    )
+            else:
+                parent_fraction = np.zeros(len(active_parent_names), dtype=float)
+                for pool_index, parent_index, multiplier in pool_parent_map:
+                    parent_fraction[parent_index] = (
+                        pool_trial[pool_index] / multiplier
+                    )
+                parent_fraction_total = float(np.sum(parent_fraction))
+                if parent_fraction_total <= 0.0:
+                    return float("inf")
+                for _, parent_index, _multiplier in pool_parent_map:
+                    mapped_pool_trial[parent_index] = (
+                        pool_parent_total
+                        * parent_fraction[parent_index]
+                        / parent_fraction_total
+                    )
             mapped_pool_trial /= float(np.sum(mapped_pool_trial))
             return _mqm_candidate_full_liquid_tangent_plane_distance(
                 candidate_root[0],
@@ -3939,7 +4118,10 @@ def _solve_imcc_sf04_with_seed(
                 bool(mqm_candidate.pair_parameters)
                 and any(
                     oxide != "SiO2" and oxide in active_parent_names
-                    for oxide in mqm_candidate.free_pool
+                    for oxide in (
+                        mqm_candidate.parent_oxide_names
+                        or mqm_candidate.free_pool
+                    )
                 )
             )
             or (

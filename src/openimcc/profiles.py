@@ -161,6 +161,16 @@ def load_profile(name: str) -> Profile:
                 "redox pack."
             ),
         )
+    if name == "mqm-candidate-v3":
+        return _candidate_profile(
+            name,
+            "imcc-sf04-d066-mqm-candidate-v3.json",
+            (
+                "Opt-in fixed-parameter CaO–MgO–FeO–AlO1.5–SiO2 free-pool "
+                "MQM candidate with published binary pairs and two "
+                "CaO–AlO1.5–SiO2 ternary corrections; not the default."
+            ),
+        )
     if name == "published":
         from openimcc.gas import load_gas_datapack
 
@@ -183,7 +193,7 @@ def load_profile(name: str) -> Profile:
         f"unknown profile {name!r}; expected 'openimcc', 'published', or "
         "'sr-candidate', 'sr-candidate-v1', 'p2o5-candidate', or "
         "'cao-aluminate-candidate', 'silicate-candidate', 'mgsio-candidate', "
-        "or 'mqm-candidate'"
+        "'mqm-candidate', or 'mqm-candidate-v3'"
     )
 
 
@@ -195,6 +205,7 @@ def _resolve_profile(profile: str | Profile) -> Profile:
             "profile must be 'openimcc', 'published', 'sr-candidate', "
             "'sr-candidate-v1', 'p2o5-candidate', 'cao-aluminate-candidate', "
             "'silicate-candidate', 'mgsio-candidate', 'mqm-candidate', "
+            "'mqm-candidate-v3', "
             "or a Profile"
         )
     return load_profile(profile)

@@ -124,11 +124,70 @@ MgO–SiO₂ and CaO–SiO₂ binary monotectics are metastable liquid-only unmi
 predictions, not observed two-liquid fields. Wu's table also marks CaO–FeO–SiO₂
 as optimized, but the compatible ternary coefficients for this parameterization
 are unavailable; the v2 values there do not reproduce that separate assessment.
-The model also does not add alumina. An Al₂O₃ extension needs the
-Eriksson–Pelton 1993 parameterization in *Metallurgical Transactions B* 24B,
-807. Alkalis, TiO₂, MnO, and other parents remain outside the stated scope.
+The v2 model does not add alumina. Alkalis, TiO₂, MnO, and other parents
+remain outside its stated scope.
 
 The default profile does not select this candidate. The full test suite
 retains default-output checks; focused candidate checks cover all six binary
 limits, CaO–MgO–SiO₂ continuity, pool tangent-plane stability, the typed
 basalt refusal, and the exposed Kume comparison.
+
+## v3 alumina extension
+
+Select this separate immutable pack with
+`evaluate(composition, T_K, profile="mqm-candidate-v3")`. The existing
+`mqm-candidate` profile remains on v2. The v3 model component is AlO₁.₅;
+each Al₂O₃ parent mole supplies two model-component moles. Its stored
+coordination is `z_AlO1.5 = 2 × 0.75 × 1.37744375 = 2.066165625`, consistent
+with v2’s `b_SiO2` and P2’s rounded `b_AlO1.5 = 1.0331`. The implementation
+also corrects the free-pool ideal entropy from the D066 Al₂O₃ parent basis to
+the AlO₁.₅ component basis.
+
+SiO₂ is the asymmetric component; CaO, MgO, FeO, and AlO₁.₅ are the basic
+group (P1, printed p. 808). The new pairs are:
+
+| Pair | `ω` | `η` | Locator |
+|---|---|---|---|
+| CaO–AlO₁.₅ | `−121164 − 353674 Y_Al⁴` | `−27.196 − 115.06 Y_Al⁴` | P1, Eqs. 14–15, printed p. 810 |
+| AlO₁.₅–SiO₂ | `4800 + 100784 Y_Si³ − 142068 Y_Si⁵ + 78571 Y_Si⁷` | `0` | P1, Eq. 16, printed p. 811 |
+| MgO–AlO₁.₅ | `−79220 + 97424 Y_Al⁶ − 122913 Y_Al⁷` | `−19.665` | P2, Eqs. 11–12, printed p. 194 |
+| FeO–AlO₁.₅ | `−64651 − 28738 Y_Al²` | `−47.698` | P2, Eqs. 20–21, printed p. 197 |
+
+Silica pairs use full-pool `Y_SiO2`; basic–basic pairs use the pair-normalized
+equivalent fraction of the named component, as in v2. P1’s two CaO–AlO₁.₅–SiO₂
+terms (printed p. 812) modify `ω(CaO–SiO₂)` by
+`−88144 (Y_Al/(Y_Ca+Y_Al))²` and `ω(AlO₁.₅–SiO₂)` by
+`−48668 Y_Ca/(Y_Ca+Y_Al)`. The analytic ratio derivatives are included in the
+pair-gradient calculation and checked against finite differences.
+
+The associate rule is mechanical: deactivate an Al-bearing D066 liquid row
+when every parent with nonzero stoichiometry is in
+`{CaO, MgO, FeO, Al2O3, SiO2}`. This deactivates `MgAl2O4`, `Al6Si2O13`,
+`CaAl2O4`, `CaAl4O7`, `Ca12Al14O33`, `CaAl2Si2O8`, `Ca2Al2SiO7`, `FeAl2O4`,
+`CaAl12O19`, and `Mg2Al4Si5O18`; their ordering is represented by the free-pool
+pair model. The eight active Al-bearing rows `NaAlSiO4`, `NaAlSi3O8`,
+`NaAlO2`, `NaAlSi2O6`, `KAlSiO4`, `KAlSi3O8`, `KAlO2`, and `KAlSi2O6` remain
+active because each contains Na₂O or K₂O outside the pool. `KCaAlSi2O7` also
+contains K₂O and remains in its pre-existing inactive D066 state. The five
+simple binary silicate rows deactivated by v2 remain inactive for the same
+free-pool ordering reason.
+
+P1’s printed checks reproduce from the binary equations: at 1500 °C and
+`x_AlO1.5 = 0.60`, CaO activity is `0.036984` versus about `0.04` read from
+Fig. 2 (printed p. 810); for AlO₁.₅–SiO₂ at 1890 °C, the maximum integral
+excess Gibbs energy is `5014 J/mol` versus “about 5 kJ/mol” in the text
+(printed p. 811). P2 Table II (printed p. 198), at 2200 °C and
+`x_AlO1.5 = 0.5`, gives computed/printed `a_MgO = 0.309925/0.310` and
+`a_AlO1.5 = 0.404657/0.405`; for FeO–AlO₁.₅, computed/printed
+`a_AlO1.5 = 0.607814/0.608`. These are liquid-activity checks, not invariant
+calculations, so no Table I solid data are needed. The reproducible derivation
+is in `tests/test_mqm_candidate_v3.py`.
+
+Only those two CaO–AlO₁.₅–SiO₂ corrections are added. MgO–AlO₁.₅–SiO₂,
+CaO–MgO–AlO₁.₅, FeO-bearing ternaries, and quaternaries remain binary-derived
+Toop predictions. Jung, Decterov & Pelton 2004 MAS terms use a different,
+newer formalism and are not used. The scope gate still requires the five
+parents to total at least 0.98 and every other parent to be below 0.01; the
+existing refusal codes remain. On feeds without Al₂O₃, v3 matches v2, including
+the exposed Kume CaO–SiO₂ comparison. The v3 tests also cover all ten binary
+limits, the ternary derivatives, scope, and a stable CMAS liquid at 1873 K.

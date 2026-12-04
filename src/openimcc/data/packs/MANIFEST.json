@@ -173,7 +173,32 @@
       "model": "Opt-in fixed Wu 1993 CaO\u2013MgO\u2013FeO\u2013SiO2 free-pool MQM candidate; simple binary silicate associations are inactive; not the default.",
       "n_rows": 38,
       "n_screened_not_activated": 0,
-      "not_default_reason": "Opt-in fixed-parameter CaO\u2013MgO\u2013FeO\u2013SiO2 MQM candidate; the default D066 outputs remain unchanged.",
+      "not_default_reason": "The mqm-candidate profile remains pinned to v2 while the v3 pack is evaluated.",
+      "provenance_classes": {
+        "authority_by_publication": 28,
+        "janaf_direct_liquid": 9,
+        "partial_non_janaf_direct_liquid": 1
+      },
+      "provenance_split": {
+        "authority_by_publication": 28,
+        "janaf_direct_liquid": 9,
+        "note": "9 JANAF rows (pack rows 1-6, 24, 25, 31) double as consistency checks per spec section 4, with the JANAF-table range caveat recorded per row. The 1 partial is row 35 (KAlO2): direct liquid compilation from Glushko/Gurvich cited by FC87 Appendix 1, not JANAF; exact modern table row needs acquisition.",
+        "partial_non_janaf_direct_liquid": 1
+      },
+      "role": "historical",
+      "sha256": "a45ea43d3fec6ee0fc6a5468288318bbcbaf1561b07d760c32dd425aa61745ab",
+      "superseded_by": "imcc-sf04-d066-mqm-candidate-v3.json"
+    },
+    {
+      "bytes": 115466,
+      "datapack_version": "1.0.0-d066-mqm-candidate-v3",
+      "family": "melt-mqm-candidate",
+      "file": "imcc-sf04-d066-mqm-candidate-v3.json",
+      "kind": "melt",
+      "model": "Opt-in fixed Eriksson\u2013Pelton and Eriksson\u2013Wu\u2013Pelton CaO\u2013MgO\u2013FeO\u2013AlO1.5\u2013SiO2 free-pool MQM candidate; Al-bearing pool associates are inactive; not the default.",
+      "n_rows": 38,
+      "n_screened_not_activated": 0,
+      "not_default_reason": "Opt-in five-component MQM candidate; the mqm-candidate profile remains pinned to v2.",
       "provenance_classes": {
         "authority_by_publication": 28,
         "janaf_direct_liquid": 9,
@@ -186,7 +211,7 @@
         "partial_non_janaf_direct_liquid": 1
       },
       "role": "opt-in",
-      "sha256": "a45ea43d3fec6ee0fc6a5468288318bbcbaf1561b07d760c32dd425aa61745ab"
+      "sha256": "ab16e007003c3ede451cf92b95de5cc7713e02c15a11e35e2ceb1cd4e249df35"
     },
     {
       "bytes": 106038,
