@@ -15,6 +15,7 @@ from openimcc import (
 from openimcc._constants import R_J_MOL_K
 from openimcc.kernel import (
     _mqm_candidate_pair_value,
+    _mqm_candidate_v3_pair_model_active,
     _mqm_multicomponent_pool_core,
 )
 from openimcc.model import _effectively_within_parent_set_moles
@@ -366,6 +367,59 @@ def test_v3_accepts_a_stable_cmas_liquid_at_1873_k() -> None:
         allow_out_of_envelope=True,
     )
     assert np.all(np.isfinite(result.parent_activity))
+
+
+@pytest.mark.parametrize(
+    ("basic_oxide", "x_al", "temperature", "expected_basic", "expected_al"),
+    (
+        ("CaO", 0.60, 1773.15, 0.03698, None),
+        ("MgO", 0.50, 2473.15, 0.310, 0.405),
+        ("FeO", 0.50, 2473.15, None, 0.608),
+    ),
+)
+def test_v3_silica_free_binaries_use_pair_model_through_evaluate(
+    basic_oxide: str,
+    x_al: float,
+    temperature: float,
+    expected_basic: float | None,
+    expected_al: float | None,
+) -> None:
+    result = evaluate(
+        {
+            basic_oxide: 1.0 - x_al,
+            "Al2O3": x_al / 2.0,
+        },
+        temperature,
+        profile="mqm-candidate-v3",
+    )
+    activities = dict(zip(result.parent_oxides, result.parent_activity))
+    if expected_basic is not None:
+        if basic_oxide == "CaO":
+            assert activities[basic_oxide] == pytest.approx(
+                expected_basic, abs=1.0e-5
+            )
+        else:
+            assert round(activities[basic_oxide], 3) == expected_basic
+    if expected_al is not None:
+        assert round(math.sqrt(activities["Al2O3"]), 3) == expected_al
+
+
+def test_v3_silica_free_ca_mg_aluminate_is_finite() -> None:
+    result = evaluate(
+        {"CaO": 0.3, "MgO": 0.3, "Al2O3": 0.2},
+        1873.0,
+        profile="mqm-candidate-v3",
+    )
+    assert np.all(np.isfinite(result.parent_activity))
+
+
+def test_v2_silica_free_cao_mgo_does_not_use_the_new_v3_gate() -> None:
+    composition = {"CaO": 0.5, "MgO": 0.5}
+    v2 = evaluate(composition, 1873.0, profile="mqm-candidate")
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    assert block is not None
+    assert not _mqm_candidate_v3_pair_model_active(block, ("CaO", "MgO"))
+    assert np.all(np.isfinite(v2.parent_activity))
 
 
 def _paper_check_values() -> dict[str, float]:

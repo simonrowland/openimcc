@@ -23,6 +23,7 @@ from openimcc import (
     RedoxNoLiveCoupleError,
     RedoxNumericalError,
     RedoxResult,
+    evaluate,
     evaluate_redox,
     load_datapack,
     load_profile,
@@ -471,6 +472,27 @@ def test_mqm_v3_imposed_redox_uses_alumina_parent_scope() -> None:
             profile="mqm-candidate-v3",
         )
     assert outside_refusal.value.code == "imcc_mqm_candidate_binary_only"
+
+
+def test_mqm_v3_imposed_silica_free_redox_uses_pair_model() -> None:
+    temperature = 1873.0
+    result = evaluate_redox(
+        {"Ca": 1.0, "Al": 2.0, "O": 4.0},
+        temperature,
+        "imposed",
+        lambda_imposed=-8.0,
+        profile="mqm-candidate-v3",
+    )
+    melt = evaluate(
+        {"CaO": 1.0, "Al2O3": 1.0},
+        temperature,
+        profile="mqm-candidate-v3",
+    )
+    ca_index = melt.parent_oxides.index("CaO")
+    assert result.parent_activity["CaO"] == pytest.approx(
+        melt.parent_activity[ca_index], rel=1.0e-10
+    )
+    assert result.parent_activity["CaO"] < 0.1
 
 
 def test_redox_reference_outputs_before_generalized_rows() -> None:

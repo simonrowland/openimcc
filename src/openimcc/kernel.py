@@ -290,6 +290,22 @@ def _mqm_candidate_pool_parent_map(
     )
 
 
+def _mqm_candidate_v3_pair_model_active(
+    block: MqmCandidateBlock | None,
+    active_parent_names: Sequence[str],
+) -> bool:
+    """Whether v3 has two or more positive free-pool components."""
+    if (
+        block is None
+        or not block.pair_parameters
+        or "AlO1.5" not in block.free_pool
+    ):
+        return False
+    active = set(active_parent_names)
+    pool_parent_names = block.parent_oxide_names or block.free_pool
+    return sum(name in active for name in pool_parent_names) >= 2
+
+
 def _mqm_candidate_pool_moles_from_parents(
     parent_moles: np.ndarray,
     parent_names: Sequence[str],
@@ -3575,9 +3591,12 @@ def solve_active_warm(
         else tuple(_PUBLISHED_PARENT_OXIDES[:len(x_target)])
     )
     if (
-        mqm_candidate is not None
-        and "MgO" in active_names
-        and "SiO2" in active_names
+        (
+            mqm_candidate is not None
+            and "MgO" in active_names
+            and "SiO2" in active_names
+        )
+        or _mqm_candidate_v3_pair_model_active(mqm_candidate, active_names)
     ):
         if temperature_K is None:
             raise ValueError("temperature_K is required for the MQM candidate")
@@ -4110,23 +4129,30 @@ def _solve_imcc_sf04_with_seed(
         active_interaction = None
 
     mqm_candidate = datapack.mqm_candidate
+    # Preserve the published v2 gate below: its CaO–MgO(–FeO) pairs retain
+    # the same silica-free limitation. Only v3 adds silica-free AlO1.5 pairs.
     mqm_active = (
-        mqm_candidate is not None
-        and "SiO2" in active_parent_names
-        and (
-            (
-                bool(mqm_candidate.pair_parameters)
-                and any(
-                    oxide != "SiO2" and oxide in active_parent_names
-                    for oxide in (
-                        mqm_candidate.parent_oxide_names
-                        or mqm_candidate.free_pool
+        _mqm_candidate_v3_pair_model_active(
+            mqm_candidate, active_parent_names
+        )
+        or (
+            mqm_candidate is not None
+            and "SiO2" in active_parent_names
+            and (
+                (
+                    bool(mqm_candidate.pair_parameters)
+                    and any(
+                        oxide != "SiO2" and oxide in active_parent_names
+                        for oxide in (
+                            mqm_candidate.parent_oxide_names
+                            or mqm_candidate.free_pool
+                        )
                     )
                 )
-            )
-            or (
-                not mqm_candidate.pair_parameters
-                and "MgO" in active_parent_names
+                or (
+                    not mqm_candidate.pair_parameters
+                    and "MgO" in active_parent_names
+                )
             )
         )
     )

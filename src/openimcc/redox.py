@@ -21,8 +21,12 @@ from scipy.optimize import linprog
 from openimcc._constants import MOLAR_MASS_G_MOL, R_J_MOL_K as _R_J_MOL_K
 from openimcc.kernel import (
     ImccRefusal,
+    _mqm_candidate_component_basis_correction,
+    _mqm_candidate_v3_pair_model_active,
+    _mqm_candidate_pool_moles_from_parents,
     _mqm_candidate_reduced_balance_jacobian,
     _mqm_free_pool_state,
+    _mqm_multicomponent_pool_state,
     active_residual_jacobian,
     solve_active_warm,
 )
@@ -831,9 +835,27 @@ def _active_inner_once(
     active_names = tuple(
         parent_names[index] for index in np.flatnonzero(active_parent)
     )
-    if base_datapack.mqm_candidate is not None and {
+    mqm_candidate = base_datapack.mqm_candidate
+    if (
+        mqm_candidate is not None
+        and "AlO1.5" in mqm_candidate.free_pool
+        and _mqm_candidate_v3_pair_model_active(mqm_candidate, active_names)
+    ):
+        J = _mqm_candidate_reduced_balance_jacobian(
+            y,
+            g,
+            x_target,
+            nu,
+            lnK,
+            S,
+            temperature_K,
+            active_names,
+            mqm_candidate=mqm_candidate,
+        )
+    elif mqm_candidate is not None and {
         "MgO", "SiO2"
     } <= set(active_names):
+        # Preserve the pre-v3 redox Jacobian path for v1/v2.
         J = _mqm_candidate_reduced_balance_jacobian(
             y,
             g,
@@ -2281,7 +2303,38 @@ def _assemble_result(
         for index, value in zip(state.active_parent, state.y)
     }
     mqm_candidate = base_datapack.mqm_candidate
-    if mqm_candidate is not None and {"MgO", "SiO2"} <= active_parent_names:
+    if (
+        mqm_candidate is not None
+        and "AlO1.5" in mqm_candidate.free_pool
+        and _mqm_candidate_v3_pair_model_active(
+            mqm_candidate, active_parent_names
+        )
+    ):
+        parent_free_moles = np.zeros(len(parent_names), dtype=float)
+        parent_free_moles[state.active_parent] = np.exp(state.y)
+        pool_moles, mapping = _mqm_candidate_pool_moles_from_parents(
+            parent_free_moles, parent_names, mqm_candidate
+        )
+        _g, pool_mu, _hessian, _equivalent, _enthalpy = (
+            _mqm_multicomponent_pool_state(
+                pool_moles, temperature_K, mqm_candidate, with_hessian=False
+            )
+        )
+        _basis_gibbs, basis_mu, _basis_hessian = (
+            _mqm_candidate_component_basis_correction(
+                pool_moles, mqm_candidate, temperature_K
+            )
+        )
+        for pool_index, parent_index, multiplier in mapping:
+            if parent_free_moles[parent_index] <= 0.0:
+                continue
+            parent_activities[parent_names[parent_index]] *= math.exp(
+                (
+                    multiplier * pool_mu[pool_index]
+                    + basis_mu[pool_index]
+                ) / (_R_J_MOL_K * temperature_K)
+            )
+    elif mqm_candidate is not None and {"MgO", "SiO2"} <= active_parent_names:
         mg_index = int(np.flatnonzero(state.active_parent == parent_names.index("MgO"))[0])
         si_index = int(np.flatnonzero(state.active_parent == parent_names.index("SiO2"))[0])
         _g, mu_mgo, mu_sio2, _gpp, _pool_y = _mqm_free_pool_state(
