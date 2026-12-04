@@ -176,6 +176,7 @@ def _expected_row_ids(artifact: dict) -> set[str]:
         "packs/imcc-sf04-d066-mgsio-candidate-v1.json",
         "packs/imcc-sf04-d066-mqm-candidate-v1.json",
         "packs/imcc-sf04-d066-mqm-candidate-v2.json",
+        "packs/imcc-sf04-d066-mqm-candidate-v3.json",
     }:
         content = json.loads(path.read_text(encoding="utf-8"))
         return {f"{row['row']}:{row['complex']}" for row in content["rows"]}
@@ -266,7 +267,7 @@ def test_default_artifacts_match_the_loaded_package_data() -> None:
     profile = load_profile("openimcc")
 
     assert manifest["schema"] == "openimcc-coefficient-ancestry.v1"
-    assert len(entries) == 48
+    assert len(entries) == 49
     for entry in entries:
         raw = resources.files("openimcc").joinpath(*entry["file"].split("/")).read_bytes()
         assert hashlib.sha256(raw).hexdigest() == entry["digest"]

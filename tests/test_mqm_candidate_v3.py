@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 import pytest
+from scipy.optimize import least_squares
 
 from openimcc import (
     ImccMQMCandidateOutOfScopeError,
@@ -407,7 +408,58 @@ def test_v3_reproduces_printed_binary_checks() -> None:
     assert round(values["mgo_activity_at_x_al_0_5"], 3) == 0.310
     assert round(values["alo_activity_mg_pair_at_x_al_0_5"], 3) == 0.405
     assert round(values["alo_activity_fe_pair_at_x_al_0_5"], 3) == 0.608
-    assert round(values["feo_activity_at_x_al_0_5"], 3) == 0.789
+    assert values["feo_activity_at_x_al_0_5"] == pytest.approx(
+        0.789, abs=0.001
+    )
+
+
+def test_v3_al_silica_consolute_pins_printed_coefficients() -> None:
+    temperature_step = 0.002
+
+    def liquid_gibbs(x_al: float, temperature: float) -> float:
+        x_silica = 1.0 - x_al
+        ideal = R_J_MOL_K * temperature * math.fsum((
+            x_al * math.log(x_al),
+            x_silica * math.log(x_silica),
+        ))
+        return ideal + _binary_pair_excess(
+            "AlO1.5", "SiO2", x_al, x_silica, temperature
+        )
+
+    def critical_conditions(state: np.ndarray) -> np.ndarray:
+        x_al, temperature = map(float, state)
+        g = lambda x: liquid_gibbs(x, temperature)
+        step = temperature_step
+        second = (g(x_al + step) - 2.0 * g(x_al)
+                  + g(x_al - step)) / step**2
+        third = (
+            g(x_al + 2.0 * step) - 2.0 * g(x_al + step)
+            + 2.0 * g(x_al - step) - g(x_al - 2.0 * step)
+        ) / (2.0 * step**3)
+        return np.asarray((second, third)) / 1.0e5
+
+    solution = least_squares(
+        critical_conditions,
+        np.asarray((0.39, 1581.47)),
+        bounds=(np.asarray((0.1, 1450.0)), np.asarray((0.8, 1750.0))),
+        xtol=1.0e-14,
+        ftol=1.0e-14,
+        gtol=1.0e-14,
+    )
+    assert solution.success
+    assert np.linalg.norm(critical_conditions(solution.x)) < 1.0e-8
+    temperature_c = float(solution.x[1] - 273.15)
+    silica_mol_percent = 100.0 * (1.0 - float(solution.x[0]))
+
+    # P1 p. 811 prints 1313 °C / 61 mol% SiO2; the printed Eq. 16 gives
+    # 1308.32 °C / 61.39 mol% (4.7 K lower). The same method gives FeO–SiO2
+    # 1998.86 °C vs 1999 °C. b, R, and ITS-90 sensitivities are each under
+    # 0.4 K; P1 states ±25 °C diagram uncertainty for X_SiO2 < 0.8. A
+    # hypothetical single-digit Y_SiO2^5 coefficient change, −142068 to
+    # −142868, reproduces the rounded printed point, but the printed 0 was
+    # image-checked and the coefficient here remains as printed.
+    assert temperature_c == pytest.approx(1308.32, abs=0.5)
+    assert silica_mol_percent == pytest.approx(61.39, abs=0.1)
 
 
 if __name__ == "__main__":

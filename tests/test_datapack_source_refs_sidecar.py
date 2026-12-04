@@ -21,8 +21,8 @@ from test_melt_source_transcriptions import (
 ROOT = Path(__file__).resolve().parents[1]
 PACK_DIR = ROOT / "src" / "openimcc" / "data" / "packs"
 SIDECAR_PATH = ROOT / "src" / "openimcc" / "data" / "source-refs-sidecar.json"
-# Re-pinned after the CaO–MgO–FeO–SiO2 MQM v2 candidate provenance was finalized.
-MANIFEST_SHA256 = "38e3896550426826de4d034251019186dc20e6a8d18972e2e5e4212b4fbbd955"
+# Re-pinned after the CaO–MgO–FeO–Al2O3–SiO2 MQM v3 candidate was added.
+MANIFEST_SHA256 = "e020a1dcd27e81b2935052cfd350f88f568988def2952ff6d2fd464bb95dbb49"
 
 
 def _pack_data() -> dict[str, dict[str, Any]]:

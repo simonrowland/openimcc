@@ -183,6 +183,11 @@ excess Gibbs energy is `5014 J/mol` versus “about 5 kJ/mol” in the text
 calculations, so no Table I solid data are needed. The reproducible derivation
 is in `tests/test_mqm_candidate_v3.py`.
 
+For the metastable AlO₁.₅–SiO₂ consolute, the image-checked Eq. 16
+coefficients are used as printed: the calculated 1308.32 °C at 61.39 mol%
+SiO₂ is 4.7 K below P1’s printed 1313 °C at 61 mol%, within its stated
+±25 °C diagram uncertainty for `X_SiO2 < 0.8`.
+
 Only those two CaO–AlO₁.₅–SiO₂ corrections are added. MgO–AlO₁.₅–SiO₂,
 CaO–MgO–AlO₁.₅, FeO-bearing ternaries, and quaternaries remain binary-derived
 Toop predictions. Jung, Decterov & Pelton 2004 MAS terms use a different,

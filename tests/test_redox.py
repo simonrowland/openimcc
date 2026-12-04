@@ -37,7 +37,11 @@ from openimcc.redox_pack import (
     ln_k_prime,
     species_gibbs_j_mol,
 )
-from openimcc.model import ImccMalformedDatapackError
+from openimcc.model import (
+    ImccMalformedDatapackError,
+    _effectively_binary_pair_moles,
+    _effectively_within_parent_set_moles,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -377,7 +381,7 @@ def test_mqm_closed_redox_accepts_in_scope_partitioned_inventory() -> None:
     )
     candidate = profile.melt_pack.mqm_candidate
     assert candidate is not None and candidate.pair_parameters
-    assert redox_module._effectively_within_parent_set_moles(
+    assert _effectively_within_parent_set_moles(
         parent_names, parent_moles, candidate.free_pool
     )
 
@@ -389,10 +393,10 @@ def test_mqm_closed_redox_accepts_in_scope_partitioned_inventory() -> None:
     partitioned_moles = np.asarray(
         [result.parent_moles[name] for name in parent_names], dtype=float
     )
-    assert redox_module._effectively_binary_pair_moles(
+    assert _effectively_binary_pair_moles(
         parent_names, partitioned_moles, "MgO", "SiO2"
     ) is None
-    assert redox_module._effectively_within_parent_set_moles(
+    assert _effectively_within_parent_set_moles(
         parent_names, partitioned_moles, candidate.free_pool
     )
     _assert_redox_parent_mass_balance(result, redox_pack, profile.melt_pack)
@@ -416,7 +420,7 @@ def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> Non
     )
     candidate = profile.melt_pack.mqm_candidate
     assert candidate is not None and candidate.pair_parameters
-    assert redox_module._effectively_within_parent_set_moles(
+    assert _effectively_within_parent_set_moles(
         parent_names, parent_moles, candidate.free_pool
     )
 
@@ -425,7 +429,7 @@ def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> Non
     after_iron_partition = parent_moles.copy()
     after_iron_partition[fe_index] -= 0.04
     assert parent_moles[al_index] / np.sum(parent_moles) < 0.01
-    assert not redox_module._effectively_within_parent_set_moles(
+    assert not _effectively_within_parent_set_moles(
         parent_names, after_iron_partition, candidate.free_pool
     )
 
