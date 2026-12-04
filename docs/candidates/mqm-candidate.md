@@ -58,12 +58,12 @@ place; roots failing the projected-speciation stability test or full-liquid
 tangent-plane check are removed before selecting the lowest-Gibbs stable
 root.
 
-The stability gate first checks the free-pool Gibbs tangent plane, then runs a
-full-liquid tangent-plane check over parent compositions only when the pool
-check is negative. The full-liquid check re-equilibrates retained associates at
-each trial. Both checks use constrained multistart minimization and report
-distances and tolerance in J/mol oxide; they are not certified global
-minimizations.
+The stability gate first uses a free-pool tangent-plane multistart as a screen.
+Only when it finds a negative pool TPD, the model maps that pool minimizer to
+parent composition, re-equilibrates retained associates, and evaluates the
+full-liquid TPD there followed by one bounded local descent. This confirms the
+pool witness; it is not a certified global minimization. The pool and
+full-liquid distances and tolerance are in J/mol oxide.
 For an effectively binary MgO–SiO₂ pool, v2 routes through the original v1
 binary evaluator and preserves its binary miscibility-gap check and numerical
 behavior.

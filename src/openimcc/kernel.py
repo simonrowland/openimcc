@@ -1804,15 +1804,15 @@ def _mqm_candidate_full_liquid_tangent_plane_distance(
     parent_names: Sequence[str],
     block: MqmCandidateBlock,
 ) -> float:
-    """Minimize the full-liquid TPD over parent compositions."""
-    # On the parent-feed simplex x, the tangent at reference x0 is
-    # g(x0) + mu0·(x - x0), so TPD(x) = g(x) - that plane. Because g is
-    # homogeneous, its intercept is zero apart from numerical error. Here x
-    # is bulk parent composition, while mu0 comes from the free-parent
-    # activities plus MQM excess potentials. Re-equilibrate retained
-    # associates at every trial: holding them fixed would evaluate a
-    # non-equilibrium slice rather than the full liquid Gibbs function.
-    # Gibbs, parent potentials and TPD are all J/mol oxide.
+    """Confirm the pool witness with a bounded full-liquid TPD descent."""
+    # On the parent-composition simplex x, the tangent at reference x0 is
+    # g(x0) + mu0·(x - x0), so TPD(x) = g(x) minus that plane. Here x is bulk
+    # parent composition, while mu0 comes from free-parent activities plus
+    # MQM excess potentials. Re-equilibrate retained associates at every
+    # trial: fixing them would evaluate a non-equilibrium slice, not the full
+    # liquid Gibbs function. Gibbs, parent potentials and TPD are J/mol oxide.
+    # This confirms the negative pool witness; one bounded local descent is
+    # not a certified global minimization.
     x_reference = np.asarray(parent_composition, dtype=float)
     reference_z = np.asarray(reference_z, dtype=float)
     n_parent = x_reference.size
@@ -1851,14 +1851,7 @@ def _mqm_candidate_full_liquid_tangent_plane_distance(
         )
         return values / float(np.sum(values))
 
-    starts = [project(pool_trial)]
-    starts.append(np.full(n_parent, 1.0 / n_parent))
-    starts.extend(np.eye(n_parent, dtype=float))
-    for first in range(n_parent):
-        for second in range(first + 1, n_parent):
-            midpoint = np.zeros(n_parent, dtype=float)
-            midpoint[first] = midpoint[second] = 0.5
-            starts.append(midpoint)
+    witness = project(pool_trial)
 
     lower = np.full(n_species, -200.0)
     upper = np.full(n_species, 100.0)
@@ -1866,8 +1859,11 @@ def _mqm_candidate_full_liquid_tangent_plane_distance(
     residual_tol = 2.0 * tol
     max_nfev = max(10, max_iter * (n_species + 1))
     evaluated: dict[tuple[float, ...], tuple[float, np.ndarray]] = {}
+    previous_trial: np.ndarray | None = None
+    previous_solution: np.ndarray | None = None
 
     def value_and_gradient(composition: np.ndarray) -> tuple[float, np.ndarray]:
+        nonlocal previous_trial, previous_solution
         trial = project(composition)
         key = tuple(float(value) for value in trial)
         if key in evaluated:
@@ -1878,8 +1874,12 @@ def _mqm_candidate_full_liquid_tangent_plane_distance(
             evaluated[key] = (tpd, gradient.copy())
             return tpd, gradient
 
-        log_change = np.log(trial / x_reference)
-        start = reference_z.copy()
+        if previous_trial is None or previous_solution is None:
+            log_change = np.log(trial / x_reference)
+            start = reference_z.copy()
+        else:
+            log_change = np.log(trial / previous_trial)
+            start = previous_solution.copy()
         start[:n_parent] += log_change
         if lnK.size:
             start[n_parent:] += nu.T @ log_change
@@ -1948,27 +1948,27 @@ def _mqm_candidate_full_liquid_tangent_plane_distance(
         tpd = (
             gibbs - float(np.dot(reference_mu, trial)) - tangent_intercept
         )
+        previous_trial = trial.copy()
+        previous_solution = solved_x.copy()
         return record(tpd, trial_mu - reference_mu)
 
-    minima = [0.0] + [
-        value_and_gradient(start)[0]
-        for start in starts
-        if np.all(np.isfinite(start))
-    ]
+    witness_tpd, _witness_gradient = value_and_gradient(witness)
+    minima = [witness_tpd]
     constraints = ({"type": "eq", "fun": lambda value: float(np.sum(value) - 1.0)},)
     bounds = [(composition_floor, 1.0)] * n_parent
-    for start in starts:
-        result = minimize(
-            value_and_gradient,
-            project(start),
-            jac=True,
-            method="SLSQP",
-            bounds=bounds,
-            constraints=constraints,
-            options={"ftol": 1.0e-9, "maxiter": 100},
-        )
-        if math.isfinite(float(result.fun)):
-            minima.append(float(result.fun))
+    result = minimize(
+        value_and_gradient,
+        witness,
+        jac=True,
+        method="SLSQP",
+        bounds=bounds,
+        constraints=constraints,
+        options={"ftol": 1.0e-9, "maxiter": 1},
+    )
+    if np.shape(result.x) == witness.shape and np.all(np.isfinite(result.x)):
+        local_tpd, _local_gradient = value_and_gradient(result.x)
+        if math.isfinite(local_tpd):
+            minima.append(local_tpd)
     return min(minima)
 
 
