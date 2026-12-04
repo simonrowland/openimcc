@@ -20,7 +20,6 @@ from scipy.optimize import linprog
 
 from openimcc._constants import MOLAR_MASS_G_MOL, R_J_MOL_K as _R_J_MOL_K
 from openimcc.kernel import (
-    ImccMQMCandidateOutOfScopeError,
     ImccRefusal,
     _mqm_candidate_reduced_balance_jacobian,
     _mqm_free_pool_state,
@@ -37,8 +36,7 @@ from openimcc.model import (
     _FEO_LIQUID_CANDIDATE_ABSENT,
     _NO_FEO_LIQUID_CANDIDATE,
     PackRowParticipation,
-    _effectively_binary_pair_moles,
-    _effectively_within_parent_set_moles,
+    _require_mqm_candidate_scope,
     _pack_row_participation,
     load_datapack,
 )
@@ -665,25 +663,6 @@ def _inventory_parent_moles(
     return parent_moles, oxygen
 
 
-def _require_mqm_candidate_scope(
-    parent_names: Sequence[str], parent_moles: np.ndarray, base_datapack: Any
-) -> None:
-    candidate = base_datapack.mqm_candidate
-    if candidate is None:
-        return
-    in_scope = (
-        _effectively_within_parent_set_moles(
-            parent_names, parent_moles, candidate.free_pool
-        )
-        if candidate.pair_parameters
-        else _effectively_binary_pair_moles(
-            parent_names, parent_moles, "MgO", "SiO2"
-        ) is not None
-    )
-    if not in_scope:
-        raise ImccMQMCandidateOutOfScopeError(candidate.free_pool)
-
-
 def _active_inner_once(
     parent_moles: np.ndarray,
     temperature_K: float,
@@ -699,7 +678,9 @@ def _active_inner_once(
     composition_ln_k: Mapping[str, float] | None = None,
 ) -> _LiquidState:
     parent_names = _redox_parent_names(redox_pack)
-    _require_mqm_candidate_scope(parent_names, parent_moles, base_datapack)
+    _require_mqm_candidate_scope(
+        parent_names, parent_moles, base_datapack.mqm_candidate
+    )
     redox_rows = _redox_complex_rows(redox_pack)
     if exclude_fe_redox:
         fe_parent_names = {
@@ -2514,7 +2495,9 @@ def _evaluate_redox_with_packs(
         redox_pack,
         require_oxygen=mode == "closed",
     )
-    _require_mqm_candidate_scope(parent_names, parent_moles, base_datapack)
+    _require_mqm_candidate_scope(
+        parent_names, parent_moles, base_datapack.mqm_candidate
+    )
     if warm_start is None:
         y_seed = None
     else:

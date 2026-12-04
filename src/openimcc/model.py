@@ -640,25 +640,31 @@ def _effectively_within_parent_set_moles(
     )
 
 
+def _mqm_candidate_in_scope(
+    parent_oxides: Sequence[str],
+    moles: np.ndarray,
+    candidate: MqmCandidateBlock | None,
+) -> bool:
+    if candidate is None:
+        return True
+    if candidate.pair_parameters:
+        return _effectively_within_parent_set_moles(
+            parent_oxides,
+            moles,
+            candidate.parent_oxide_names or candidate.free_pool,
+        )
+    return _effectively_binary_pair_moles(
+        parent_oxides, moles, "MgO", "SiO2"
+    ) is not None
+
+
 def _require_mqm_candidate_scope(
     parent_oxides: Sequence[str],
     moles: np.ndarray,
     candidate: MqmCandidateBlock | None,
 ) -> None:
-    if candidate is None:
-        return
-    in_scope = (
-        _effectively_within_parent_set_moles(
-            parent_oxides,
-            moles,
-            candidate.parent_oxide_names or candidate.free_pool,
-        )
-        if candidate.pair_parameters
-        else _effectively_binary_pair_moles(
-            parent_oxides, moles, "MgO", "SiO2"
-        ) is not None
-    )
-    if not in_scope:
+    if not _mqm_candidate_in_scope(parent_oxides, moles, candidate):
+        assert candidate is not None
         raise ImccMQMCandidateOutOfScopeError(
             candidate.parent_oxide_names or candidate.free_pool
         )

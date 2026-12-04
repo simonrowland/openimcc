@@ -435,6 +435,40 @@ def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> Non
     assert refusal.value.code == "imcc_mqm_candidate_binary_only"
 
 
+def test_mqm_v3_imposed_redox_uses_alumina_parent_scope() -> None:
+    inventory = {"Ca": 1.0, "Al": 2.0, "Si": 1.0, "O": 6.0}
+    result = evaluate_redox(
+        inventory,
+        1873.0,
+        "imposed",
+        lambda_imposed=-8.0,
+        profile="mqm-candidate-v3",
+    )
+    assert result.lambda_ln_f_o2 == -8.0
+
+    # The prior four-parent v2 scope still treats Al2O3 as outside its pool.
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as v2_refusal:
+        evaluate_redox(
+            inventory,
+            1873.0,
+            "imposed",
+            lambda_imposed=-8.0,
+            profile="mqm-candidate",
+        )
+    assert v2_refusal.value.code == "imcc_mqm_candidate_binary_only"
+
+    # Na2O is outside the v3 pool and remains a scope refusal at 25 mol%.
+    with pytest.raises(ImccMQMCandidateOutOfScopeError) as outside_refusal:
+        evaluate_redox(
+            {"Ca": 1.0, "Al": 2.0, "Si": 1.0, "Na": 2.0, "O": 7.0},
+            1873.0,
+            "imposed",
+            lambda_imposed=-8.0,
+            profile="mqm-candidate-v3",
+        )
+    assert outside_refusal.value.code == "imcc_mqm_candidate_binary_only"
+
+
 def test_redox_reference_outputs_before_generalized_rows() -> None:
     fe_closed = evaluate_redox({"Fe": 1.0, "O": 1.25}, 2200.0, "closed")
     assert fe_closed.lambda_ln_f_o2 == pytest.approx(-1.5205238540751636, rel=1.0e-12)

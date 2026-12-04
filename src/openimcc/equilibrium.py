@@ -39,8 +39,7 @@ from openimcc.janaf_crystals import (
 from openimcc.kernel import ImccMQMCandidateOutOfScopeError, ImccRefusal
 from openimcc.model import (
     ImccLoadedDatapack,
-    _effectively_binary_pair_moles,
-    _effectively_within_parent_set_moles,
+    _mqm_candidate_in_scope,
     evaluate,
     load_datapack,
 )
@@ -385,16 +384,12 @@ def _mqm_candidate_out_of_scope(
     parent_moles = np.asarray(
         [bulk.get(name, 0.0) for name in parent_names], dtype=float
     )
-    if block.pair_parameters:
-        if _effectively_within_parent_set_moles(
-            parent_names, parent_moles, block.free_pool
-        ):
-            return None
-        return ImccMQMCandidateOutOfScopeError(block.free_pool)
-    if _effectively_binary_pair_moles(
-        parent_names, parent_moles, "MgO", "SiO2"
-    ) is not None:
+    if _mqm_candidate_in_scope(parent_names, parent_moles, block):
         return None
+    if block.pair_parameters:
+        return ImccMQMCandidateOutOfScopeError(
+            block.parent_oxide_names or block.free_pool
+        )
     return ImccMQMCandidateOutOfScopeError()
 
 

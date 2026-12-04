@@ -276,6 +276,45 @@ def test_v3_ternary_values_and_analytic_derivatives(
     np.testing.assert_allclose(analytic, finite_difference, rtol=2.0e-8, atol=2.0e-4)
 
 
+def test_v3_excess_chemical_potentials_differentiate_total_excess_gibbs() -> None:
+    block = load_profile("mqm-candidate-v3").melt_pack.mqm_candidate
+    assert block is not None
+    target_equivalent = np.asarray((0.2, 0.0, 0.0, 0.3, 0.5))
+    coordination = np.asarray(block.coordination_numbers)
+    pool = target_equivalent / coordination
+    pool /= float(np.sum(pool))
+    temperature = 1873.0
+
+    _gibbs, chemical_potentials, equivalent, _pairs, _enthalpy = (
+        _mqm_multicomponent_pool_core(pool, temperature, block)
+    )
+    np.testing.assert_allclose(equivalent, target_equivalent, atol=1.0e-15)
+
+    def extensive_excess(amounts: np.ndarray) -> float:
+        molar_excess = _mqm_multicomponent_pool_core(
+            amounts, temperature, block
+        )[0]
+        return float(np.sum(amounts)) * molar_excess
+
+    active = np.flatnonzero(target_equivalent > 0.0)
+    finite_difference = np.zeros(active.size)
+    for offset, index in enumerate(active):
+        step = float(pool[index]) * 1.0e-5
+        plus, minus = pool.copy(), pool.copy()
+        plus[index] += step
+        minus[index] -= step
+        finite_difference[offset] = (
+            extensive_excess(plus) - extensive_excess(minus)
+        ) / (2.0 * step)
+
+    np.testing.assert_allclose(
+        finite_difference,
+        chemical_potentials[active],
+        rtol=2.0e-6,
+        atol=2.0e-3,
+    )
+
+
 def test_v3_scope_uses_parent_oxide_shares_and_keeps_refusal_code() -> None:
     profile = load_profile("mqm-candidate-v3")
     block = profile.melt_pack.mqm_candidate
@@ -368,6 +407,7 @@ def test_v3_reproduces_printed_binary_checks() -> None:
     assert round(values["mgo_activity_at_x_al_0_5"], 3) == 0.310
     assert round(values["alo_activity_mg_pair_at_x_al_0_5"], 3) == 0.405
     assert round(values["alo_activity_fe_pair_at_x_al_0_5"], 3) == 0.608
+    assert round(values["feo_activity_at_x_al_0_5"], 3) == 0.789
 
 
 if __name__ == "__main__":
