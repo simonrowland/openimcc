@@ -2,7 +2,7 @@
 
 The defaults are the best measured combination; candidates are opt-in and never change the defaults.
 
-- [Wu MgO–SiO2 MQM candidate](mqm-candidate.md) — Select and inspect the binary MQM melt candidate.
+- [MQM candidates](mqm-candidate.md) — Select the alumina-extended candidate or reproduce an earlier pack.
 - [Experimental MgO–SiO2 MQM candidate](mgo-sio2-mqm-candidate.md) — Read the independent Wu-model comparison.
 - [MgO–SiO2 minimal-associate candidate](mgsio-candidate.md) — Review the constrained two-associate activity fit.
 - [Mg-silicate activity candidate](silicate-candidate.md) — Review the Mg-silicate association refit.

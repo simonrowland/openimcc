@@ -196,7 +196,7 @@ def _mqm_edge_series_reference(
 
 def test_binary_join_matches_wu_standard_mixing_before_conversion() -> None:
     temperature = 1873.15
-    profile = load_profile("mqm-candidate")
+    profile = load_profile("mqm-candidate-v2")
     standards = load_gas_datapack()
     for x_sio2 in (0.10, 0.30, 0.50, 0.563):
         composition = {"MgO": 1.0 - x_sio2, "SiO2": x_sio2}
@@ -225,7 +225,7 @@ def test_mg_free_cas_na_face_is_out_of_scope_and_default_is_unchanged() -> None:
     before = evaluate(_CAS_ZERO_MG, temperature, allow_extrapolation=True)
     with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
         evaluate(
-            _CAS_ZERO_MG, temperature, profile="mqm-candidate",
+            _CAS_ZERO_MG, temperature, profile="mqm-candidate-v2",
             allow_extrapolation=True,
         )
     after = evaluate(_CAS_ZERO_MG, temperature, allow_extrapolation=True)
@@ -244,7 +244,7 @@ def test_exposed_mg_free_sodium_silicate_is_outside_candidate_scope() -> None:
     evaluate(composition, 1673.0, allow_extrapolation=True)
     with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
         evaluate(
-            composition, 1673.0, profile="mqm-candidate",
+            composition, 1673.0, profile="mqm-candidate-v2",
             allow_extrapolation=True,
         )
     assert refusal.value.code == "imcc_mqm_candidate_binary_only"
@@ -260,7 +260,7 @@ def test_exposed_mare_basalt_is_refused_as_multicomponent() -> None:
             composition,
             1800.0,
             basis_type="wt",
-            profile="mqm-candidate",
+            profile="mqm-candidate-v2",
             allow_extrapolation=True,
             max_iter=1,
         )
@@ -275,7 +275,7 @@ def test_gas_composition_path_enforces_mqm_candidate_scope() -> None:
             1.0e-8,
             gas_species=("O2",),
             composition_wt_pct={"SiO2": 85.0, "Al2O3": 15.0},
-            profile="mqm-candidate",
+            profile="mqm-candidate-v2",
         )
     assert refusal.value.code == "imcc_mqm_candidate_binary_only"
 
@@ -294,7 +294,7 @@ def test_gas_composition_path_enforces_mqm_candidate_scope() -> None:
 def test_multicomponent_candidate_reduces_to_each_published_binary(
     first: str, second: str,
 ) -> None:
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None and block.pair_parameters
     amounts = {first: 0.37, second: 0.63}
     pool = np.asarray([amounts.get(name, 0.0) for name in block.free_pool])
@@ -339,7 +339,7 @@ def test_mqm_v2_keeps_the_existing_mgsi_coefficient_bytes() -> None:
 
 
 def test_multicomponent_candidate_is_continuous_at_the_mgsi_binary_edge() -> None:
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None and block.pair_parameters
     temperature = 2000.0
     binary = np.asarray((0.0, 0.60, 0.0, 0.40))
@@ -401,7 +401,7 @@ def _assert_pool_chemical_potentials_match_finite_difference(
 def test_multicomponent_pool_binary_potentials_match_finite_difference(
     pair: tuple[str, str], first_fraction: float
 ) -> None:
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None and block.pair_parameters
     amounts = {pair[0]: first_fraction, pair[1]: 1.0 - first_fraction}
     pool = np.asarray(
@@ -426,7 +426,7 @@ def test_multicomponent_pool_binary_potentials_match_finite_difference(
 def test_multicomponent_pool_interior_potentials_match_finite_difference(
     amounts: dict[str, float],
 ) -> None:
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None and block.pair_parameters
     pool = np.asarray(
         [amounts.get(name, 0.0) for name in block.free_pool], dtype=float
@@ -437,7 +437,7 @@ def test_multicomponent_pool_interior_potentials_match_finite_difference(
 
 
 def test_multicomponent_pool_potentials_and_tangent_plane_are_consistent() -> None:
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None and block.pair_parameters
     temperature = 2200.0
     pool = np.asarray((0.21, 0.33, 0.16, 0.30))
@@ -456,7 +456,7 @@ def test_multicomponent_pool_potentials_and_tangent_plane_are_consistent() -> No
 
 
 def test_multicomponent_trace_pool_hessian_ignores_absent_insertion_potential() -> None:
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None and block.pair_parameters
     pool = np.asarray((0.0, 0.40, 1.0e-12, 0.60))
     _g, mu, hessian, _equivalent, _enthalpy = (
@@ -483,7 +483,7 @@ def test_mqm_candidate_accepts_stable_cao_mgo_sio2_liquids(
     result = evaluate(
         composition,
         1873.15,
-        profile="mqm-candidate",
+        profile="mqm-candidate-v2",
         allow_extrapolation=True,
         allow_out_of_envelope=True,
     )
@@ -497,7 +497,7 @@ def test_mqm_v2_pure_mgo_sio2_outputs_match_v1_byte_for_byte(
     v1 = load_datapack(
         ROOT / "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v1.json"
     )
-    v2 = load_profile("mqm-candidate").melt_pack
+    v2 = load_profile("mqm-candidate-v2").melt_pack
     v1_block = v1.mqm_candidate
     v2_block = v2.mqm_candidate
     assert v1_block is not None and v2_block is not None
@@ -568,7 +568,7 @@ def test_ca_sio2_candidate_activities_compare_with_exposed_kume_2000_table_1() -
             predictions[cache_key] = evaluate(
                 composition_wt_pct_for_point(point, compositions),
                 temperature,
-                profile="mqm-candidate",
+                profile="mqm-candidate-v2",
                 basis_type="wt",
                 allow_extrapolation=True,
                 allow_out_of_envelope=True,
@@ -594,11 +594,11 @@ def test_ca_sio2_candidate_activities_compare_with_exposed_kume_2000_table_1() -
 def test_composition_envelope_refusal_precedes_mqm_scope_refusal() -> None:
     composition = {"MgO": 20.0, "SiO2": 20.0, "Na2O": 60.0}
     with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError):
-        evaluate(composition, 1873.0, profile="mqm-candidate")
+        evaluate(composition, 1873.0, profile="mqm-candidate-v2")
 
     with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
         evaluate(
-            composition, 1873.0, profile="mqm-candidate",
+            composition, 1873.0, profile="mqm-candidate-v2",
             allow_out_of_envelope=True,
         )
     assert refusal.value.code == "imcc_mqm_candidate_binary_only"
@@ -613,7 +613,7 @@ def test_selector_chooses_stable_root_when_direct_and_continuation_compete(
     formula_units = np.asarray((2.0,))
     temperature = 1960.0
     parent_names = ("MgO", "SiO2", "Na2O")
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
 
     def solve() -> tuple[
         np.ndarray, np.ndarray, float, int, float, float, float, str, int
@@ -704,7 +704,7 @@ def test_mqm_gap_filter_precedes_root_deduplication_independent_of_order(
     ln_k = np.empty(0)
     formula_units = np.empty(0)
     parent_names = ("MgO", "SiO2")
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     edge = 0.6 - mqm_mgo_sio2_module._BINODAL_STEP
     inside_gap = edge + 2.0e-9
     outside_gap = edge - 2.0e-9
@@ -786,7 +786,7 @@ def test_continuation_endpoint_agrees_with_direct_root_when_branches_match(
     formula_units = np.asarray((2.0,))
     temperature = 2500.0
     parent_names = ("MgO", "SiO2")
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
 
     def solve() -> tuple[
         np.ndarray, np.ndarray, float, int, float, float, float, str, int
@@ -839,7 +839,7 @@ def test_continuation_retry_exhaustion_is_typed_and_counted(
     nu = np.asarray(((1.0,), (1.0,)))
     ln_k = np.asarray((1.0,))
     formula_units = np.asarray((2.0,))
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     solver_nfev: list[int] = []
 
     def fail_ideal_seed(*args: Any, **kwargs: Any) -> Any:
@@ -906,7 +906,7 @@ def test_low_temperature_near_binary_multicomponent_feed_is_out_of_scope() -> No
                 "Al2O3": 0.03, "FeO": 0.02, "Na2O": 0.01,
             },
             1300.0,
-            profile="mqm-candidate",
+            profile="mqm-candidate-v2",
             allow_extrapolation=True,
             allow_out_of_envelope=True,
         )
@@ -1078,7 +1078,7 @@ def test_excess_potentials_have_finite_limits_when_free_pool_ratio_underflows() 
 
 
 def test_mno_multicomponent_feed_is_outside_candidate_scope() -> None:
-    profile = load_profile("mqm-candidate")
+    profile = load_profile("mqm-candidate-v2")
     assert profile.melt_pack.mqm_candidate is not None
     with pytest.raises(ImccMQMCandidateOutOfScopeError):
         evaluate(
@@ -1091,7 +1091,7 @@ def test_binary_gap_refusal_and_multicomponent_scope_refusals() -> None:
     with pytest.raises(ImccMQMCandidateNonconvexError) as binary_refusal:
         evaluate(
             {"MgO": 0.30, "SiO2": 0.70}, 1960.0,
-            profile="mqm-candidate", allow_extrapolation=True,
+            profile="mqm-candidate-v2", allow_extrapolation=True,
         )
     assert "y_Si=0.7" in str(binary_refusal.value)
     assert "J/mol" not in str(binary_refusal.value)
@@ -1099,19 +1099,19 @@ def test_binary_gap_refusal_and_multicomponent_scope_refusals() -> None:
     with pytest.raises(ImccMQMCandidateNonconvexError):
         evaluate(
             {"MgO": 0.30, "SiO2": 0.70, "Na2O": 1.0e-8}, 1960.0,
-            profile="mqm-candidate", allow_extrapolation=True,
+            profile="mqm-candidate-v2", allow_extrapolation=True,
         )
 
     for temperature, weight_percent in _MARKOVA_PANEL_VI_WT:
         with pytest.raises(ImccMQMCandidateOutOfScopeError):
             evaluate(
                 _mole_fractions_from_wt(weight_percent), temperature,
-                profile="mqm-candidate", allow_extrapolation=True,
+                profile="mqm-candidate-v2", allow_extrapolation=True,
                 allow_out_of_envelope=True,
             )
     with pytest.raises(ImccMQMCandidateOutOfScopeError):
         evaluate(
-            _HASHIMOTO_START, 1973.15, profile="mqm-candidate",
+            _HASHIMOTO_START, 1973.15, profile="mqm-candidate-v2",
             allow_extrapolation=True, allow_out_of_envelope=True,
         )
 
@@ -1168,7 +1168,7 @@ def test_full_liquid_confirmation_accepts_pool_only_false_refusals(
     result = evaluate(
         composition,
         temperature,
-        profile="mqm-candidate",
+        profile="mqm-candidate-v2",
         allow_extrapolation=True,
         allow_out_of_envelope=True,
     )
@@ -1204,7 +1204,7 @@ def test_full_liquid_confirmation_preserves_negative_tpd_refusals(
         evaluate(
             composition,
             temperature,
-            profile="mqm-candidate",
+            profile="mqm-candidate-v2",
             allow_extrapolation=True,
             allow_out_of_envelope=True,
         )
@@ -1254,7 +1254,7 @@ def test_failed_full_liquid_witness_solve_keeps_pool_refusal(
         evaluate(
             composition,
             1722.15,
-            profile="mqm-candidate",
+            profile="mqm-candidate-v2",
             allow_extrapolation=True,
             allow_out_of_envelope=True,
         )
@@ -1276,7 +1276,7 @@ def test_pool_gate_judges_lowest_gibbs_stable_root(
     ln_k = np.empty(0)
     formula_units = np.empty(0)
     temperature = 1722.15
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None
     lower_g_z = np.log(np.asarray((0.20, 0.30, 0.50)))
     higher_g_z = np.log(np.asarray((0.50, 0.30, 0.20)))
@@ -1422,7 +1422,7 @@ def test_intermediate_silica_nonconvex_diagnostic_is_not_reported_for_feed(
         evaluate(
             composition,
             1726.15,
-            profile="mqm-candidate",
+            profile="mqm-candidate-v2",
             allow_extrapolation=True,
             allow_out_of_envelope=True,
         )
@@ -1448,7 +1448,7 @@ def test_mqm_candidate_refuses_nonconvex_silicate_binaries_without_mgo(
         evaluate(
             composition,
             1873.15,
-            profile="mqm-candidate",
+            profile="mqm-candidate-v2",
             allow_extrapolation=True,
             allow_out_of_envelope=True,
         )
@@ -1462,11 +1462,11 @@ def test_mqm_candidate_fringe_aluminate_mass_action_uses_corrected_activities() 
     result = evaluate(
         {"CaO": 0.50, "SiO2": 0.495, "Al2O3": 0.005},
         temperature,
-        profile="mqm-candidate",
+        profile="mqm-candidate-v2",
         allow_extrapolation=True,
         allow_out_of_envelope=True,
     )
-    pack = load_profile("mqm-candidate").melt_pack.kernel_datapack
+    pack = load_profile("mqm-candidate-v2").melt_pack.kernel_datapack
     reaction_index = pack.reactions.index("Ca2Al2SiO7")
     stoichiometry = pack.nu[:, reaction_index]
     log_k = math.log(10.0) * (
@@ -1495,7 +1495,7 @@ def test_default_output_is_bitwise_unchanged_by_candidate_evaluation() -> None:
     )
     with pytest.raises(ImccMQMCandidateOutOfScopeError):
         evaluate(
-            _HASHIMOTO_START, temperature, profile="mqm-candidate",
+            _HASHIMOTO_START, temperature, profile="mqm-candidate-v2",
             allow_extrapolation=True, allow_out_of_envelope=True,
         )
     after = evaluate(
@@ -1520,25 +1520,25 @@ def test_redox_refuses_out_of_scope_candidate_and_equilibrate_is_explicit() -> N
     assert default_redox.parent_activity["MgO"] > 0.0
     with pytest.raises(ImccMQMCandidateOutOfScopeError):
         evaluate_redox(
-            inventory, 3000.0, "closed", profile="mqm-candidate"
+            inventory, 3000.0, "closed", profile="mqm-candidate-v2"
         )
     in_scope_inventory = {
         "Si": 0.1, "Mg": 1.5, "Fe": 0.15, "Ca": 0.1, "O": 1.95,
     }
     candidate_redox = evaluate_redox(
-        in_scope_inventory, 3000.0, "closed", profile="mqm-candidate"
+        in_scope_inventory, 3000.0, "closed", profile="mqm-candidate-v2"
     )
     assert candidate_redox.parent_activity["CaO"] > 0.0
 
     equilibrium = equilibrate(
         {"MgO": 0.30, "SiO2": 0.70}, 1800.0,
-        pack=load_profile("mqm-candidate").melt_pack,
+        pack=load_profile("mqm-candidate-v2").melt_pack,
     )
     assert equilibrium.refusal is not None
     assert equilibrium.refusal.code == "unsupported_nonconvex_model"
     above_consolute = equilibrate(
         {"MgO": 0.30, "SiO2": 0.70}, 2300.0,
-        candidates=(), pack=load_profile("mqm-candidate").melt_pack,
+        candidates=(), pack=load_profile("mqm-candidate-v2").melt_pack,
     )
     assert above_consolute.refusal is not None
     assert above_consolute.refusal.code == "unsupported_nonconvex_model"
@@ -1552,7 +1552,7 @@ def test_redox_refuses_out_of_scope_candidate_and_equilibrate_is_explicit() -> N
         candidates=(CrystalCandidate(
             "high-G-silica-control", {"SiO2": 1.0}, silica_liquid_g + 100_000.0,
         ),),
-        pack=load_profile("mqm-candidate").melt_pack,
+        pack=load_profile("mqm-candidate-v2").melt_pack,
     )
     assert mg_free.refusal is not None
     assert mg_free.refusal.code == "imcc_mqm_candidate_binary_only"
@@ -1565,13 +1565,13 @@ def test_redox_refuses_out_of_scope_candidate_and_equilibrate_is_explicit() -> N
     with pytest.raises(_EquilibriumModelRefusalError) as scope_refusal:
         _boundary_context(
             {"SiO2": 0.9, "Al2O3": 0.1}, 2000.0, (),
-            load_profile("mqm-candidate").melt_pack,
+            load_profile("mqm-candidate-v2").melt_pack,
         )
     assert scope_refusal.value.code == "imcc_mqm_candidate_binary_only"
     with pytest.raises(_EquilibriumModelRefusalError) as refusal:
         _boundary_context(
             {"MgO": 1.0, "SiO2": 1.0}, 2000.0, (),
-            load_profile("mqm-candidate").melt_pack,
+            load_profile("mqm-candidate-v2").melt_pack,
         )
     assert refusal.value.code == "unsupported_nonconvex_model"
 

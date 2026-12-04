@@ -3387,8 +3387,8 @@ def evaluate(
         Optional named profile (``"openimcc"``, ``"published"``,
         ``"sr-candidate"``, ``"sr-candidate-v1"``, ``"p2o5-candidate"``,
         ``"cao-aluminate-candidate"``, ``"silicate-candidate"``,
-        ``"mgsio-candidate"``, ``"mqm-candidate"``, or
-        ``"mqm-candidate-v3"``), or a loaded
+        ``"mgsio-candidate"``, ``"mqm-candidate"``,
+        ``"mqm-candidate-v2"``, or ``"mqm-candidate-v3"``), or a loaded
         :class:`openimcc.profiles.Profile`.
         It cannot be combined with ``pack``.
 

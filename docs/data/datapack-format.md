@@ -162,8 +162,8 @@ mu*_j,E = 0 for every other free parent or associate
 Here `N_f` is the amount of the free MgO/SiO2 pool. The D066 ideal free-oxide
 entropy already supplies the subtracted term, so adding only `G_E` makes the
 binary join equal Wu's mixing function in Wu standards. No standard-state sum
-is included. The public `mqm-candidate` adapter is restricted to effectively
-binary MgO–SiO₂ feeds: both pair oxides are positive, their share is at least
+is included. The v1 binary candidate is restricted to effectively binary
+MgO–SiO₂ feeds: both pair oxides are positive, their share is at least
 0.98 of total parent moles, and every other parent is below 0.01 of total
 parent moles. Other feeds raise
 `ImccMQMCandidateOutOfScopeError`, code `imcc_mqm_candidate_binary_only`.

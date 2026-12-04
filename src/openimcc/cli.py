@@ -624,7 +624,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     solve.add_argument(
         "--profile",
-        choices=("openimcc", "published"),
+        choices=(
+            "openimcc", "published", "mqm-candidate", "mqm-candidate-v2",
+            "mqm-candidate-v3",
+        ),
         default=None,
         help=(
             "select a matched melt/gas/redox profile (default: openimcc); "

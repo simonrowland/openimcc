@@ -41,7 +41,7 @@ Project documentation grouped by how readers use it.
 ## Candidates
 
 - [Candidate index](candidates/README.md) — Read the opt-in policy and browse candidate model reports.
-- [Wu MgO–SiO2 MQM candidate](candidates/mqm-candidate.md) — Select and inspect the binary MQM melt candidate.
+- [MQM candidates](candidates/mqm-candidate.md) — Select the alumina-extended candidate or reproduce an earlier pack.
 - [Experimental MgO–SiO2 MQM candidate](candidates/mgo-sio2-mqm-candidate.md) — Read the independent Wu-model comparison.
 - [MgO–SiO2 minimal-associate candidate](candidates/mgsio-candidate.md) — Review the constrained two-associate activity fit.
 - [Mg-silicate activity candidate](candidates/silicate-candidate.md) — Review the Mg-silicate association refit.

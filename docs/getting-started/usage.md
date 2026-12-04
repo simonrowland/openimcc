@@ -183,14 +183,14 @@ absolute residual falls from 0.202337 to 0.109047 dex (n=12). The default
 profile is unchanged and this candidate remains opt-in. See [the candidate
 report](../candidates/mgsio-candidate.md) for source, family, and liquidus results.
 
-## Opt-in Wu MgO–SiO₂ MQM candidate
+## Opt-in MQM candidates
 
-Use `load_profile("mqm-candidate")` to select the fixed-parameter Wu 1993
-MgO–SiO₂ free-pool Gibbs candidate. It keeps D066 v4 coefficients, marks
-Mg₂SiO₄ and MgSiO₃ inactive, and does not refit the retained associates. The
-default profile is unchanged. See [the MQM candidate report](../candidates/mqm-candidate.md)
-for the Gibbs function, redox support, nonconvex refusal, and exposed-source
-diagnostics.
+Use `load_profile("mqm-candidate")` to select the newest fixed-parameter
+MQM candidate. It currently loads the alumina-extended v3 pack;
+`load_profile("mqm-candidate-v3")` is an alias. Use
+`load_profile("mqm-candidate-v2")` to reproduce results from the earlier
+four-oxide pack. The default profile is unchanged. See [the MQM candidate
+report](../candidates/mqm-candidate.md) for pack scope and model details.
 
 For example, `evaluate(composition, 1800, profile="published")` selects the
 published melt records, and `evaluate_gas(activities, 1800, 1e-10, profile="published")`

@@ -165,7 +165,8 @@ turn the run limit into an accuracy claim.
 | `cao-aluminate-candidate` | Refitted CaAl4O7 and CaAl12O19 rows |
 | `silicate-candidate` | Refitted Mg2SiO4 and MgSiO3 intercepts |
 | `mgsio-candidate` | A minimal MgO–SiO2 associate set (MgSiO3 off, Mg2SiO4 refitted) |
-| `mqm-candidate` | The fixed-parameter Wu et al. (1993) quasichemical MgO–SiO2 liquid |
+| `mqm-candidate`, `mqm-candidate-v3` | The fixed-parameter alumina-extended MQM candidate; the bare name tracks the newest candidate |
+| `mqm-candidate-v2` | The four-oxide CaO–MgO–FeO–SiO2 MQM candidate for reproducibility |
 
 Pass a profile with `profile=` in Python or `--profile` on the CLI. Every
 candidate is opt-in; see [candidate profiles](docs/candidates/README.md).

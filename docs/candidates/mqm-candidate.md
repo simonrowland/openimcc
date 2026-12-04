@@ -1,11 +1,16 @@
-# Opt-in CaO–MgO–FeO–SiO₂ MQM candidate
+# Opt-in MQM candidates
 
-Select the fixed-parameter candidate with
-`evaluate(composition, T_K, profile="mqm-candidate")`. The named profile now
-loads the immutable v2 pack, `imcc-sf04-d066-mqm-candidate-v2.json`. The
-binary-only v1 pack remains in the manifest as a historical version. Neither
-pack is the default: the default D066 profile and its outputs remain
-unchanged.
+| Profile name | Pack |
+|---|---|
+| `mqm-candidate` | `imcc-sf04-d066-mqm-candidate-v3.json`; the bare name tracks the newest candidate |
+| `mqm-candidate-v3` | `imcc-sf04-d066-mqm-candidate-v3.json`; alias for the bare name |
+| `mqm-candidate-v2` | `imcc-sf04-d066-mqm-candidate-v2.json`; preserves the earlier four-oxide candidate |
+
+These profiles are opt-in. The default D066 profile and its outputs remain
+unchanged. The binary-only v1 pack remains in the manifest as a historical
+version.
+
+## v2 CaO–MgO–FeO–SiO₂ candidate
 
 The v2 scope gate accepts feeds whose CaO, MgO, FeO, and SiO₂ parent moles
 sum to at least 0.98 of total parent moles, while each other parent is below
@@ -134,9 +139,11 @@ basalt refusal, and the exposed Kume comparison.
 
 ## v3 alumina extension
 
-Select this separate immutable pack with
-`evaluate(composition, T_K, profile="mqm-candidate-v3")`. The existing
-`mqm-candidate` profile remains on v2. The v3 model component is AlO₁.₅;
+Select this immutable pack with
+`evaluate(composition, T_K, profile="mqm-candidate")` or the
+`mqm-candidate-v3` alias. Both names load the v3 pack. Use
+`profile="mqm-candidate-v2"` for the earlier four-oxide pack. The v3 model
+component is AlO₁.₅;
 each Al₂O₃ parent mole supplies two model-component moles. Its stored
 coordination is `z_AlO1.5 = 2 × 0.75 × 1.37744375 = 2.066165625`, consistent
 with v2’s `b_SiO2` and P2’s rounded `b_AlO1.5 = 1.0331`. The implementation

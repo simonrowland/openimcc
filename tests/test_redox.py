@@ -374,7 +374,7 @@ def test_mqm_closed_redox_accepts_in_scope_partitioned_inventory() -> None:
         "Fe": 0.009,
         "O": 1.53205,
     }
-    profile = load_profile("mqm-candidate")
+    profile = load_profile("mqm-candidate-v2")
     redox_pack = profile.redox_pack
     parent_names = redox_module._redox_parent_names(redox_pack)
     parent_moles, _oxygen = redox_module._inventory_parent_moles(
@@ -413,7 +413,7 @@ def test_mqm_closed_redox_rechecks_scope_after_iron_partitions_to_metal() -> Non
         "Al": 0.0196,
         "O": 1.4394,
     }
-    profile = load_profile("mqm-candidate")
+    profile = load_profile("mqm-candidate-v2")
     redox_pack = profile.redox_pack
     parent_names = redox_module._redox_parent_names(redox_pack)
     parent_moles, _oxygen = redox_module._inventory_parent_moles(
@@ -458,7 +458,7 @@ def test_mqm_v3_imposed_redox_uses_alumina_parent_scope() -> None:
             1873.0,
             "imposed",
             lambda_imposed=-8.0,
-            profile="mqm-candidate",
+            profile="mqm-candidate-v2",
         )
     assert v2_refusal.value.code == "imcc_mqm_candidate_binary_only"
 

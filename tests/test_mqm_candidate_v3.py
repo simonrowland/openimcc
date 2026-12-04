@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,6 +12,7 @@ import openimcc.kernel as kernel_module
 from openimcc import (
     ImccMQMCandidateOutOfScopeError,
     evaluate,
+    load_datapack,
     load_profile,
 )
 from openimcc._constants import R_J_MOL_K
@@ -346,7 +348,7 @@ def test_v3_scope_uses_parent_oxide_shares_and_keeps_refusal_code() -> None:
 def test_v3_matches_v2_on_cao_sio2_with_no_alumina() -> None:
     composition = {"CaO": 0.4, "SiO2": 0.6}
     v2 = evaluate(
-        composition, 1873.0, profile="mqm-candidate",
+        composition, 1873.0, profile="mqm-candidate-v2",
         allow_extrapolation=True, allow_out_of_envelope=True,
     )
     v3 = evaluate(
@@ -357,6 +359,39 @@ def test_v3_matches_v2_on_cao_sio2_with_no_alumina() -> None:
     np.testing.assert_allclose(v3.parent_gamma, v2.parent_gamma, rtol=1.0e-12, atol=0.0)
     np.testing.assert_allclose(v3.parent_x_star, v2.parent_x_star, rtol=1.0e-12, atol=0.0)
     assert v3.D == pytest.approx(v2.D, rel=1.0e-13)
+
+
+def test_mqm_profile_aliases_and_v2_reproduce_their_packs() -> None:
+    alumina_feed = {"CaO": 0.2, "Al2O3": 0.2, "SiO2": 0.6}
+    newest = evaluate(
+        alumina_feed, 1873.15, profile="mqm-candidate",
+        allow_extrapolation=True, allow_out_of_envelope=True,
+    )
+    alias = evaluate(
+        alumina_feed, 1873.15, profile="mqm-candidate-v3",
+        allow_extrapolation=True, allow_out_of_envelope=True,
+    )
+    for attribute in ("parent_activity", "parent_gamma", "parent_x_star"):
+        np.testing.assert_array_equal(
+            getattr(newest, attribute), getattr(alias, attribute)
+        )
+    assert newest.D == alias.D
+
+    cao_mgo_silica_feed = {"CaO": 1.0, "MgO": 1.0, "SiO2": 2.0}
+    options = {"allow_extrapolation": True, "allow_out_of_envelope": True}
+    v2_profile = evaluate(
+        cao_mgo_silica_feed, 1873.15, profile="mqm-candidate-v2", **options
+    )
+    old_v2_pack = load_datapack(
+        Path(__file__).resolve().parents[1]
+        / "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v2.json"
+    )
+    old_v2 = evaluate(cao_mgo_silica_feed, 1873.15, pack=old_v2_pack, **options)
+    for attribute in ("parent_activity", "parent_gamma", "parent_x_star"):
+        np.testing.assert_array_equal(
+            getattr(v2_profile, attribute), getattr(old_v2, attribute)
+        )
+    assert v2_profile.D == old_v2.D
 
 
 def test_v3_accepts_a_stable_cmas_liquid_at_1873_k() -> None:
@@ -436,8 +471,8 @@ def test_v3_silica_free_ca_mg_aluminate_is_finite() -> None:
 
 def test_v2_silica_free_cao_mgo_does_not_use_the_new_v3_gate() -> None:
     composition = {"CaO": 0.5, "MgO": 0.5}
-    v2 = evaluate(composition, 1873.0, profile="mqm-candidate")
-    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    v2 = evaluate(composition, 1873.0, profile="mqm-candidate-v2")
+    block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None
     assert not _mqm_candidate_v3_pair_model_active(block, ("CaO", "MgO"))
     assert np.all(np.isfinite(v2.parent_activity))
