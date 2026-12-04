@@ -3655,7 +3655,8 @@ def evaluate(
                             y_stage = candidate
                             continue
                         break
-                    # Match the trace walk above to retain its established basin.
+                    # Intermediate roots only seed the walk; the exact-feed
+                    # stage performs the stability check.
                     y_stage = np.log(np.exp(continuation_y))
                     if final_stage:
                         result = replace(

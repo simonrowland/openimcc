@@ -116,11 +116,11 @@ rows were not used to adjust any parameter.
 ## Limits
 
 Wu 1992 Table 4-7 (printed p. 346) did not optimize CaO–MgO–SiO₂, so this
-ternary is a binary-derived Toop prediction. Refusals below the measured
-1687–1689 °C monotectic are metastable liquid-only unmixing predictions, not
-observed two-liquid fields. Wu's table also marks CaO–FeO–SiO₂ as optimized,
-but the compatible ternary coefficients for this parameterization are
-unavailable; the v2 values there do not reproduce that separate assessment.
+ternary is a binary-derived Toop prediction. Refusals below the 1687–1689 °C
+MgO–SiO₂ and CaO–SiO₂ binary monotectics are metastable liquid-only unmixing
+predictions, not observed two-liquid fields. Wu's table also marks CaO–FeO–SiO₂
+as optimized, but the compatible ternary coefficients for this parameterization
+are unavailable; the v2 values there do not reproduce that separate assessment.
 The model also does not add alumina. An Al₂O₃ extension needs the
 Eriksson–Pelton 1993 parameterization in *Metallurgical Transactions B* 24B,
 807. Alkalis, TiO₂, MnO, and other parents remain outside the stated scope.

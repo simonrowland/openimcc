@@ -1134,7 +1134,37 @@ def test_binary_gap_refusal_and_multicomponent_scope_refusals() -> None:
 def test_full_liquid_confirmation_accepts_pool_only_false_refusals(
     temperature: float,
     composition: dict[str, float],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    pool_distances: list[float] = []
+    full_liquid_distances: list[float] = []
+    original_pool_minimum = (
+        kernel_module._mqm_candidate_pool_tangent_plane_minimum
+    )
+    original_full_liquid = (
+        kernel_module._mqm_candidate_full_liquid_tangent_plane_distance
+    )
+
+    def observe_pool_minimum(*args: Any, **kwargs: Any) -> Any:
+        result = original_pool_minimum(*args, **kwargs)
+        pool_distances.append(float(result[0]))
+        return result
+
+    def observe_full_liquid(*args: Any, **kwargs: Any) -> float:
+        result = original_full_liquid(*args, **kwargs)
+        full_liquid_distances.append(float(result))
+        return result
+
+    monkeypatch.setattr(
+        kernel_module,
+        "_mqm_candidate_pool_tangent_plane_minimum",
+        observe_pool_minimum,
+    )
+    monkeypatch.setattr(
+        kernel_module,
+        "_mqm_candidate_full_liquid_tangent_plane_distance",
+        observe_full_liquid,
+    )
     result = evaluate(
         composition,
         temperature,
@@ -1144,6 +1174,11 @@ def test_full_liquid_confirmation_accepts_pool_only_false_refusals(
     )
 
     assert np.all(np.isfinite(result.parent_activity))
+    tolerance = max(1.0e-6, 1.0e-8 * R_J_MOL_K * temperature)
+    assert pool_distances
+    assert min(pool_distances) < -tolerance
+    assert len(full_liquid_distances) == 1
+    assert full_liquid_distances[0] >= -tolerance
 
 
 @pytest.mark.parametrize(
@@ -1181,9 +1216,178 @@ def test_full_liquid_confirmation_preserves_negative_tpd_refusals(
         str(refusal.value),
     )
     assert match is not None
+    assert refusal.value.code == "imcc_mqm_candidate_nonconvex"
     pool_tpd, full_tpd, tolerance = (float(value) for value in match.groups())
     assert pool_tpd < -tolerance
     assert full_tpd < -tolerance
+
+
+def test_failed_full_liquid_witness_solve_keeps_pool_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    composition = {
+        "CaO": 0.137340,
+        "MgO": 0.274521,
+        "SiO2": 0.584947,
+        "Al2O3": 0.003192,
+    }
+    original_full_liquid = (
+        kernel_module._mqm_candidate_full_liquid_tangent_plane_distance
+    )
+    failed_solves: list[bool] = []
+
+    def fail_inner_solve(*_args: Any, **_kwargs: Any) -> Any:
+        failed_solves.append(True)
+        raise ValueError("forced witness equilibrium failure")
+
+    def fail_witness_confirmation(*args: Any, **kwargs: Any) -> float:
+        with monkeypatch.context() as patcher:
+            patcher.setattr(kernel_module, "least_squares", fail_inner_solve)
+            return original_full_liquid(*args, **kwargs)
+
+    monkeypatch.setattr(
+        kernel_module,
+        "_mqm_candidate_full_liquid_tangent_plane_distance",
+        fail_witness_confirmation,
+    )
+    with pytest.raises(ImccMQMCandidateNonconvexError) as refusal:
+        evaluate(
+            composition,
+            1722.15,
+            profile="mqm-candidate",
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+
+    assert refusal.value.code == "imcc_mqm_candidate_nonconvex"
+    assert failed_solves
+    assert "full-liquid TPD=unavailable" in str(refusal.value)
+    assert "confirmation could not be evaluated; pool result stands" in str(
+        refusal.value
+    )
+
+
+def test_pool_gate_judges_lowest_gibbs_stable_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parent_names = ("CaO", "MgO", "SiO2")
+    x_target = np.asarray((0.25, 0.30, 0.45))
+    nu = np.empty((3, 0))
+    ln_k = np.empty(0)
+    formula_units = np.empty(0)
+    temperature = 1722.15
+    block = load_profile("mqm-candidate").melt_pack.mqm_candidate
+    assert block is not None
+    lower_g_z = np.log(np.asarray((0.20, 0.30, 0.50)))
+    higher_g_z = np.log(np.asarray((0.50, 0.30, 0.20)))
+    lower_g_witness = {"CaO": 0.15, "MgO": 0.25, "SiO2": 0.60}
+    higher_g_witness = {"CaO": 0.65, "MgO": 0.20, "SiO2": 0.15}
+    full_liquid_calls: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+
+    def residual_jacobian(
+        z: np.ndarray,
+        _target: np.ndarray,
+        _nu: np.ndarray,
+        _ln_k: np.ndarray,
+        _formula_units: np.ndarray,
+        _temperature: float,
+        _parents: tuple[str, ...],
+        _strength: float = 1.0,
+        _candidate: Any = None,
+    ) -> tuple[np.ndarray, np.ndarray, float, np.ndarray]:
+        species_x = np.exp(z)
+        return (
+            np.zeros_like(z),
+            species_x,
+            1.0,
+            np.zeros((z.size, z.size)),
+        )
+
+    solve_count = 0
+
+    def roots_from_starts(
+        _fun: Any,
+        _start: np.ndarray,
+        **_kwargs: Any,
+    ) -> Any:
+        nonlocal solve_count
+        result = lower_g_z if solve_count == 0 else higher_g_z
+        solve_count += 1
+        return SimpleNamespace(x=result.copy(), nfev=1, success=True)
+
+    def pool_minimum(
+        pool_moles: np.ndarray,
+        _temperature: float,
+        candidate_block: Any,
+    ) -> tuple[float, np.ndarray]:
+        ca_index = candidate_block.free_pool.index("CaO")
+        composition = (
+            lower_g_witness
+            if float(pool_moles[ca_index]) < 0.35
+            else higher_g_witness
+        )
+        witness = np.zeros(len(candidate_block.free_pool))
+        for index, oxide in enumerate(candidate_block.free_pool):
+            witness[index] = composition.get(oxide, 0.0)
+        return -100.0, witness
+
+    def full_liquid_tpd(
+        reference_z: np.ndarray,
+        parent_composition: np.ndarray,
+        pool_witness: np.ndarray,
+        *_args: Any,
+        **_kwargs: Any,
+    ) -> float:
+        full_liquid_calls.append((
+            np.asarray(reference_z).copy(),
+            np.asarray(parent_composition).copy(),
+            np.asarray(pool_witness).copy(),
+        ))
+        return -200.0
+
+    def gibbs_energy(
+        species_x: np.ndarray,
+        *_args: Any,
+        **_kwargs: Any,
+    ) -> float:
+        return -1.0 if species_x[0] < 0.35 else 1.0
+
+    monkeypatch.setattr(
+        kernel_module, "_mqm_candidate_residual_jacobian", residual_jacobian
+    )
+    monkeypatch.setattr(kernel_module, "least_squares", roots_from_starts)
+    monkeypatch.setattr(
+        kernel_module, "_mqm_candidate_pool_tangent_plane_minimum", pool_minimum
+    )
+    monkeypatch.setattr(
+        kernel_module,
+        "_mqm_candidate_full_liquid_tangent_plane_distance",
+        full_liquid_tpd,
+    )
+    monkeypatch.setattr(kernel_module, "_mqm_candidate_gibbs_j_mol", gibbs_energy)
+
+    with pytest.raises(ImccMQMCandidateNonconvexError) as refusal:
+        _solve_species_pair_active(
+            x_target,
+            nu,
+            ln_k,
+            formula_units,
+            None,
+            temperature,
+            1.0e-12,
+            10,
+            mqm_candidate=block,
+            parent_names=parent_names,
+        )
+
+    assert refusal.value.code == "imcc_mqm_candidate_nonconvex"
+    assert len(full_liquid_calls) == 1
+    reference_z, parent_composition, mapped_witness = full_liquid_calls[0]
+    assert np.exp(reference_z) == pytest.approx(np.exp(lower_g_z))
+    assert parent_composition == pytest.approx(x_target)
+    assert mapped_witness == pytest.approx(
+        np.asarray([lower_g_witness.get(oxide, 0.0) for oxide in parent_names])
+    )
 
 
 def test_intermediate_silica_nonconvex_diagnostic_is_not_reported_for_feed(
