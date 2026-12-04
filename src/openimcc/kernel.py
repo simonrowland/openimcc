@@ -378,6 +378,28 @@ def _mqm_candidate_component_basis_correction(
     return gibbs, mu, hessian
 
 
+def _mqm_candidate_parent_activity_factors(
+    pool_mu: np.ndarray,
+    basis_mu: np.ndarray,
+    mapping: Sequence[tuple[int, int, float]],
+    temperature_K: float,
+) -> tuple[tuple[int, float], ...]:
+    """Project free-pool and component-basis potentials onto parent activities."""
+    rt = _R_J_MOL_K * temperature_K
+    return tuple(
+        (
+            parent_index,
+            math.exp(
+                (
+                    multiplier * pool_mu[pool_index]
+                    + basis_mu[pool_index]
+                ) / rt
+            ),
+        )
+        for pool_index, parent_index, multiplier in mapping
+    )
+
+
 def _untrusted_datapack_identity() -> _ImccDatapackIdentity:
     return _ImccDatapackIdentity(
         model_id=_UNTRUSTED_IDENTITY_TOKEN,

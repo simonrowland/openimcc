@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from scipy.optimize import least_squares
 
+import openimcc.kernel as kernel_module
 from openimcc import (
     ImccMQMCandidateOutOfScopeError,
     evaluate,
@@ -383,7 +384,23 @@ def test_v3_silica_free_binaries_use_pair_model_through_evaluate(
     temperature: float,
     expected_basic: float | None,
     expected_al: float | None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    pool_stability_checks = []
+    if basic_oxide == "CaO":
+        original_pool_check = (
+            kernel_module._mqm_candidate_pool_tangent_plane_minimum
+        )
+
+        def record_pool_check(*args, **kwargs):
+            pool_stability_checks.append(None)
+            return original_pool_check(*args, **kwargs)
+
+        monkeypatch.setattr(
+            kernel_module,
+            "_mqm_candidate_pool_tangent_plane_minimum",
+            record_pool_check,
+        )
     result = evaluate(
         {
             basic_oxide: 1.0 - x_al,
@@ -402,6 +419,10 @@ def test_v3_silica_free_binaries_use_pair_model_through_evaluate(
             assert round(activities[basic_oxide], 3) == expected_basic
     if expected_al is not None:
         assert round(math.sqrt(activities["Al2O3"]), 3) == expected_al
+    if basic_oxide == "CaO":
+        # Activity postprocessing also runs without the solver gate. This
+        # spy pins the distinct pool-stability check selected by that gate.
+        assert pool_stability_checks
 
 
 def test_v3_silica_free_ca_mg_aluminate_is_finite() -> None:

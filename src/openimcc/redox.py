@@ -22,6 +22,7 @@ from openimcc._constants import MOLAR_MASS_G_MOL, R_J_MOL_K as _R_J_MOL_K
 from openimcc.kernel import (
     ImccRefusal,
     _mqm_candidate_component_basis_correction,
+    _mqm_candidate_parent_activity_factors,
     _mqm_candidate_v3_pair_model_active,
     _mqm_candidate_pool_moles_from_parents,
     _mqm_candidate_reduced_balance_jacobian,
@@ -2325,15 +2326,14 @@ def _assemble_result(
                 pool_moles, mqm_candidate, temperature_K
             )
         )
-        for pool_index, parent_index, multiplier in mapping:
+        for parent_index, activity_factor in (
+            _mqm_candidate_parent_activity_factors(
+                pool_mu, basis_mu, mapping, temperature_K
+            )
+        ):
             if parent_free_moles[parent_index] <= 0.0:
                 continue
-            parent_activities[parent_names[parent_index]] *= math.exp(
-                (
-                    multiplier * pool_mu[pool_index]
-                    + basis_mu[pool_index]
-                ) / (_R_J_MOL_K * temperature_K)
-            )
+            parent_activities[parent_names[parent_index]] *= activity_factor
     elif mqm_candidate is not None and {"MgO", "SiO2"} <= active_parent_names:
         mg_index = int(np.flatnonzero(state.active_parent == parent_names.index("MgO"))[0])
         si_index = int(np.flatnonzero(state.active_parent == parent_names.index("SiO2"))[0])

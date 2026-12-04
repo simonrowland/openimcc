@@ -62,6 +62,7 @@ from openimcc.kernel import (
     _kernel_datapack_binding_payload,
     _label_loaded_datapack,
     _mqm_candidate_component_basis_correction,
+    _mqm_candidate_parent_activity_factors,
     _mqm_candidate_pool_moles_from_parents,
     _published_datapack_manifest_hash,
     _solve_imcc_sf04_with_seed,
@@ -2090,13 +2091,12 @@ def _mqm_candidate_excess_result(
             gibbs_excess = total_species_moles * (
                 pool_total * g_ex + basis_gibbs
             )
-            for pool_index, parent_pool_index, multiplier in mapping:
-                activities[parent_pool_index] *= math.exp(
-                    (
-                        multiplier * pool_mu[pool_index]
-                        + basis_mu[pool_index]
-                    ) / (_R_J_MOL_K * temperature_K)
+            for parent_pool_index, activity_factor in (
+                _mqm_candidate_parent_activity_factors(
+                    pool_mu, basis_mu, mapping, temperature_K
                 )
+            ):
+                activities[parent_pool_index] *= activity_factor
         else:
             gibbs_excess = total_species_moles * pool_total * g_ex
             activities[pool_indices] *= np.exp(
