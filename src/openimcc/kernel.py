@@ -1680,12 +1680,12 @@ def _minimum_gibbs_stable_mqm_root(
     return min(stable_roots, key=gibbs_energy)
 
 
-def _mqm_candidate_pool_tangent_plane_distance(
+def _mqm_candidate_pool_tangent_plane_minimum(
     pool_moles: np.ndarray,
     temperature_K: float,
     block: MqmCandidateBlock,
-) -> float:
-    """Return the lowest multicomponent free-pool tangent-plane distance.
+) -> tuple[float, np.ndarray]:
+    """Return the lowest free-pool TPD and its full-pool trial composition.
 
     The minimization covers the active oxide simplex and starts from the
     current pool, its vertices, its center, and all edge midpoints. SLSQP is
@@ -1696,7 +1696,10 @@ def _mqm_candidate_pool_tangent_plane_distance(
     total = float(np.sum(amounts))
     active = np.flatnonzero(amounts > 0.0)
     if total <= 0.0 or active.size < 2:
-        return 0.0
+        composition = np.zeros(len(block.free_pool), dtype=float)
+        if total > 0.0:
+            composition[active] = amounts[active] / total
+        return 0.0, composition
     current = amounts[active] / total
     pool_state = _mqm_multicomponent_pool_state(
         amounts, temperature_K, block, with_hessian=False
@@ -1742,7 +1745,17 @@ def _mqm_candidate_pool_tangent_plane_distance(
             midpoint = np.zeros(count, dtype=float)
             midpoint[first] = midpoint[second] = 0.5
             starts.append(midpoint)
-    minima = [tangent_plane(start) for start in starts]
+    best_distance = float("inf")
+    best_composition = current.copy()
+
+    def record(composition: np.ndarray, distance: float) -> None:
+        nonlocal best_distance, best_composition
+        if math.isfinite(distance) and distance < best_distance:
+            best_distance = distance
+            best_composition = np.asarray(composition, dtype=float).copy()
+
+    for start in starts:
+        record(start, tangent_plane(start))
     constraints = ({"type": "eq", "fun": lambda value: float(np.sum(value) - 1.0)},)
     for start in starts:
         result = minimize(
@@ -1750,6 +1763,207 @@ def _mqm_candidate_pool_tangent_plane_distance(
             start,
             method="SLSQP",
             bounds=[(0.0, 1.0)] * count,
+            constraints=constraints,
+            options={"ftol": 1.0e-9, "maxiter": 100},
+        )
+        candidate = np.asarray(result.x, dtype=float)
+        if candidate.shape == current.shape and np.all(np.isfinite(candidate)):
+            candidate = np.maximum(candidate, 0.0)
+            subtotal = float(np.sum(candidate))
+            if subtotal > 0.0:
+                candidate /= subtotal
+                record(candidate, tangent_plane(candidate))
+
+    full_composition = np.zeros(len(block.free_pool), dtype=float)
+    full_composition[active] = best_composition
+    return best_distance, full_composition
+
+
+def _mqm_candidate_pool_tangent_plane_distance(
+    pool_moles: np.ndarray,
+    temperature_K: float,
+    block: MqmCandidateBlock,
+) -> float:
+    """Return the lowest multicomponent free-pool tangent-plane distance."""
+    distance, _composition = _mqm_candidate_pool_tangent_plane_minimum(
+        pool_moles, temperature_K, block
+    )
+    return distance
+
+
+def _mqm_candidate_full_liquid_tangent_plane_distance(
+    reference_z: np.ndarray,
+    parent_composition: np.ndarray,
+    pool_trial: np.ndarray,
+    nu: np.ndarray,
+    lnK: np.ndarray,
+    S: np.ndarray,
+    temperature_K: float,
+    tol: float,
+    max_iter: int,
+    parent_names: Sequence[str],
+    block: MqmCandidateBlock,
+) -> float:
+    """Minimize the full-liquid TPD over parent compositions."""
+    # On the parent-feed simplex x, the tangent at reference x0 is
+    # g(x0) + mu0·(x - x0), so TPD(x) = g(x) - that plane. Because g is
+    # homogeneous, its intercept is zero apart from numerical error. Here x
+    # is bulk parent composition, while mu0 comes from the free-parent
+    # activities plus MQM excess potentials. Re-equilibrate retained
+    # associates at every trial: holding them fixed would evaluate a
+    # non-equilibrium slice rather than the full liquid Gibbs function.
+    # Gibbs, parent potentials and TPD are all J/mol oxide.
+    x_reference = np.asarray(parent_composition, dtype=float)
+    reference_z = np.asarray(reference_z, dtype=float)
+    n_parent = x_reference.size
+    n_species = n_parent + lnK.size
+    rt = _R_J_MOL_K * temperature_K
+    reference_species = np.exp(reference_z)
+    reference_mu = rt * reference_z[:n_parent]
+    reference_pool = np.zeros(len(block.free_pool), dtype=float)
+    for pool_index, oxide in enumerate(block.free_pool):
+        if oxide in parent_names:
+            reference_pool[pool_index] = reference_species[
+                parent_names.index(oxide)
+            ]
+    _g, pool_mu, _hessian, _equivalent, _enthalpy = (
+        _mqm_multicomponent_pool_state(
+            reference_pool, temperature_K, block, with_hessian=False
+        )
+    )
+    for pool_index, oxide in enumerate(block.free_pool):
+        if oxide in parent_names:
+            reference_mu[parent_names.index(oxide)] += pool_mu[pool_index]
+    reference_gibbs = _mqm_candidate_gibbs_j_mol(
+        reference_species, lnK, S, temperature_K, parent_names, block
+    )
+    tangent_intercept = reference_gibbs - float(
+        np.dot(reference_mu, x_reference)
+    )
+
+    # Keep logarithmic parent species defined at vertex starts; this floor is
+    # small enough that its ideal mixing contribution is negligible in J/mol.
+    composition_floor = 1.0e-14
+
+    def project(composition: np.ndarray) -> np.ndarray:
+        values = np.maximum(
+            np.asarray(composition, dtype=float), composition_floor
+        )
+        return values / float(np.sum(values))
+
+    starts = [project(pool_trial)]
+    starts.append(np.full(n_parent, 1.0 / n_parent))
+    starts.extend(np.eye(n_parent, dtype=float))
+    for first in range(n_parent):
+        for second in range(first + 1, n_parent):
+            midpoint = np.zeros(n_parent, dtype=float)
+            midpoint[first] = midpoint[second] = 0.5
+            starts.append(midpoint)
+
+    lower = np.full(n_species, -200.0)
+    upper = np.full(n_species, 100.0)
+    solver_tol = min(tol, 1.0e-14)
+    residual_tol = 2.0 * tol
+    max_nfev = max(10, max_iter * (n_species + 1))
+    evaluated: dict[tuple[float, ...], tuple[float, np.ndarray]] = {}
+
+    def value_and_gradient(composition: np.ndarray) -> tuple[float, np.ndarray]:
+        trial = project(composition)
+        key = tuple(float(value) for value in trial)
+        if key in evaluated:
+            cached_tpd, cached_gradient = evaluated[key]
+            return cached_tpd, cached_gradient.copy()
+
+        def record(tpd: float, gradient: np.ndarray) -> tuple[float, np.ndarray]:
+            evaluated[key] = (tpd, gradient.copy())
+            return tpd, gradient
+
+        log_change = np.log(trial / x_reference)
+        start = reference_z.copy()
+        start[:n_parent] += log_change
+        if lnK.size:
+            start[n_parent:] += nu.T @ log_change
+
+        def residual_jacobian(value: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+            residual, _species, _D, jacobian = _mqm_candidate_residual_jacobian(
+                value, trial, nu, lnK, S, temperature_K, parent_names,
+                mqm_candidate=block,
+            )
+            residual = residual.copy()
+            jacobian = jacobian.copy()
+            residual[:n_parent] /= trial
+            jacobian[:n_parent] /= trial[:, None]
+            return residual, jacobian
+
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                solved = least_squares(
+                    lambda value: residual_jacobian(value)[0],
+                    np.clip(start, lower, upper),
+                    jac=lambda value: residual_jacobian(value)[1],
+                    bounds=(lower, upper),
+                    method="trf",
+                    ftol=solver_tol,
+                    xtol=solver_tol,
+                    gtol=solver_tol,
+                    max_nfev=max_nfev,
+                )
+            solved_x = solved.x
+            residual, species, D, _jacobian = _mqm_candidate_residual_jacobian(
+                solved_x, trial, nu, lnK, S, temperature_K, parent_names,
+                mqm_candidate=block,
+            )
+        except (ValueError, FloatingPointError):
+            return record(float("inf"), np.zeros(n_parent, dtype=float))
+
+        residual_inf = float(np.linalg.norm(residual, ord=np.inf))
+        relative_inf = (
+            float(np.linalg.norm(residual[:n_parent] / (D * trial), ord=np.inf))
+            if math.isfinite(D) and D > 0.0 else float("inf")
+        )
+        if (
+            not math.isfinite(D) or D <= 0.0
+            or residual_inf > residual_tol or relative_inf > tol
+            or not np.all(np.isfinite(species))
+        ):
+            return record(float("inf"), np.zeros(n_parent, dtype=float))
+
+        gibbs = _mqm_candidate_gibbs_j_mol(
+            species, lnK, S, temperature_K, parent_names, block
+        )
+        trial_mu = rt * solved_x[:n_parent]
+        trial_pool = np.zeros(len(block.free_pool), dtype=float)
+        for pool_index, oxide in enumerate(block.free_pool):
+            if oxide in parent_names:
+                trial_pool[pool_index] = species[parent_names.index(oxide)]
+        _g, trial_pool_mu, _hessian, _equivalent, _enthalpy = (
+            _mqm_multicomponent_pool_state(
+                trial_pool, temperature_K, block, with_hessian=False
+            )
+        )
+        for pool_index, oxide in enumerate(block.free_pool):
+            if oxide in parent_names:
+                trial_mu[parent_names.index(oxide)] += trial_pool_mu[pool_index]
+        tpd = (
+            gibbs - float(np.dot(reference_mu, trial)) - tangent_intercept
+        )
+        return record(tpd, trial_mu - reference_mu)
+
+    minima = [0.0] + [
+        value_and_gradient(start)[0]
+        for start in starts
+        if np.all(np.isfinite(start))
+    ]
+    constraints = ({"type": "eq", "fun": lambda value: float(np.sum(value) - 1.0)},)
+    bounds = [(composition_floor, 1.0)] * n_parent
+    for start in starts:
+        result = minimize(
+            value_and_gradient,
+            project(start),
+            jac=True,
+            method="SLSQP",
+            bounds=bounds,
             constraints=constraints,
             options={"ftol": 1.0e-9, "maxiter": 100},
         )
@@ -1885,6 +2099,7 @@ def _solve_species_pair_active(
     relative_log_x_recovery: bool = False,
     mqm_candidate: MqmCandidateBlock | None = None,
     parent_names: Sequence[str] | None = None,
+    confirm_full_liquid_tpd: bool = True,
 ) -> tuple[np.ndarray, np.ndarray, float, int, float, float, float, str, int]:
     """Solve an active nonideal model, compare starts, and certify stability."""
     if max_iter <= 0:
@@ -1919,9 +2134,17 @@ def _solve_species_pair_active(
             mqm_strength, mqm_candidate,
         )
 
-    def in_mqm_gap(species_x: np.ndarray) -> tuple[bool, float, tuple[float, float] | None]:
+    def in_mqm_gap(
+        species_x: np.ndarray,
+    ) -> tuple[
+        bool,
+        float,
+        float | None,
+        tuple[float, float] | None,
+        np.ndarray | None,
+    ]:
         if mqm_candidate is None:
-            return False, 0.0, None
+            return False, 0.0, None, None, None
         if mqm_candidate.pair_parameters:
             pool_moles = np.zeros(len(mqm_candidate.free_pool), dtype=float)
             for pool_index, oxide in enumerate(mqm_candidate.free_pool):
@@ -1952,19 +2175,27 @@ def _solve_species_pair_active(
                     <= y_pool
                     <= bounds[1] + _BINODAL_STEP
                 )
-                return inside, y_pool, bounds
-            tangent_plane = _mqm_candidate_pool_tangent_plane_distance(
-                pool_moles, temperature_K, mqm_candidate
+                return inside, y_pool, None, bounds, None
+            pool_tangent_plane, pool_trial = (
+                _mqm_candidate_pool_tangent_plane_minimum(
+                    pool_moles, temperature_K, mqm_candidate
+                )
             )
             tolerance = max(
                 1.0e-6,
                 1.0e-8 * _R_J_MOL_K * temperature_K,
             )
-            return tangent_plane < -tolerance, tangent_plane, None
+            return (
+                pool_tangent_plane < -tolerance,
+                pool_tangent_plane,
+                tolerance,
+                None,
+                pool_trial,
+            )
         mg_index = active_parent_names.index("MgO") if "MgO" in active_parent_names else None
         si_index = active_parent_names.index("SiO2") if "SiO2" in active_parent_names else None
         if mg_index is None or si_index is None:
-            return False, 0.0, None
+            return False, 0.0, None, None, None
         n_mgo = float(species_x[mg_index])
         n_sio2 = float(species_x[si_index])
         _g, _mu_mgo, _mu_sio2, _gpp, y_pool = _mqm_free_pool_state(
@@ -1979,18 +2210,26 @@ def _solve_species_pair_active(
         inside = bounds is not None and (
             bounds[0] - _BINODAL_STEP <= y_pool <= bounds[1] + _BINODAL_STEP
         )
-        return inside, y_pool, bounds
+        return inside, y_pool, None, bounds, None
 
-    def refuse_nonconvex(y_pool: float, bounds: tuple[float, float] | None) -> NoReturn:
+    def refuse_nonconvex(
+        y_pool: float,
+        full_tangent_plane: float | None,
+        tolerance: float | None,
+        bounds: tuple[float, float] | None,
+    ) -> NoReturn:
         if (
             mqm_candidate is not None
             and mqm_candidate.pair_parameters
             and bounds is None
         ):
             raise ImccMQMCandidateNonconvexError(
-                "the multicomponent Wu MQM free pool has a negative tangent-"
+                "the full-liquid Wu MQM Gibbs function has a negative tangent-"
                 "plane distance "
-                f"({y_pool:.8g} J/mol oxide, T={temperature_K:.8g} K)"
+                f"(pool TPD={y_pool:.8g} J/mol oxide, "
+                f"full-liquid TPD={full_tangent_plane:.8g} J/mol oxide, "
+                f"tolerance={tolerance:.8g} J/mol oxide, "
+                f"T={temperature_K:.8g} K)"
             )
         raise ImccMQMCandidateNonconvexError(
             "the Wu MQM free MgO/SiO2 pool lies inside or near the "
@@ -2336,55 +2575,185 @@ def _solve_species_pair_active(
             )
         root = roots[0]
     else:
-        pool_stable_roots = []
-        gap_roots = []
+        candidate_roots = []
+        binary_gap_roots = []
         stability_tolerance = (
             100.0 * np.finfo(float).eps * max(1, n_species)
         )
         for candidate_root in roots:
-            inside, y_pool, bounds = in_mqm_gap(candidate_root[1])
+            (
+                pool_negative,
+                y_pool,
+                tpd_tolerance,
+                bounds,
+                pool_trial,
+            ) = in_mqm_gap(candidate_root[1])
             min_eigenvalue = projected_stability_min_eigenvalue(
                 candidate_root[1]
             )
-            if inside:
-                gap_roots.append((candidate_root, y_pool, bounds))
-            elif (
-                math.isnan(min_eigenvalue)
-                or min_eigenvalue < -stability_tolerance
-            ):
+            if pool_negative and pool_trial is None:
+                # The sampled binary envelope remains a direct refusal gate.
+                binary_gap_roots.append((candidate_root, y_pool, bounds))
                 continue
-            else:
-                pool_stable_roots.append((candidate_root, min_eigenvalue))
-
-        # Filter gap and unstable endpoints before merging close roots. An
-        # ineligible endpoint cannot hide a nearby stable single-liquid root.
-        distinct_stable_roots = []
-        for candidate_root, minimum_eigenvalue in pool_stable_roots:
-            if all(
-                float(np.max(np.abs(candidate_root[1] - known_root[0][1])))
-                > root_difference_tol
-                for known_root in distinct_stable_roots
-            ):
-                distinct_stable_roots.append(
-                    (candidate_root, minimum_eigenvalue)
-                )
-
-        root = _minimum_gibbs_stable_mqm_root(
-            distinct_stable_roots,
-            lambda candidate_root: _mqm_candidate_gibbs_j_mol(
+            gibbs = _mqm_candidate_gibbs_j_mol(
                 candidate_root[1],
                 lnK,
                 S,
                 temperature_K,
                 active_parent_names,
                 mqm_candidate,
-            ),
-            stability_tolerance,
-        )
+            )
+            candidate_roots.append((
+                gibbs,
+                candidate_root,
+                pool_negative,
+                y_pool,
+                tpd_tolerance,
+                pool_trial,
+                min_eigenvalue,
+            ))
+
+        # Try locally stable roots in Gibbs order. The first negative-pool
+        # root gets the full-liquid confirmation; if it fails, continue to
+        # higher-G roots without repeating the expensive minimization.
+        candidate_roots.sort(key=lambda item: item[0])
+        distinct_roots = []
+        for candidate in candidate_roots:
+            candidate_root = candidate[1]
+            if all(
+                float(np.max(np.abs(candidate_root[1] - known[1][1])))
+                > root_difference_tol
+                for known in distinct_roots
+            ):
+                distinct_roots.append(candidate)
+
+        def full_liquid_tpd(candidate: tuple[Any, ...]) -> float:
+            (
+                _gibbs,
+                candidate_root,
+                _pool_negative,
+                _y_pool,
+                _tpd_tolerance,
+                pool_trial,
+                _min_eigenvalue,
+            ) = candidate
+            assert pool_trial is not None
+            pool_parent_indices = [
+                (active_parent_names.index(oxide), pool_index)
+                for pool_index, oxide in enumerate(mqm_candidate.free_pool)
+                if oxide in active_parent_names
+            ]
+            pool_parent_total = math.fsum(
+                float(x_target[parent_index])
+                for parent_index, _pool_index in pool_parent_indices
+            )
+            mapped_pool_trial = x_target.copy()
+            for parent_index, pool_index in pool_parent_indices:
+                mapped_pool_trial[parent_index] = (
+                    pool_parent_total * pool_trial[pool_index]
+                )
+            mapped_pool_trial /= float(np.sum(mapped_pool_trial))
+            return _mqm_candidate_full_liquid_tangent_plane_distance(
+                candidate_root[0],
+                x_target,
+                mapped_pool_trial,
+                nu,
+                lnK,
+                S,
+                temperature_K,
+                tol,
+                max_iter,
+                active_parent_names,
+                mqm_candidate,
+            )
+
+        first_nonconvex = None
+        root = None
+        full_liquid_checked = False
+        remaining_roots = [
+            (candidate[1], candidate[6])
+            for candidate in distinct_roots
+            if not math.isnan(candidate[6])
+            and candidate[6] >= -stability_tolerance
+        ]
+        while remaining_roots:
+            candidate_root = _minimum_gibbs_stable_mqm_root(
+                remaining_roots,
+                lambda candidate_root: next(
+                    candidate[0]
+                    for candidate in distinct_roots
+                    if candidate[1] is candidate_root
+                ),
+                stability_tolerance,
+            )
+            if candidate_root is None:
+                break
+            (
+                _gibbs,
+                _candidate_root,
+                pool_negative,
+                y_pool,
+                tpd_tolerance,
+                pool_trial,
+                _min_eigenvalue,
+            ) = next(
+                candidate
+                for candidate in distinct_roots
+                if candidate[1] is candidate_root
+            )
+            if pool_negative and confirm_full_liquid_tpd:
+                # Confirm only the best-G negative-pool candidate, as the
+                # full minimization dominates this profile's solve cost.
+                if full_liquid_checked:
+                    remaining_roots = [
+                        pair for pair in remaining_roots
+                        if pair[0] is not candidate_root
+                    ]
+                    continue
+                full_liquid_checked = True
+                full_tangent_plane = full_liquid_tpd(candidate)
+                if full_tangent_plane < -float(tpd_tolerance):
+                    if first_nonconvex is None:
+                        first_nonconvex = (
+                            y_pool,
+                            full_tangent_plane,
+                            tpd_tolerance,
+                        )
+                    remaining_roots = [
+                        pair for pair in remaining_roots
+                        if pair[0] is not candidate_root
+                    ]
+                    continue
+
+            root = candidate_root
+            break
+
+        if root is None and not full_liquid_checked and confirm_full_liquid_tpd:
+            unstable_negative_roots = [
+                candidate
+                for candidate in distinct_roots
+                if candidate[2] and candidate[5] is not None
+            ]
+            if unstable_negative_roots:
+                candidate = min(unstable_negative_roots, key=lambda item: item[0])
+                full_liquid_checked = True
+                full_tangent_plane = full_liquid_tpd(candidate)
+                if full_tangent_plane < -float(candidate[4]):
+                    first_nonconvex = (
+                        candidate[3],
+                        full_tangent_plane,
+                        candidate[4],
+                    )
+
         if root is None:
-            if gap_roots:
-                _candidate_root, y_pool, bounds = gap_roots[0]
-                refuse_nonconvex(y_pool, bounds)
+            if binary_gap_roots:
+                _candidate_root, y_pool, bounds = binary_gap_roots[0]
+                refuse_nonconvex(y_pool, None, None, bounds)
+            if first_nonconvex is not None:
+                y_pool, full_tangent_plane, tpd_tolerance = first_nonconvex
+                refuse_nonconvex(
+                    y_pool, full_tangent_plane, tpd_tolerance, None
+                )
             raise ImccSpeciesPairUnstableError(
                 "all converged MQM candidate roots fail the projected local "
                 "Gibbs stability check",
@@ -2407,10 +2776,6 @@ def _solve_species_pair_active(
             not math.isfinite(min_eigenvalue)
             or min_eigenvalue < -stability_tolerance
         ):
-            if mqm_candidate is not None:
-                inside, y_pool, bounds = in_mqm_gap(species_x)
-                if inside:
-                    refuse_nonconvex(y_pool, bounds)
             raise ImccSpeciesPairUnstableError(
                 "nonideal root fails the projected local Gibbs stability "
                 "check (minimum equilibrated eigenvalue "
@@ -2889,6 +3254,7 @@ def _certify_active_root(
     species_pair_interaction: np.ndarray | None = None,
     mqm_candidate: MqmCandidateBlock | None = None,
     temperature_K: float | None = None,
+    confirm_full_liquid_tpd: bool = True,
 ) -> tuple[
     tuple[np.ndarray, np.ndarray, float, int, float, float, float, str, int], bool
 ]:
@@ -3015,6 +3381,7 @@ def _certify_active_root(
             relative_log_x_recovery=True,
             mqm_candidate=mqm_candidate,
             parent_names=names,
+            confirm_full_liquid_tpd=confirm_full_liquid_tpd,
         )
         refined_error, refined_activity, refined_bound_rhs, refined_bound_ok = (
             measure(refined[0], refined[1], refined[2])
@@ -3386,6 +3753,7 @@ def _solve_imcc_sf04_with_seed(
     relative_recovery: bool = False,
     relative_log_x_recovery: bool = False,
     species_pair_W: np.ndarray | None = None,
+    confirm_full_liquid_tpd: bool = True,
 ) -> tuple[ImccResult, np.ndarray]:
     """
     Solve the IMCC-SF04 ideal-associated-solution equilibrium.
@@ -3418,6 +3786,10 @@ def _solve_imcc_sf04_with_seed(
         Internal last-resort option to solve once with parent-scaled residuals
         from the ideal-fraction start. The public adapter enables this only
         after its existing recovery stages fail.
+    confirm_full_liquid_tpd:
+        Internal recovery option; intermediate feed compositions can use a
+        locally stable root as a continuation seed without running the
+        requested-feed stability gate.
     tol:
         Positive finite infinity-norm residual convergence tolerance. SciPy
         ``least_squares`` receives this value as ``ftol``, ``xtol``, and
@@ -3720,6 +4092,7 @@ def _solve_imcc_sf04_with_seed(
             ),
             mqm_candidate=mqm_candidate,
             parent_names=active_parent_names,
+            confirm_full_liquid_tpd=confirm_full_liquid_tpd,
         )
         continuation_y = solution[0]
         solution, refined = _certify_active_root(
@@ -3733,6 +4106,7 @@ def _solve_imcc_sf04_with_seed(
             parent_names=active_parent_names,
             mqm_candidate=mqm_candidate,
             temperature_K=T,
+            confirm_full_liquid_tpd=confirm_full_liquid_tpd,
         )
     elif active_interaction is not None and np.any(active_interaction != 0.0):
         solution = _solve_species_pair_active(

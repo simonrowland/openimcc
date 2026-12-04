@@ -54,15 +54,16 @@ The free-pool excess chemical potentials enter parent activities as
 `aᵢ = aᵢ,D066 exp(μᵢ,E/RT)`. They also enter the mass-action equations for every
 retained D066 associate. The same multicomponent excess Gibbs function is
 included in root ranking. Deterministic multistart and continuation remain in
-place; roots failing the projected-speciation stability test or pool
+place; roots failing the projected-speciation stability test or full-liquid
 tangent-plane check are removed before selecting the lowest-Gibbs stable
 root.
 
-The pool stability check minimizes the free-pool Gibbs tangent plane over the
-active oxide simplex. It starts from the current pool, simplex vertices,
-center, and edge midpoints, then uses constrained local minimization. The
-reported tangent-plane distance and tolerance are in J/mol oxide. This is a
-multistart numerical stability check, not a certified global minimization.
+The stability gate first checks the free-pool Gibbs tangent plane, then runs a
+full-liquid tangent-plane check over parent compositions only when the pool
+check is negative. The full-liquid check re-equilibrates retained associates at
+each trial. Both checks use constrained multistart minimization and report
+distances and tolerance in J/mol oxide; they are not certified global
+minimizations.
 For an effectively binary MgO–SiO₂ pool, v2 routes through the original v1
 binary evaluator and preserves its binary miscibility-gap check and numerical
 behavior.
@@ -114,11 +115,12 @@ rows were not used to adjust any parameter.
 
 ## Limits
 
-Wu's thesis Table 4-7 indicates that CaO–MgO–SiO₂ ternary terms are about
-zero. It also marks CaO–FeO–SiO₂ as optimized, but the compatible ternary
-coefficients for this parameterization are unavailable in the source set.
-The v2 values in that ternary are therefore binary-derived Toop predictions;
-they do not reproduce the separately optimized CaO–FeO–SiO₂ assessment.
+Wu 1992 Table 4-7 (printed p. 346) did not optimize CaO–MgO–SiO₂, so this
+ternary is a binary-derived Toop prediction. Refusals below the measured
+1687–1689 °C monotectic are metastable liquid-only unmixing predictions, not
+observed two-liquid fields. Wu's table also marks CaO–FeO–SiO₂ as optimized,
+but the compatible ternary coefficients for this parameterization are
+unavailable; the v2 values there do not reproduce that separate assessment.
 The model also does not add alumina. An Al₂O₃ extension needs the
 Eriksson–Pelton 1993 parameterization in *Metallurgical Transactions B* 24B,
 807. Alkalis, TiO₂, MnO, and other parents remain outside the stated scope.

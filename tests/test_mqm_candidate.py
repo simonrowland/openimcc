@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import numpy as np
 import pytest
 
 import openimcc.mqm_mgo_sio2 as mqm_mgo_sio2_module
+import openimcc.model as model_module
 from openimcc import kernel as kernel_module
 from openimcc.bench import (
     _convert_solid_activity_to_liquid,
@@ -1112,6 +1114,119 @@ def test_binary_gap_refusal_and_multicomponent_scope_refusals() -> None:
             _HASHIMOTO_START, 1973.15, profile="mqm-candidate",
             allow_extrapolation=True, allow_out_of_envelope=True,
         )
+
+
+@pytest.mark.parametrize(
+    ("temperature", "composition"),
+    (
+        (
+            1726.15,
+            {"CaO": 0.297431, "MgO": 0.135613, "SiO2": 0.563640,
+             "Al2O3": 0.003316},
+        ),
+        (
+            1722.15,
+            {"CaO": 0.207519, "MgO": 0.265902, "SiO2": 0.523394,
+             "Al2O3": 0.003185},
+        ),
+    ),
+)
+def test_full_liquid_confirmation_accepts_pool_only_false_refusals(
+    temperature: float,
+    composition: dict[str, float],
+) -> None:
+    result = evaluate(
+        composition,
+        temperature,
+        profile="mqm-candidate",
+        allow_extrapolation=True,
+        allow_out_of_envelope=True,
+    )
+
+    assert np.all(np.isfinite(result.parent_activity))
+
+
+@pytest.mark.parametrize(
+    ("temperature", "composition"),
+    (
+        (
+            1722.15,
+            {"CaO": 0.137340, "MgO": 0.274521, "SiO2": 0.584947,
+             "Al2O3": 0.003192},
+        ),
+        (
+            1771.15,
+            {"CaO": 0.048864, "MgO": 0.371310, "SiO2": 0.576209,
+             "Al2O3": 0.003618},
+        ),
+    ),
+)
+def test_full_liquid_confirmation_preserves_negative_tpd_refusals(
+    temperature: float,
+    composition: dict[str, float],
+) -> None:
+    with pytest.raises(ImccMQMCandidateNonconvexError) as refusal:
+        evaluate(
+            composition,
+            temperature,
+            profile="mqm-candidate",
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+
+    match = re.search(
+        r"pool TPD=([+-]?[\d.eE+-]+) J/mol oxide, "
+        r"full-liquid TPD=([+-]?[\d.eE+-]+) J/mol oxide, "
+        r"tolerance=([+-]?[\d.eE+-]+) J/mol oxide",
+        str(refusal.value),
+    )
+    assert match is not None
+    pool_tpd, full_tpd, tolerance = (float(value) for value in match.groups())
+    assert pool_tpd < -tolerance
+    assert full_tpd < -tolerance
+
+
+def test_intermediate_silica_nonconvex_diagnostic_is_not_reported_for_feed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    composition = {
+        "CaO": 0.297431,
+        "MgO": 0.135613,
+        "SiO2": 0.563640,
+        "Al2O3": 0.003316,
+    }
+    attempted_feeds: list[np.ndarray] = []
+    full_liquid_checks: list[bool] = []
+
+    def staged_solver(parent_moles: np.ndarray, *_args: Any, **_kwargs: Any) -> Any:
+        attempted_feeds.append(np.asarray(parent_moles, dtype=float).copy())
+        full_liquid_checks.append(
+            bool(_kwargs.get("confirm_full_liquid_tpd", True))
+        )
+        if len(attempted_feeds) == 1:
+            raise ImccNonconvergenceError("requested-feed solve miss", {})
+        if len(attempted_feeds) < 7:
+            raise ImccMQMCandidateNonconvexError(
+                "intermediate silica-stage diagnostic"
+            )
+        raise ImccMQMCandidateNonconvexError("exact-feed diagnostic")
+
+    monkeypatch.setattr(
+        model_module, "_solve_imcc_sf04_with_seed", staged_solver
+    )
+    with pytest.raises(ImccMQMCandidateNonconvexError) as refusal:
+        evaluate(
+            composition,
+            1726.15,
+            profile="mqm-candidate",
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+
+    assert len(attempted_feeds) == 7
+    assert attempted_feeds[-1] == pytest.approx(attempted_feeds[0])
+    assert full_liquid_checks == [True, False, False, False, False, False, True]
+    assert str(refusal.value) == "exact-feed diagnostic"
 
 
 @pytest.mark.parametrize(

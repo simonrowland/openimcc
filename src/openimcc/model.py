@@ -3501,6 +3501,7 @@ def evaluate(
                         max_iter=max_iter,
                         y_init=y_stage,
                         species_pair_W=species_pair_W,
+                        confirm_full_liquid_tpd=final_stage,
                     )
                 except ImccNonconvergenceError as stage_error:
                     record_recovery_failure("trace", stage_number, stage_error)
@@ -3559,6 +3560,7 @@ def evaluate(
                         max_iter=max_iter,
                         y_init=last_success_y,
                         species_pair_W=species_pair_W,
+                        confirm_full_liquid_tpd=bridge_is_input,
                     )
                 except ImccNonconvergenceError as bridge_error:
                     record_recovery_failure("trace_bridge", "anchor", bridge_error)
@@ -3628,7 +3630,15 @@ def evaluate(
                             max_iter=max_iter,
                             y_init=y_stage,
                             species_pair_W=species_pair_W,
+                            confirm_full_liquid_tpd=final_stage,
                         )
+                    except ImccMQMCandidateNonconvexError:
+                        if final_stage:
+                            raise
+                        # This diagnostic belongs to a silica-enriched
+                        # intermediate feed, so continue instead of reporting
+                        # it as the requested composition's stability result.
+                        continue
                     except ImccNonconvergenceError as silica_error:
                         record_recovery_failure(
                             "silica", silica_stage, silica_error
