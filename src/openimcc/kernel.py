@@ -1280,10 +1280,19 @@ def _mqm_candidate_pair_value(
     equivalent_fractions: np.ndarray,
     block: MqmCandidateBlock,
     temperature_K: float,
-) -> tuple[float, float, np.ndarray]:
+    *,
+    with_hessian: bool = False,
+) -> (
+    tuple[float, float, np.ndarray]
+    | tuple[float, float, np.ndarray, np.ndarray]
+):
     """Evaluate Δg=ω−ηT and its equivalent-fraction gradient in J/mol."""
     name_index = {name: index for index, name in enumerate(block.free_pool)}
     derivative = np.zeros(len(block.free_pool), dtype=float)
+    second_derivative = (
+        np.zeros((len(block.free_pool), len(block.free_pool)), dtype=float)
+        if with_hessian else None
+    )
     if parameter.expansion == "Y_component":
         assert parameter.expansion_oxide is not None
         component = name_index[parameter.expansion_oxide]
@@ -1300,12 +1309,25 @@ def _mqm_candidate_pair_value(
         if denominator <= 0.0:
             raise ArithmeticError("MQM pair expansion has an empty pair basis")
         variable = float(equivalent_fractions[component]) / denominator
-        if component == first:
-            derivative[first] = float(equivalent_fractions[second]) / denominator**2
-            derivative[second] = -float(equivalent_fractions[first]) / denominator**2
-        else:
-            derivative[second] = float(equivalent_fractions[first]) / denominator**2
-            derivative[first] = -float(equivalent_fractions[second]) / denominator**2
+        other = second if component == first else first
+        numerator_fraction = float(equivalent_fractions[component])
+        other_fraction = float(equivalent_fractions[other])
+        derivative[component] = other_fraction / denominator**2
+        derivative[other] = -numerator_fraction / denominator**2
+        if with_hessian:
+            assert second_derivative is not None
+            second_derivative[component, component] = (
+                -2.0 * other_fraction / denominator**3
+            )
+            second_derivative[component, other] = (
+                numerator_fraction - other_fraction
+            ) / denominator**3
+            second_derivative[other, component] = second_derivative[
+                component, other
+            ]
+            second_derivative[other, other] = (
+                2.0 * numerator_fraction / denominator**3
+            )
     elif parameter.expansion == "constant":
         variable = 0.0
     else:
@@ -1329,8 +1351,32 @@ def _mqm_candidate_pair_value(
         for power, coefficient in parameter.eta_coefficients_J_mol_K
         if power > 0
     )
+    ddomega = (
+        math.fsum(
+            power * (power - 1) * coefficient * variable ** (power - 2)
+            for power, coefficient in parameter.omega_coefficients_J_mol
+            if power > 1
+        )
+        if with_hessian else 0.0
+    )
+    ddeta = (
+        math.fsum(
+            power * (power - 1) * coefficient * variable ** (power - 2)
+            for power, coefficient in parameter.eta_coefficients_J_mol_K
+            if power > 1
+        )
+        if with_hessian else 0.0
+    )
     delta_g = omega - eta * temperature_K
-    derivative *= domega - deta * temperature_K
+    derivative_scale = domega - deta * temperature_K
+    if with_hessian:
+        assert second_derivative is not None
+        second_derivative = (
+            np.outer(derivative, derivative)
+            * (ddomega - ddeta * temperature_K)
+            + second_derivative * derivative_scale
+        )
+    derivative *= derivative_scale
     pair_key = frozenset((parameter.first_oxide, parameter.second_oxide))
     for ternary in block.ternary_parameters:
         if pair_key != frozenset((ternary.first_oxide, ternary.second_oxide)):
@@ -1368,8 +1414,40 @@ def _mqm_candidate_pair_value(
             * ratio ** (ternary.power - 1)
             * derivative_ratio
         )
+        if with_hessian:
+            assert second_derivative is not None
+            denominator_mask = np.asarray(
+                [name in ternary.denominator_oxides for name in block.free_pool],
+                dtype=float,
+            )
+            numerator_mask = np.zeros(len(block.free_pool), dtype=float)
+            numerator_mask[name_index[ternary.numerator_oxide]] = 1.0
+            ratio_hessian = (
+                -(
+                    np.outer(numerator_mask, denominator_mask)
+                    + np.outer(denominator_mask, numerator_mask)
+                ) / denominator**2
+                + 2.0 * numerator / denominator**3
+                * np.outer(denominator_mask, denominator_mask)
+            )
+            correction_first = (
+                ternary.coefficient_J_mol * ternary.power
+                * ratio ** (ternary.power - 1)
+            )
+            correction_second = (
+                ternary.coefficient_J_mol * ternary.power
+                * (ternary.power - 1) * ratio ** (ternary.power - 2)
+                if ternary.power > 1 else 0.0
+            )
+            second_derivative += (
+                correction_second * np.outer(derivative_ratio, derivative_ratio)
+                + correction_first * ratio_hessian
+            )
         omega += correction
         delta_g += correction
+    if with_hessian:
+        assert second_derivative is not None
+        return delta_g, omega, derivative, second_derivative
     return delta_g, omega, derivative
 
 
@@ -1647,7 +1725,11 @@ def _mqm_multicomponent_pool_core(
     block: MqmCandidateBlock,
     *,
     insertion_potentials: bool = True,
-) -> tuple[float, np.ndarray, np.ndarray, np.ndarray, float]:
+    with_hessian: bool = False,
+) -> (
+    tuple[float, np.ndarray, np.ndarray, np.ndarray, float]
+    | tuple[float, np.ndarray, np.ndarray, np.ndarray, float, np.ndarray]
+):
     """Return ``gE, μE, Y, p_ij, hE`` for the Toop-interpolated free pool.
 
     For free-oxide amounts n_i and coordination numbers z_i, equivalent
@@ -1681,7 +1763,9 @@ def _mqm_multicomponent_pool_core(
     equivalent = np.zeros(oxide_count, dtype=float)
     pair_fractions = np.zeros((oxide_count, oxide_count), dtype=float)
     if total_moles <= 0.0:
-        return 0.0, mu, equivalent, pair_fractions, 0.0
+        result = (0.0, mu, equivalent, pair_fractions, 0.0)
+        return (*result, np.zeros((oxide_count, oxide_count), dtype=float)) \
+            if with_hessian else result
 
     coordination = np.asarray(block.coordination_numbers, dtype=float)
     pair_basis = float(np.dot(coordination, moles))
@@ -1705,7 +1789,9 @@ def _mqm_multicomponent_pool_core(
                 mu[index] = (
                     (total_moles + step) * perturbed_g
                 ) / step
-        return 0.0, mu, equivalent, pair_fractions, 0.0
+        result = (0.0, mu, equivalent, pair_fractions, 0.0)
+        return (*result, np.zeros((oxide_count, oxide_count), dtype=float)) \
+            if with_hessian else result
 
     active_names = tuple(block.free_pool[index] for index in active)
     active_y = equivalent[active]
@@ -1716,6 +1802,7 @@ def _mqm_multicomponent_pool_core(
     delta = np.zeros((active.size, active.size), dtype=float)
     omega = np.zeros_like(delta)
     delta_gradient: dict[tuple[int, int], np.ndarray] = {}
+    delta_hessian: dict[tuple[int, int], np.ndarray] = {}
     for local_i, name_i in enumerate(active_names):
         for local_j in range(local_i + 1, active.size):
             name_j = active_names[local_j]
@@ -1725,9 +1812,18 @@ def _mqm_multicomponent_pool_core(
             # limits are ideal, so their exchange energy and gradient stay 0.
             if parameter is None:
                 continue
-            pair_delta, pair_omega, pair_gradient = _mqm_candidate_pair_value(
-                parameter, equivalent, block, temperature_K
+            pair_value = _mqm_candidate_pair_value(
+                parameter,
+                equivalent,
+                block,
+                temperature_K,
+                with_hessian=with_hessian,
             )
+            if with_hessian:
+                pair_delta, pair_omega, pair_gradient, pair_hessian = pair_value
+                delta_hessian[(local_i, local_j)] = pair_hessian
+            else:
+                pair_delta, pair_omega, pair_gradient = pair_value
             delta[local_i, local_j] = pair_delta
             delta[local_j, local_i] = pair_delta
             omega[local_i, local_j] = pair_omega
@@ -1812,6 +1908,68 @@ def _mqm_multicomponent_pool_core(
             )
         )
 
+    hessian = np.zeros((oxide_count, oxide_count), dtype=float)
+    if with_hessian:
+        # Implicitly differentiate Y_i=u_i²+Σ_j A_ij*u_i*u_j, then apply the
+        # chain rule from equivalent fractions to oxide moles. M is
+        # ∂Y/∂ln(u), and C is the explicit Y derivative through A(Y).
+        # The result has J/mol² units; ideal-pair parameters give zero after
+        # simplex projection, which is the limiting sanity check.
+        pair_cross = active_pairs.copy() / 2.0
+        np.fill_diagonal(pair_cross, 0.0)
+        pair_balance_jacobian = pair_cross.copy()
+        np.fill_diagonal(
+            pair_balance_jacobian,
+            2.0 * np.diag(active_pairs) + np.sum(pair_cross, axis=1),
+        )
+        explicit_y_derivative = np.zeros_like(pair_balance_jacobian)
+        for (local_i, local_j), pair_gradient in delta_gradient.items():
+            derivative_log_association = (
+                -pair_gradient[active] / (2.0 * _R_J_MOL_K * temperature_K)
+            )
+            explicit_y_derivative[local_i] += (
+                pair_cross[local_i, local_j] * derivative_log_association
+            )
+            explicit_y_derivative[local_j] += (
+                pair_cross[local_i, local_j] * derivative_log_association
+            )
+        dlog_u_dy = np.linalg.solve(
+            pair_balance_jacobian,
+            np.eye(active.size, dtype=float) - explicit_y_derivative,
+        )
+        objective_hessian = 2.0 * _R_J_MOL_K * temperature_K * (
+            dlog_u_dy - np.diag(1.0 / active_y)
+        )
+        for (local_i, local_j), pair_gradient in delta_gradient.items():
+            gradient = pair_gradient[active]
+            pair = float(active_pairs[local_i, local_j])
+            pair_derivative = pair * (
+                dlog_u_dy[local_i]
+                + dlog_u_dy[local_j]
+                - gradient / (2.0 * _R_J_MOL_K * temperature_K)
+            )
+            second = delta_hessian[(local_i, local_j)][
+                np.ix_(active, active)
+            ]
+            objective_hessian += 0.5 * (
+                np.outer(gradient, pair_derivative) + pair * second
+            )
+        objective_hessian = 0.5 * (
+            objective_hessian + objective_hessian.T
+        )
+        q_y = objective_hessian @ active_y
+        projected_hessian = (
+            objective_hessian
+            - q_y[:, None]
+            - q_y[None, :]
+            + float(np.dot(active_y, q_y))
+        )
+        active_coordination = coordination[active]
+        hessian[np.ix_(active, active)] = (
+            np.outer(active_coordination, active_coordination)
+            * projected_hessian / (2.0 * pair_basis)
+        )
+
     omega_pair_term = math.fsum(
         float(active_pairs[i, j]) * float(omega[i, j]) / 2.0
         for i in range(active.size)
@@ -1835,7 +1993,8 @@ def _mqm_multicomponent_pool_core(
             mu[index] = (
                 (total_moles + step) * perturbed_g - base_extensive
             ) / step
-    return g_excess, mu, equivalent, pair_fractions, enthalpy_excess
+    result = (g_excess, mu, equivalent, pair_fractions, enthalpy_excess)
+    return (*result, hessian) if with_hessian else result
 
 
 def _mqm_multicomponent_pool_state(
@@ -1887,58 +2046,16 @@ def _mqm_multicomponent_pool_state(
             enthalpy = _mixing_enthalpy_j_mol(y, temperature_K)
         return g, mu, hessian, equivalent, enthalpy
 
-    g, mu, equivalent, _pairs, enthalpy = _mqm_multicomponent_pool_core(
-        moles, temperature_K, block
+    core_result = _mqm_multicomponent_pool_core(
+        moles,
+        temperature_K,
+        block,
+        with_hessian=with_hessian,
     )
-    if not with_hessian:
-        return g, mu, hessian, equivalent, enthalpy
-
-    total = float(np.sum(moles))
-    mu_without_insertion: np.ndarray | None = None
-    for column in np.flatnonzero(moles > 0.0):
-        step = min(total * 1.0e-4, float(moles[column]) * 0.25)
-        if step <= 0.0:
-            continue
-        if step < total * np.cbrt(np.finfo(float).eps):
-            # A central difference at a trace amount can be smaller than the
-            # precision of the pool-scale chemical potentials. Use a
-            # resolvable forward step; the solver multiplies this Hessian
-            # column by the trace amount in its log-coordinate Jacobian.
-            step = total * np.cbrt(np.finfo(float).eps)
-            if mu_without_insertion is None:
-                _, mu_without_insertion, _, _, _ = (
-                    _mqm_multicomponent_pool_core(
-                        moles,
-                        temperature_K,
-                        block,
-                        insertion_potentials=False,
-                    )
-                )
-            plus = moles.copy()
-            plus[column] += step
-            _g_plus, mu_plus, _y_plus, _p_plus, _h_plus = (
-                _mqm_multicomponent_pool_core(
-                    plus, temperature_K, block, insertion_potentials=False
-                )
-            )
-            hessian[:, column] = (mu_plus - mu_without_insertion) / step
-            continue
-        plus = moles.copy()
-        plus[column] += step
-        minus = moles.copy()
-        minus[column] -= step
-        _g_plus, mu_plus, _y_plus, _p_plus, _h_plus = (
-            _mqm_multicomponent_pool_core(
-                plus, temperature_K, block, insertion_potentials=False
-            )
-        )
-        _g_minus, mu_minus, _y_minus, _p_minus, _h_minus = (
-            _mqm_multicomponent_pool_core(
-                minus, temperature_K, block, insertion_potentials=False
-            )
-        )
-        hessian[:, column] = (mu_plus - mu_minus) / (2.0 * step)
-    hessian = 0.5 * (hessian + hessian.T)
+    if with_hessian:
+        g, mu, equivalent, _pairs, enthalpy, hessian = core_result
+    else:
+        g, mu, equivalent, _pairs, enthalpy = core_result
     return g, mu, hessian, equivalent, enthalpy
 
 
@@ -2119,37 +2236,80 @@ def _mqm_candidate_pool_tangent_plane_minimum(
     mu_excess = pool_state[1][active]
     rt = _R_J_MOL_K * temperature_K
     mu_reference = rt * np.log(current) + mu_excess
+    count = active.size
+    tangent_plane_cache: dict[bytes, tuple[float, np.ndarray]] = {}
 
-    def gibbs_mix(composition: np.ndarray) -> float:
+    def gibbs_mix_state(
+        composition: np.ndarray,
+    ) -> tuple[float, np.ndarray, np.ndarray]:
+        values = np.asarray(composition, dtype=float)
+        if np.any(values < -1.0e-10):
+            return float("inf"), np.zeros(count, dtype=float), np.zeros(count)
+        values = np.maximum(values, 0.0)
+        subtotal = float(np.sum(values))
+        if subtotal <= 0.0:
+            return float("inf"), np.zeros(count, dtype=float), np.zeros(count)
+        normalized = values / subtotal
         full = np.zeros(len(block.free_pool), dtype=float)
-        full[active] = composition
-        g_excess, *_ = _mqm_multicomponent_pool_core(
+        full[active] = normalized
+        g_excess, mu_excess, *_ = _mqm_multicomponent_pool_core(
             full, temperature_K, block, insertion_potentials=False
         )
         ideal = math.fsum(
             float(value) * math.log(float(value))
-            for value in composition if value > 0.0
+            for value in normalized if value > 0.0
         )
-        return rt * ideal + g_excess
+        gradient_composition = normalized
+        if np.any(gradient_composition == 0.0):
+            # The ideal-mixing derivative is singular at a simplex face. Use
+            # a trace-sized interior point only for the gradient; the objective
+            # remains evaluated at the exact requested composition.
+            gradient_composition = np.maximum(gradient_composition, 1.0e-12)
+            gradient_composition /= float(np.sum(gradient_composition))
+            gradient_full = np.zeros(len(block.free_pool), dtype=float)
+            gradient_full[active] = gradient_composition
+            _gradient_g, gradient_mu, *_ = _mqm_multicomponent_pool_core(
+                gradient_full,
+                temperature_K,
+                block,
+                insertion_potentials=False,
+            )
+        else:
+            gradient_mu = mu_excess
+        gradient = (
+            rt * (np.log(gradient_composition) + 1.0)
+            + gradient_mu[active]
+            - mu_reference
+        )
+        gradient -= float(np.dot(gradient, normalized))
+        gradient /= subtotal
+        return rt * ideal + g_excess, gradient, normalized
 
-    baseline = gibbs_mix(current) - float(np.dot(mu_reference, current))
+    current_gibbs, _current_gradient, _current = gibbs_mix_state(current)
+    baseline = current_gibbs - float(np.dot(mu_reference, current))
+
+    def tangent_plane_state(
+        composition: np.ndarray,
+    ) -> tuple[float, np.ndarray]:
+        values = np.asarray(composition, dtype=float)
+        key = values.tobytes()
+        cached = tangent_plane_cache.get(key)
+        if cached is not None:
+            return cached
+        gibbs, gradient, normalized = gibbs_mix_state(values)
+        if not math.isfinite(gibbs):
+            result = (float("inf"), gradient)
+        else:
+            result = (
+                gibbs - float(np.dot(mu_reference, normalized)) - baseline,
+                gradient,
+            )
+        tangent_plane_cache[key] = result
+        return result
 
     def tangent_plane(composition: np.ndarray) -> float:
-        values = np.asarray(composition, dtype=float)
-        if np.any(values < -1.0e-10):
-            return float("inf")
-        values = np.maximum(values, 0.0)
-        subtotal = float(np.sum(values))
-        if subtotal <= 0.0:
-            return float("inf")
-        values /= subtotal
-        return (
-            gibbs_mix(values)
-            - float(np.dot(mu_reference, values))
-            - baseline
-        )
+        return tangent_plane_state(composition)[0]
 
-    count = active.size
     starts = [current, np.full(count, 1.0 / count)]
     starts.extend(np.eye(count, dtype=float))
     for first in range(count):
@@ -2171,9 +2331,10 @@ def _mqm_candidate_pool_tangent_plane_minimum(
     constraints = ({"type": "eq", "fun": lambda value: float(np.sum(value) - 1.0)},)
     for start in starts:
         result = minimize(
-            tangent_plane,
+            tangent_plane_state,
             start,
             method="SLSQP",
+            jac=True,
             bounds=[(0.0, 1.0)] * count,
             constraints=constraints,
             options={"ftol": 1.0e-9, "maxiter": 100},
@@ -2474,6 +2635,10 @@ def _solve_species_pair_active(
     )
     if len(active_parent_names) != n_parent:
         raise ValueError("parent_names must match active parents")
+    pool_tangent_plane_cache: list[
+        tuple[np.ndarray, float, np.ndarray]
+    ] = []
+
     def evaluate_model(
         value: np.ndarray, mqm_strength: float = 1.0
     ) -> tuple[np.ndarray, np.ndarray, float, np.ndarray]:
@@ -2527,11 +2692,38 @@ def _solve_species_pair_active(
                     <= bounds[1] + _BINODAL_STEP
                 )
                 return inside, y_pool, None, bounds, None
-            pool_tangent_plane, pool_trial = (
-                _mqm_candidate_pool_tangent_plane_minimum(
-                    pool_moles, temperature_K, mqm_candidate
-                )
+            # Independent starts can converge to the same pool within solver
+            # roundoff; reuse the expensive TPD search only inside 16 ulps.
+            cache_tolerance = (
+                16.0 * np.finfo(float).eps
+                * max(1.0, float(np.sum(pool_moles)))
             )
+            cached_result = next(
+                (
+                    (distance, trial)
+                    for cached_moles, distance, trial
+                    in pool_tangent_plane_cache
+                    if np.array_equal(pool_moles > 0.0, cached_moles > 0.0)
+                    and float(np.max(np.abs(pool_moles - cached_moles)))
+                    <= cache_tolerance
+                ),
+                None,
+            )
+            if cached_result is None:
+                pool_tangent_plane, pool_trial = (
+                    _mqm_candidate_pool_tangent_plane_minimum(
+                        pool_moles, temperature_K, mqm_candidate
+                    )
+                )
+                pool_tangent_plane_cache.append(
+                    (
+                        pool_moles.copy(),
+                        pool_tangent_plane,
+                        pool_trial.copy(),
+                    )
+                )
+            else:
+                pool_tangent_plane, pool_trial = cached_result
             tolerance = max(
                 1.0e-6,
                 1.0e-8 * _R_J_MOL_K * temperature_K,
