@@ -495,6 +495,7 @@ _MQM_CANDIDATE_FILES = (
     "imcc-sf04-d066-mqm-candidate-v1.json",
     "imcc-sf04-d066-mqm-candidate-v2.json",
     "imcc-sf04-d066-mqm-candidate-v3.json",
+    "imcc-sf04-d066-mqm-candidate-v4.json",
 )
 _CAO_ALUMINATE_CANDIDATE_FILE = "imcc-sf04-d066-cao-aluminate-candidate-v1.json"
 _ALLIBERT_1981 = (

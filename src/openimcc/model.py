@@ -112,10 +112,12 @@ _D066_MODEL_ID = "IMCC-SF04-D066"
 _MQM_CANDIDATE_V1_VERSION = "1.0.0-d066-mqm-candidate-v1"
 _MQM_CANDIDATE_V2_VERSION = "1.0.0-d066-mqm-candidate-v2"
 _MQM_CANDIDATE_V3_VERSION = "1.0.0-d066-mqm-candidate-v3"
+_MQM_CANDIDATE_V4_VERSION = "1.0.0-d066-mqm-candidate-v4"
 _MQM_CANDIDATE_VERSIONS = {
     _MQM_CANDIDATE_V1_VERSION,
     _MQM_CANDIDATE_V2_VERSION,
     _MQM_CANDIDATE_V3_VERSION,
+    _MQM_CANDIDATE_V4_VERSION,
 }
 _SR_CANDIDATE_MODEL_ID = "IMCC-SF04-D066-SR-CANDIDATE"
 _P2O5_CANDIDATE_MODEL_ID = "IMCC-SF04-D066-P2O5-CANDIDATE"
@@ -649,11 +651,28 @@ def _mqm_candidate_in_scope(
     if candidate is None:
         return True
     if candidate.pair_parameters:
-        return _effectively_within_parent_set_moles(
+        if not _effectively_within_parent_set_moles(
             parent_oxides,
             moles,
             candidate.parent_oxide_names or candidate.free_pool,
-        )
+        ):
+            return False
+        if {"NaO0.5", "KO0.5"} & set(candidate.free_pool):
+            parent_moles = {
+                name: float(moles[index])
+                for index, name in enumerate(parent_oxides)
+            }
+            alkali_component_moles = 2.0 * math.fsum(
+                parent_moles.get(name, 0.0) for name in ("Na2O", "K2O")
+            )
+            if alkali_component_moles > 0.0:
+                silica_moles = parent_moles.get("SiO2", 0.0)
+                subsystem_moles = silica_moles + alkali_component_moles
+                # At the orthosilicate M4SiO4, 1 SiO2 and 4 MO0.5
+                # component moles give X_SiO2 = 1/(1+4) = 0.20.
+                if silica_moles / subsystem_moles < 0.20:
+                    return False
+        return True
     return _effectively_binary_pair_moles(
         parent_oxides, moles, "MgO", "SiO2"
     ) is not None
@@ -1668,6 +1687,271 @@ def _parse_mqm_candidate_v3(section: Any) -> MqmCandidateBlock:
     )
 
 
+_MQM_CANDIDATE_V4_CITATION = (
+    "Wu, P., Eriksson, G. & Pelton, A.D. (1993), Journal of the American "
+    "Ceramic Society 76(8), 2059–2064; Eriksson, G. & Pelton, A.D. (1993), "
+    "Metallurgical Transactions B 24B, 807–816; Eriksson, G., Wu, P. & "
+    "Pelton, A.D. (1993), CALPHAD 17(2), 189–205."
+)
+
+
+def _parse_mqm_candidate_v4(section: Any) -> MqmCandidateBlock:
+    expected_new_pairs = [
+        {
+            "pair": ["NaO0.5", "SiO2"],
+            "expansion": "Y_component",
+            "expansion_oxide": "SiO2",
+            "omega_J_mol": {"0": -114345.0, "1": -381598.0, "7": 123010.0},
+            "eta_J_mol_K": {"0": -43.932, "7": -20.920},
+        },
+        {
+            "pair": ["KO0.5", "SiO2"],
+            "expansion": "Y_component",
+            "expansion_oxide": "SiO2",
+            "omega_J_mol": {"0": -409986.0, "6": -1647688.0, "7": 1593677.0},
+            "eta_J_mol_K": {"0": -58.576, "7": 33.472},
+        },
+        {
+            "pair": ["NaO0.5", "AlO1.5"],
+            "expansion": "pair_fraction",
+            "expansion_oxide": "AlO1.5",
+            "omega_J_mol": {"1": -483888.0, "7": -447772.0},
+            "eta_J_mol_K": {"1": -167.360, "7": -221.752},
+        },
+        {
+            "pair": ["KO0.5", "AlO1.5"],
+            "expansion": "pair_fraction",
+            "expansion_oxide": "AlO1.5",
+            "omega_J_mol": {"1": -531460.0, "7": 160971.0},
+            "eta_J_mol_K": {"1": -62.760},
+        },
+    ]
+    expected_new_provenance = [
+        {
+            "pair": "NaO0.5–SiO2",
+            "source": "Wu, Eriksson & Pelton (1993)",
+            "locator": "printed p. 2062, Eqs. (15)–(16)",
+            "expansion_variable": "Y_SiO2",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange",
+        },
+        {
+            "pair": "KO0.5–SiO2",
+            "source": "Wu, Eriksson & Pelton (1993)",
+            "locator": "printed p. 2060, Eqs. (13)–(14)",
+            "expansion_variable": "Y_SiO2",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange",
+        },
+        {
+            "pair": "NaO0.5–AlO1.5",
+            "source": "Eriksson, Wu & Pelton (1993)",
+            "locator": "printed p. 200, Eqs. (24)–(25)",
+            "expansion_variable": "Y_AlO1.5",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange",
+        },
+        {
+            "pair": "KO0.5–AlO1.5",
+            "source": "Eriksson, Wu & Pelton (1993)",
+            "locator": "printed p. 202, Eqs. (26)–(27)",
+            "expansion_variable": "Y_AlO1.5",
+            "omega_units": "J/mol pair exchange",
+            "eta_units": "J/(mol K) pair exchange",
+        },
+    ]
+    expected_v3_inactive = [
+        "Mg2SiO4", "MgSiO3", "CaSiO3", "Ca2SiO4", "Fe2SiO4",
+        "MgAl2O4", "Al6Si2O13", "CaAl2O4", "CaAl4O7",
+        "Ca12Al14O33", "CaAl2Si2O8", "Ca2Al2SiO7", "FeAl2O4",
+        "CaAl12O19", "Mg2Al4Si5O18",
+    ]
+    expected_alkali_inactive = [
+        "Na2SiO3", "Na2Si2O5", "NaAlSiO4", "NaAlSi3O8", "NaAlO2",
+        "NaAlSi2O6", "K2SiO3", "K2Si2O5", "KAlSiO4", "KAlSi3O8",
+        "KAlO2", "KAlSi2O6", "K2Si4O9",
+    ]
+    expected_basis_provenance = {
+        "source": "Wu, Eriksson & Pelton (1993)",
+        "locator": "printed p. 2059, after Eq. (4), model-basis parameters",
+        "expansion_variable": "none; coordination numbers are dimensionless",
+        "cross_check": (
+            "b_NaO0.5=b_KO0.5=b_SiO2/4; stored z=0.688721875 equals "
+            "2*0.25*1.37744375 and is half v3's stored z_MO"
+        ),
+    }
+    expected_model_basis = (
+        "Pelton–Blander 1986 variant, z=2; b_SiO2=1.37744375, "
+        "b_MO=0.688721875, b_AlO1.5=1.0330828125, and "
+        "b_NaO0.5=b_KO0.5=0.3443609375; stored z_SiO2=2.7548875, "
+        "z_MO=1.37744375, z_AlO1.5=2.066165625, and "
+        "z_NaO0.5=z_KO0.5=0.688721875. The alkali z equals "
+        "2*0.25*1.37744375 and half v3's stored z_MO."
+    )
+    expected_interpolation = (
+        "Wu, Eriksson & Pelton 1993, printed p. 2059: SiO2 is the asymmetric "
+        "component; silica-basic pairs use full-pool Y_SiO2 and basic-basic "
+        "pairs use the pair-normalized equivalent fraction of the named oxide."
+    )
+    expected_ternary_limit = (
+        "Only the two CaO–AlO1.5–SiO2 omega corrections printed by Eriksson "
+        "& Pelton 1993, p. 812, are included. All other ternaries and "
+        "quaternaries, including alkali-Al-Si, are binary-derived Toop "
+        "predictions; no alkali-Al-Si charge-compensation term is available."
+    )
+    expected_keys = {
+        "model", "free_pool", "parent_oxide_names",
+        "component_moles_per_parent_mole", "coordination_numbers",
+        "omega_J_mol", "eta_J_mol_K", "binary_parameters",
+        "ternary_parameters", "interpolation", "T_range_K",
+        "replaced_reactions", "standard_state_conversion", "citation",
+        "parameter_provenance", "model_basis_provenance", "model_basis",
+        "ternary_limit",
+    }
+    if not isinstance(section, dict) or set(section) != expected_keys:
+        raise ImccMalformedDatapackError(
+            "mqm_candidate v4 must declare the fixed Na/K Toop block"
+        )
+
+    # Validate the inherited coefficients and two ternary terms with the v3
+    # parser, then validate only the new alkali records below.
+    v3_projection = dict(section)
+    v3_projection.update({
+        "free_pool": ["CaO", "MgO", "FeO", "AlO1.5", "SiO2"],
+        "parent_oxide_names": ["CaO", "MgO", "FeO", "Al2O3", "SiO2"],
+        "component_moles_per_parent_mole": [1.0, 1.0, 1.0, 2.0, 1.0],
+        "coordination_numbers": {
+            "CaO": 1.37744375, "MgO": 1.37744375,
+            "FeO": 1.37744375, "AlO1.5": 2.066165625,
+            "SiO2": 2.7548875,
+        },
+        "binary_parameters": section["binary_parameters"][:9],
+        "interpolation": (
+            "Eriksson & Pelton 1993, printed p. 808: SiO2 is the asymmetric "
+            "component; silica-basic pairs use full-pool Y_SiO2 and "
+            "basic-basic pairs use the pair-normalized equivalent fraction "
+            "of the named oxide."
+        ),
+        "T_range_K": [1200.0, 3000.0],
+        "replaced_reactions": expected_v3_inactive,
+        "citation": _MQM_CANDIDATE_V3_CITATION,
+        "parameter_provenance": (
+            section["parameter_provenance"][:10]
+            + section["parameter_provenance"][-1:]
+        ),
+        "model_basis_provenance": {
+            "source": "Eriksson & Pelton (1993)",
+            "locator": "printed p. 808, model-basis parameters",
+            "expansion_variable": "none; coordination numbers are dimensionless",
+            "cross_check": (
+                "Pelton–Blander 1986 variant with z=2; P2 b_AlO1.5=1.0331 "
+                "agrees with 0.75*b_SiO2"
+            ),
+        },
+        "model_basis": (
+            "Pelton–Blander 1986 variant, z=2, b_SiO2=1.37744375, "
+            "b_MO=0.688721875, b_AlO1.5=1.0330828125; stored "
+            "z_SiO2=2.7548875, z_MO=1.37744375, "
+            "z_AlO1.5=2.066165625; P1 printed p. 808, with P2 "
+            "b_AlO1.5=1.0331 rounded"
+        ),
+        "ternary_limit": (
+            "Only the two CaO–AlO1.5–SiO2 omega corrections printed by "
+            "Eriksson & Pelton 1993, p. 812, are included. Other ternaries "
+            "and quaternaries are binary-derived Toop predictions. Jung, "
+            "Decterov & Pelton 2004 MAS parameters use a different formalism "
+            "and are not used."
+        ),
+    })
+    base = _parse_mqm_candidate_v3(v3_projection)
+
+    expected_fixed = {
+        "model": "pelton-blander-1986-pair-approximation-toop",
+        "free_pool": [
+            "CaO", "MgO", "FeO", "AlO1.5", "NaO0.5", "KO0.5", "SiO2",
+        ],
+        "parent_oxide_names": [
+            "CaO", "MgO", "FeO", "Al2O3", "Na2O", "K2O", "SiO2",
+        ],
+        "component_moles_per_parent_mole": [1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 1.0],
+        "coordination_numbers": {
+            "CaO": 1.37744375, "MgO": 1.37744375,
+            "FeO": 1.37744375, "AlO1.5": 2.066165625,
+            "NaO0.5": 0.688721875, "KO0.5": 0.688721875,
+            "SiO2": 2.7548875,
+        },
+        "binary_parameters": section["binary_parameters"][:9] + expected_new_pairs,
+        "ternary_parameters": v3_projection["ternary_parameters"],
+        "interpolation": expected_interpolation,
+        "T_range_K": [298.15, 3000.0],
+        "replaced_reactions": expected_v3_inactive + expected_alkali_inactive,
+        "standard_state_conversion": (
+            "none in the embedded Gibbs function; parent standards remain "
+            "the loaded D066 v4 liquid references"
+        ),
+        "citation": _MQM_CANDIDATE_V4_CITATION,
+        "model_basis_provenance": expected_basis_provenance,
+        "model_basis": expected_model_basis,
+        "ternary_limit": expected_ternary_limit,
+    }
+    if any(section.get(key) != value for key, value in expected_fixed.items()):
+        raise ImccMalformedDatapackError(
+            "mqm_candidate v4 parameters or provenance do not match the "
+            "published alkali Toop block"
+        )
+    expected_provenance = (
+        v3_projection["parameter_provenance"][:10]
+        + expected_new_provenance
+        + v3_projection["parameter_provenance"][-1:]
+    )
+    if section["parameter_provenance"] != expected_provenance:
+        raise ImccMalformedDatapackError(
+            "mqm_candidate v4 source locators do not match the published rows"
+        )
+    if len(section["binary_parameters"]) != 13:
+        raise ImccMalformedDatapackError(
+            "mqm_candidate v4 must carry the v3 pairs and four alkali pairs"
+        )
+
+    new_pair_parameters = tuple(
+        MqmCandidatePairParameter(
+            first_oxide=record["pair"][0],
+            second_oxide=record["pair"][1],
+            expansion=record["expansion"],
+            expansion_oxide=record["expansion_oxide"],
+            omega_coefficients_J_mol=tuple(sorted(
+                (int(power), float(value))
+                for power, value in record["omega_J_mol"].items()
+            )),
+            eta_coefficients_J_mol_K=tuple(sorted(
+                (int(power), float(value))
+                for power, value in record["eta_J_mol_K"].items()
+            )),
+        )
+        for record in expected_new_pairs
+    )
+    return MqmCandidateBlock(
+        free_pool=(
+            "CaO", "MgO", "FeO", "AlO1.5", "NaO0.5", "KO0.5", "SiO2",
+        ),
+        coordination_numbers=(
+            1.37744375, 1.37744375, 1.37744375, 2.066165625,
+            0.688721875, 0.688721875, 2.7548875,
+        ),
+        omega_coefficients_J_mol=base.omega_coefficients_J_mol,
+        eta_coefficients_J_mol_K=base.eta_coefficients_J_mol_K,
+        T_range_K=(298.15, 3000.0),
+        source_citation=_MQM_CANDIDATE_V4_CITATION,
+        replaced_reactions=tuple(expected_v3_inactive + expected_alkali_inactive),
+        pair_parameters=base.pair_parameters + new_pair_parameters,
+        parent_oxide_names=(
+            "CaO", "MgO", "FeO", "Al2O3", "Na2O", "K2O", "SiO2",
+        ),
+        component_moles_per_parent_mole=(1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 1.0),
+        ternary_parameters=base.ternary_parameters,
+    )
+
+
 def _parse_mqm_candidate(section: Any, version: str) -> MqmCandidateBlock:
     if version == _MQM_CANDIDATE_V1_VERSION:
         return _parse_mqm_candidate_v1(section)
@@ -1675,6 +1959,8 @@ def _parse_mqm_candidate(section: Any, version: str) -> MqmCandidateBlock:
         return _parse_mqm_candidate_v2(section)
     if version == _MQM_CANDIDATE_V3_VERSION:
         return _parse_mqm_candidate_v3(section)
+    if version == _MQM_CANDIDATE_V4_VERSION:
+        return _parse_mqm_candidate_v4(section)
     raise ImccMalformedDatapackError("unsupported mqm_candidate pack version")
 
 
@@ -2270,6 +2556,7 @@ def _validate_d066_core(
     data: Mapping[str, Any],
     *,
     allow_additional_inactive_rows: bool = False,
+    allow_reference_unknown_deactivation: bool = False,
 ) -> tuple[list[dict[str, Any]], str]:
     rows = data.get("rows")
     if not isinstance(rows, list) or len(rows) != len(_D066_CORE_ROWS):
@@ -2315,9 +2602,16 @@ def _validate_d066_core(
                 f"D066 row {name!r} flags must be a list of strings"
             )
         if name in _D066_REFERENCE_UNKNOWN_ROWS:
-            if row.get("active", True) is not True or "reference_unknown" not in flags:
+            if (
+                "reference_unknown" not in flags
+                or (
+                    row.get("active", True) is not True
+                    and not allow_reference_unknown_deactivation
+                )
+            ):
                 raise ImccMalformedDatapackError(
-                    f"D066 row {name!r} must remain active and carry reference_unknown"
+                    f"D066 row {name!r} must remain active or be deactivated "
+                    "by the alkali MQM candidate, and carry reference_unknown"
                 )
         elif name not in _D066_E25_ROWS and row.get("active", True) is not True:
             if not allow_additional_inactive_rows:
@@ -2699,6 +2993,9 @@ def load_datapack(path: str | Path | None = None) -> ImccLoadedDatapack:
                 and isinstance(data.get("candidate_provenance"), dict)
                 and bool(data["candidate_provenance"])
             ),
+            allow_reference_unknown_deactivation=(
+                version == _MQM_CANDIDATE_V4_VERSION
+            ),
         )
         if has_mqm_candidate:
             inactive = {
@@ -2709,13 +3006,23 @@ def load_datapack(path: str | Path | None = None) -> ImccLoadedDatapack:
             required_inactive = {"Mg2SiO4", "MgSiO3"}
             if version == _MQM_CANDIDATE_V2_VERSION:
                 required_inactive.update({"CaSiO3", "Ca2SiO4", "Fe2SiO4"})
-            elif version == _MQM_CANDIDATE_V3_VERSION:
+            elif version in {
+                _MQM_CANDIDATE_V3_VERSION,
+                _MQM_CANDIDATE_V4_VERSION,
+            }:
                 required_inactive.update({
                     "CaSiO3", "Ca2SiO4", "Fe2SiO4", "MgAl2O4",
                     "Al6Si2O13", "CaAl2O4", "CaAl4O7", "Ca12Al14O33",
                     "CaAl2Si2O8", "Ca2Al2SiO7", "FeAl2O4", "CaAl12O19",
                     "Mg2Al4Si5O18",
                 })
+                if version == _MQM_CANDIDATE_V4_VERSION:
+                    required_inactive.update({
+                        "Na2SiO3", "Na2Si2O5", "NaAlSiO4", "NaAlSi3O8",
+                        "NaAlO2", "NaAlSi2O6", "K2SiO3", "K2Si2O5",
+                        "KAlSiO4", "KAlSi3O8", "KAlO2", "KAlSi2O6",
+                        "K2Si4O9",
+                    })
             if (
                 not isinstance(data.get("candidate_provenance"), dict)
                 or not data["candidate_provenance"]
@@ -3388,7 +3695,8 @@ def evaluate(
         ``"sr-candidate"``, ``"sr-candidate-v1"``, ``"p2o5-candidate"``,
         ``"cao-aluminate-candidate"``, ``"silicate-candidate"``,
         ``"mgsio-candidate"``, ``"mqm-candidate"``,
-        ``"mqm-candidate-v2"``, or ``"mqm-candidate-v3"``), or a loaded
+        ``"mqm-candidate-v2"``, ``"mqm-candidate-v3"``, or
+        ``"mqm-candidate-v4"``), or a loaded
         :class:`openimcc.profiles.Profile`.
         It cannot be combined with ``pack``.
 

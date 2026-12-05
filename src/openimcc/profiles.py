@@ -160,6 +160,16 @@ def load_profile(name: str) -> Profile:
                 "CaO–AlO1.5–SiO2 ternary corrections; not the default."
             ),
         )
+    if name == "mqm-candidate-v4":
+        return _candidate_profile(
+            name,
+            "imcc-sf04-d066-mqm-candidate-v4.json",
+            (
+                "Opt-in fixed-parameter CaO–MgO–FeO–AlO1.5–NaO0.5–KO0.5–SiO2 "
+                "free-pool MQM candidate with published binary pairs and "
+                "the v3 CaO–AlO1.5–SiO2 ternary corrections; not the default."
+            ),
+        )
     if name == "mqm-candidate-v2":
         return _candidate_profile(
             name,
@@ -193,7 +203,8 @@ def load_profile(name: str) -> Profile:
         f"unknown profile {name!r}; expected 'openimcc', 'published', or "
         "'sr-candidate', 'sr-candidate-v1', 'p2o5-candidate', or "
         "'cao-aluminate-candidate', 'silicate-candidate', 'mgsio-candidate', "
-        "'mqm-candidate', 'mqm-candidate-v2', or 'mqm-candidate-v3'"
+        "'mqm-candidate', 'mqm-candidate-v2', 'mqm-candidate-v3', or "
+        "'mqm-candidate-v4'"
     )
 
 
@@ -205,7 +216,7 @@ def _resolve_profile(profile: str | Profile) -> Profile:
             "profile must be 'openimcc', 'published', 'sr-candidate', "
             "'sr-candidate-v1', 'p2o5-candidate', 'cao-aluminate-candidate', "
             "'silicate-candidate', 'mgsio-candidate', 'mqm-candidate', "
-            "'mqm-candidate-v2', 'mqm-candidate-v3', "
+            "'mqm-candidate-v2', 'mqm-candidate-v3', 'mqm-candidate-v4', "
             "or a Profile"
         )
     return load_profile(profile)

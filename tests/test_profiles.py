@@ -66,6 +66,7 @@ _PUBLISHED_GAS_STANDARD_NOTICES = [
         ("mqm-candidate", "1.0.0-d066-mqm-candidate-v3", True),
         ("mqm-candidate-v2", "1.0.0-d066-mqm-candidate-v2", True),
         ("mqm-candidate-v3", "1.0.0-d066-mqm-candidate-v3", True),
+        ("mqm-candidate-v4", "1.0.0-d066-mqm-candidate-v4", True),
         ("published", "1.0.2", False),
     ],
 )

@@ -23,7 +23,7 @@ from openimcc.kernel import (
     ImccRefusal,
     _mqm_candidate_component_basis_correction,
     _mqm_candidate_parent_activity_factors,
-    _mqm_candidate_v3_pair_model_active,
+    _mqm_candidate_v3_or_later_pair_model_active,
     _mqm_candidate_pool_moles_from_parents,
     _mqm_candidate_reduced_balance_jacobian,
     _mqm_free_pool_state,
@@ -838,9 +838,9 @@ def _active_inner_once(
     )
     mqm_candidate = base_datapack.mqm_candidate
     if (
-        mqm_candidate is not None
-        and "AlO1.5" in mqm_candidate.free_pool
-        and _mqm_candidate_v3_pair_model_active(mqm_candidate, active_names)
+        _mqm_candidate_v3_or_later_pair_model_active(
+            mqm_candidate, active_names
+        )
     ):
         J = _mqm_candidate_reduced_balance_jacobian(
             y,
@@ -2305,9 +2305,7 @@ def _assemble_result(
     }
     mqm_candidate = base_datapack.mqm_candidate
     if (
-        mqm_candidate is not None
-        and "AlO1.5" in mqm_candidate.free_pool
-        and _mqm_candidate_v3_pair_model_active(
+        _mqm_candidate_v3_or_later_pair_model_active(
             mqm_candidate, active_parent_names
         )
     ):

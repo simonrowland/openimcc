@@ -2,8 +2,9 @@
 
 | Profile name | Pack |
 |---|---|
-| `mqm-candidate` | `imcc-sf04-d066-mqm-candidate-v3.json`; the bare name tracks the newest candidate |
-| `mqm-candidate-v3` | `imcc-sf04-d066-mqm-candidate-v3.json`; alias for the bare name |
+| `mqm-candidate` | `imcc-sf04-d066-mqm-candidate-v3.json`; remains on v3 pending scoring |
+| `mqm-candidate-v3` | `imcc-sf04-d066-mqm-candidate-v3.json`; explicit v3 profile |
+| `mqm-candidate-v4` | `imcc-sf04-d066-mqm-candidate-v4.json`; opt-in Na₂O/K₂O extension |
 | `mqm-candidate-v2` | `imcc-sf04-d066-mqm-candidate-v2.json`; preserves the earlier four-oxide candidate |
 
 These profiles are opt-in. The default D066 profile and its outputs remain
@@ -203,3 +204,127 @@ parents to total at least 0.98 and every other parent to be below 0.01; the
 existing refusal codes remain. On feeds without Al₂O₃, v3 matches v2, including
 the exposed Kume CaO–SiO₂ comparison. The v3 tests also cover all ten binary
 limits, the ternary derivatives, scope, and a stable CMAS liquid at 1873 K.
+
+## v4 Na₂O/K₂O extension
+
+Select the new immutable pack with `profile="mqm-candidate-v4"`. The bare
+`mqm-candidate` alias remains on v3 until a separate scoring decision. The
+seven-parent gate requires CaO, MgO, FeO, Al₂O₃, Na₂O, K₂O, and SiO₂ to total at
+least 0.98 of parent moles, with every other parent below 0.01. Alkali-bearing
+feeds also require `X_SiO2 >= 0.20` in the NaO₀.₅/KO₀.₅–SiO₂ sub-system; the
+existing refusal code is `imcc_mqm_candidate_binary_only`. At the assessed
+orthosilicate limit M₄SiO₄, one SiO₂ component and four alkali-oxide components
+give `X_SiO2 = 1/(1+4) = 0.20`.
+
+For the new NaO₀.₅ and KO₀.₅ components, `b = b_SiO2/4`; hence the stored
+`z = 2 × 0.25 × 1.37744375 = 0.688721875`. This is half v3's stored
+`z_MO = 1.37744375`. SiO₂ remains the sole asymmetric Toop component; Na and K
+join Ca, Mg, Fe, and Al in the basic group. Silica pairs use full-pool
+`Y_SiO2`; basic–basic pairs use the pair-normalized fraction.
+
+| Pair | `ω` (J/mol pair exchange) | `η` (J/(mol K) pair exchange) | Locator |
+|---|---|---|---|
+| NaO₀.₅–SiO₂ | `−114345 − 381598Y_Si + 123010Y_Si⁷` | `−43.932 − 20.920Y_Si⁷` | Wu, Eriksson & Pelton (1993), printed p. 2062, Eqs. 15–16 |
+| KO₀.₅–SiO₂ | `−409986 − 1647688Y_Si⁶ + 1593677Y_Si⁷` | `−58.576 + 33.472Y_Si⁷` | Wu, Eriksson & Pelton (1993), printed p. 2060, Eqs. 13–14 |
+| NaO₀.₅–AlO₁.₅ | `−483888Y_Al − 447772Y_Al⁷` | `−167.360Y_Al − 221.752Y_Al⁷` | Eriksson, Wu & Pelton (1993), CALPHAD 17, printed p. 200, Eqs. 24–25 |
+| KO₀.₅–AlO₁.₅ | `−531460Y_Al + 160971Y_Al⁷` | `−62.760Y_Al` | Eriksson, Wu & Pelton (1993), CALPHAD 17, printed p. 202, Eqs. 26–27 |
+
+The seven unpublished edges Na/K–CaO, Na/K–MgO, Na/K–FeO, and NaO₀.₅–KO₀.₅
+are ideal (`ω = η = 0`). This is the binary-derived Toop default where no
+published pair parameter is available. No new ternary terms are added: only
+v3's two CaO–AlO₁.₅–SiO₂ corrections remain. In particular, the 1993 sources
+provide no Na–Al–Si charge-compensation term, so albite-like predictions are
+the weakest part of this extension.
+
+The associate rule deactivates each alkali-bearing D066 liquid associate whose
+parents are all in the seven-oxide pool, because the free-pool pairs now carry
+its ordering. The full disposition is:
+
+| Associate | Disposition | Reason |
+|---|---|---|
+| Na₂SiO₃ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| Na₂Si₂O₅ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| NaAlSiO₄ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| NaAlSi₃O₈ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| NaAlO₂ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| NaAlSi₂O₆ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| K₂SiO₃ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| K₂Si₂O₅ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| K₂Si₄O₉ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| KAlSiO₄ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| KAlSi₃O₈ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| KAlO₂ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| KAlSi₂O₆ | Deactivated | All parents are in the pool; pair terms carry this ordering. |
+| Na₂TiO₃ | Retained active | TiO₂ is outside the seven-parent pool. |
+| KCaAlSi₂O₇ | Retained inactive | The existing D066 E25 out-of-liquid-domain ruling remains in force. |
+
+The new pairs are tested against their published two-component MQM expressions;
+the seven ideal limits are tested as zero excess. The v4 pack is also tested
+against v3 on feeds without Na₂O or K₂O. A shared trace-Na feed
+(`CaO=0.249, MgO=0.25, Al2O3=0.20, SiO2=0.30, Na2O=0.001` mol) meets v3's
+five-parent scope gate and v4's seven-parent and alkali–silica gates. Its
+positive `a(Na2O)` under each profile is reported with the sanity activities
+below. The v4 redox projection uses the shared parent-activity helper, and the
+Na(g), NaO, K(g), and KO gas channels consume those projected parent
+activities.
+
+### Independent eutectic check
+
+The check evaluates W93 Table I's H/S/Cp rows for Na₂O(l), K₂O(l), SiO₂(l),
+Na₂SiO₃(s), Na₂Si₂O₅(γ), K₂SiO₃(s), and K₂Si₂O₅(γ), all printed p. 2061.
+These image-transcribed rows use the printed heat-capacity form
+`Cp = a + b(10^-3)T + c(10^5)T^-2 + dT^-1/2 + e(10^8)T^-3 + f(10^-6)T^2 + g(10^-9)T^3`;
+the evaluator applies each scale factor to its matching coefficient slot.
+The W93 liquid standards and solid Gibbs data supply this calculation, so the
+solid-data provenance matches the paper. `X_SiO2` is on the NaO₀.₅–SiO₂ basis
+for Na and the KO₀.₅–SiO₂ basis for K. The Na target is the Fig. 3 mark on
+printed p. 2062; the K target is the listed 781 °C eutectic at 39.6 mol% SiO₂
+in the printed p. 2060 text (Fig. 1 is on p. 2061).
+
+The discussion on printed pp. 2060 and 2062 says the listed solid enthalpies
+were adjusted during optimization and that the final optimized properties are
+in Table I. This supports using the Table I `A` values as printed; they
+already include the listed adjustments. Adding the same adjustments again is
+shown only as a diagnostic double application. The test transcription keeps
+the adjacent liquid and alpha/beta phase rows, but this helper evaluates only
+the row valid at each eutectic temperature.
+
+| System | Printed eutectic | Table I as printed | With listed ΔH₂₉₈ adjustments added again |
+|---|---|---|---|
+| Na₂SiO₃–Na₂Si₂O₅ | 840 °C, `X_SiO2=0.46` | 839.71 °C, `X_SiO2=0.459495` | 817.15 °C, `X_SiO2=0.445209` |
+| K₂SiO₃–K₂Si₂O₅ | 781 °C, `X_SiO2=0.396` | 782.06 °C, `X_SiO2=0.395526` | No zero for 1013.01–1300 K and `1/3 ≤ X_SiO2 ≤ 0.5`; the bounded diagnostic reaches 1300 K (1026.85 °C) at `X_SiO2=0.390078`, with residuals 9,820.7 and 3,802.3 J/mol |
+
+The listed enthalpy adjustments used for the diagnostic are +2,826 and −274
+J/mol for Na₂SiO₃ and Na₂Si₂O₅, and −12,282 and −13,397 J/mol for K₂SiO₃
+and K₂Si₂O₅. For K₂Si₂O₅, the `22.8921` coefficient is assigned to the
+`e(10^8 T^-3)` slot in its alpha, beta, and gamma rows. Although its image
+position looks like the `f` column, that assignment gives
+`Cp(298.15 K)=160.7 J/(mol K)`, close to the analogous Na₂Si₂O₅ alpha value
+of `158.3 J/(mol K)`; putting it in `f(10^-6 T^2)` gives `76.3 J/(mol K)`.
+At the printed K eutectic point (1055.15 K, `X_SiO2=0.396`), the as-printed
+K₂SiO₃ and K₂Si₂O₅ chemical-potential residuals are −35 and +81 J/mol,
+respectively. This Cp and eutectic consistency check supports the `e` slot
+transcription, without tuning. The Na and K as-printed calculations reproduce
+the printed eutectics at the plotted precision; the K liquid standard's
+validity lower bound is 1013.01 K. Reapplying the enthalpy adjustments does
+not produce a K eutectic in the bounded search. No adjustments were added to
+the accepted Table I rows.
+
+### Activity sanity checks
+
+These are model checks, not fits. The default column is the unchanged default
+profile. The v4 stability gate refuses three cases, so it returns no activities
+for those inputs:
+
+| Feed | T (K) | v4 `a(SiO2)`, `a(Na2O)` | Default `a(SiO2)`, `a(Na2O)` |
+|---|---:|---:|---:|
+| NaAlSi₃O₈ composition | 1473 | Refused as nonconvex (pool/full-liquid TPD −4712.0/−7945.3 J/mol oxide) | 0.290416, 1.3290×10⁻¹⁰ |
+| NaAlSi₃O₈ composition | 1773 | Refused as nonconvex (pool/full-liquid TPD −1652.7/−2618.8 J/mol oxide) | 0.320138, 5.3211×10⁻⁹ |
+| Low-Na basalt | 1473 | Refused as nonconvex (pool/full-liquid TPD −316.1/−171.0 J/mol oxide) | 0.307667, 3.4036×10⁻¹² |
+| Low-Na basalt | 1773 | 0.453863, 1.2487×10⁻⁸ | 0.285433, 1.7006×10⁻¹⁰ |
+
+For the shared trace-Na feed `CaO=0.249, MgO=0.25, Al2O3=0.20,
+SiO2=0.30, Na2O=0.001` mol at 1673 K, `a(Na2O)` is `9.0884×10⁻¹²` under
+v3 and `1.0919×10⁻¹¹` under v4. The required in-scope Na-bearing basalt test
+at 1673 K separately confirms finite activities and acceptance by the v4
+stability gate.

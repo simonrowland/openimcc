@@ -180,6 +180,7 @@ _D066_CANDIDATE_REFITS_BY_FAMILY = {
         "activity_fit": _MGSIO_CANDIDATE_REFIT_ROWS,
     },
     "melt-mqm-candidate": {},
+    "melt-mqm-candidate-alkali": {},
 }
 _BASE_EXPECTED_D066_TRANSFORMS: dict[str, dict[str, set[int]]] = {
     "imcc-sf04-d066-ext-v1.json": {"k_translation": _K_TRANSLATED_ROWS},
@@ -235,7 +236,10 @@ def _expected_d066_transforms() -> dict[str, dict[str, set[int]]]:
         candidate_refits = _D066_CANDIDATE_REFITS_BY_FAMILY.get(entry.get("family"))
         if candidate_refits is None:
             continue
-        if entry.get("family") == "melt-mqm-candidate":
+        if entry.get("family") in {
+            "melt-mqm-candidate",
+            "melt-mqm-candidate-alkali",
+        }:
             expected[entry["file"]] = _D066_V4_TRANSFORMS
             continue
         transforms = dict(_D066_V4_TRANSFORMS)

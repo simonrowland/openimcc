@@ -214,6 +214,30 @@
       "sha256": "ab16e007003c3ede451cf92b95de5cc7713e02c15a11e35e2ceb1cd4e249df35"
     },
     {
+      "bytes": 126066,
+      "datapack_version": "1.0.0-d066-mqm-candidate-v4",
+      "family": "melt-mqm-candidate-alkali",
+      "file": "imcc-sf04-d066-mqm-candidate-v4.json",
+      "kind": "melt",
+      "model": "Opt-in fixed-parameter CaO\u2013MgO\u2013FeO\u2013AlO1.5\u2013NaO0.5\u2013KO0.5\u2013SiO2 free-pool MQM candidate; not the default.",
+      "n_rows": 38,
+      "n_screened_not_activated": 0,
+      "not_default_reason": "Separate seven-parent MQM candidate profile; not the default.",
+      "provenance_classes": {
+        "authority_by_publication": 28,
+        "janaf_direct_liquid": 9,
+        "partial_non_janaf_direct_liquid": 1
+      },
+      "provenance_split": {
+        "authority_by_publication": 28,
+        "janaf_direct_liquid": 9,
+        "note": "9 JANAF rows (pack rows 1-6, 24, 25, 31) double as consistency checks per spec section 4, with the JANAF-table range caveat recorded per row. The 1 partial is row 35 (KAlO2): direct liquid compilation from Glushko/Gurvich cited by FC87 Appendix 1, not JANAF; exact modern table row needs acquisition.",
+        "partial_non_janaf_direct_liquid": 1
+      },
+      "role": "opt-in",
+      "sha256": "42367be43400e6a6d4736fbaece50ff4a06e6dc442aefe71906a5b26e3dbc00c"
+    },
+    {
       "bytes": 106038,
       "datapack_version": "1.0.0-d066-p2o5-candidate-v1",
       "family": "melt-p2o5-candidate",

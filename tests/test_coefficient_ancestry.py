@@ -177,6 +177,7 @@ def _expected_row_ids(artifact: dict) -> set[str]:
         "packs/imcc-sf04-d066-mqm-candidate-v1.json",
         "packs/imcc-sf04-d066-mqm-candidate-v2.json",
         "packs/imcc-sf04-d066-mqm-candidate-v3.json",
+        "packs/imcc-sf04-d066-mqm-candidate-v4.json",
     }:
         content = json.loads(path.read_text(encoding="utf-8"))
         return {f"{row['row']}:{row['complex']}" for row in content["rows"]}
@@ -267,7 +268,7 @@ def test_default_artifacts_match_the_loaded_package_data() -> None:
     profile = load_profile("openimcc")
 
     assert manifest["schema"] == "openimcc-coefficient-ancestry.v1"
-    assert len(entries) == 49
+    assert len(entries) == 50
     for entry in entries:
         raw = resources.files("openimcc").joinpath(*entry["file"].split("/")).read_bytes()
         assert hashlib.sha256(raw).hexdigest() == entry["digest"]
@@ -872,6 +873,35 @@ def test_mqm_candidate_v2_ancestry_records_binary_sources_and_inactive_rows() ->
         "printed p. 118, PDF p. 152, Eqs. 2-3-7/8"
     )
     assert "CaO–FeO–SiO2 as optimized" in term["ternary_limit"]
+
+
+def test_mqm_candidate_v4_ancestry_records_published_alkali_pairs() -> None:
+    entries = coefficient_ancestry()
+    loaded = load_datapack(
+        ROOT / "src/openimcc/data/packs/imcc-sf04-d066-mqm-candidate-v4.json"
+    )
+    artifact = _artifact(
+        entries,
+        "IMCC-SF04-D066@1.0.0-d066-mqm-candidate-v4",
+    )
+    assert artifact["runtime_digest"] == loaded.binding_digest
+    [term] = artifact["model_terms"]
+    parameters = {item["parameter"]: item for item in term["parameters"]}
+    assert term["refit"] is False
+    assert len(parameters["binary_parameters"]["values"]) == 13
+    assert len(term["source_provenance"]) == 15
+    assert term["model_basis_provenance"]["cross_check"] == (
+        "b_NaO0.5=b_KO0.5=b_SiO2/4; stored z=0.688721875 equals "
+        "2*0.25*1.37744375 and is half v3's stored z_MO"
+    )
+    locators = {
+        row["pair"]: row["locator"] for row in term["source_provenance"]
+    }
+    assert locators["NaO0.5–SiO2"] == "printed p. 2062, Eqs. (15)–(16)"
+    assert locators["KO0.5–SiO2"] == "printed p. 2060, Eqs. (13)–(14)"
+    assert locators["NaO0.5–AlO1.5"] == "printed p. 200, Eqs. (24)–(25)"
+    assert locators["KO0.5–AlO1.5"] == "printed p. 202, Eqs. (26)–(27)"
+    assert "no alkali-Al-Si charge-compensation term" in term["ternary_limit"]
 
 
 def test_elemental_reference_crystal_cards_are_registered_in_ancestry() -> None:

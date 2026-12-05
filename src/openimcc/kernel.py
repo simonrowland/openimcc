@@ -194,6 +194,11 @@ class ImccMQMCandidateOutOfScopeError(ImccRefusal):
                 "listed parents make up at least 0.98 of total parent moles "
                 "and every other parent is below 0.01 of total parent moles"
             )
+            if "NaO0.5" in free_pool or "KO0.5" in free_pool:
+                message += (
+                    "; alkali-bearing feeds also require X_SiO2 >= 0.20 on "
+                    "the NaO0.5/KO0.5 alkali-silica component basis"
+                )
         super().__init__(message)
 
 
@@ -290,11 +295,11 @@ def _mqm_candidate_pool_parent_map(
     )
 
 
-def _mqm_candidate_v3_pair_model_active(
+def _mqm_candidate_v3_or_later_pair_model_active(
     block: MqmCandidateBlock | None,
     active_parent_names: Sequence[str],
 ) -> bool:
-    """Whether v3 has two or more positive free-pool components."""
+    """Whether a v3-or-later block has two positive free-pool components."""
     if (
         block is None
         or not block.pair_parameters
@@ -326,13 +331,14 @@ def _mqm_candidate_component_basis_correction(
 ) -> tuple[float, np.ndarray, np.ndarray]:
     """Return the ideal-entropy basis correction, parent μ, and Hessian.
 
-    D066 uses Al2O3 parent moles, whereas the published MQM component is
-    AlO1.5. The v3 pack records two model-component moles per Al2O3 parent
-    mole. Replace the free-parent ideal entropy by the equivalent-fraction
-    model-component ideal entropy, then add the separately evaluated pair
-    excess. The extensive correction is RT[Σmᵢln(mᵢ/M)−Σnⱼln(nⱼ/N)]; its
-    derivative and Hessian below are in J/mol parent and J/mol² parent.
-    Packs without a formula-basis conversion keep an exact zero correction.
+    D066 uses Al2O3, Na2O, and K2O parent moles, whereas the published MQM
+    components are AlO1.5, NaO0.5, and KO0.5. The v3/v4 packs record two
+    model-component moles per parent mole for those oxides. Replace the
+    free-parent ideal entropy by the equivalent-fraction model-component
+    ideal entropy, then add the separately evaluated pair excess. The
+    extensive correction is RT[Σmᵢln(mᵢ/M)−Σnⱼln(nⱼ/N)]; its derivative and
+    Hessian below are in J/mol parent and J/mol² parent. Packs without a
+    formula-basis conversion keep an exact zero correction.
     """
     count = len(block.free_pool)
     mu = np.zeros(count, dtype=float)
@@ -1370,6 +1376,7 @@ def _mqm_candidate_pair_value(
 def _mqm_solve_multicomponent_pair_fractions(
     equivalent_fractions: np.ndarray,
     delta_g: np.ndarray,
+    omega_g: np.ndarray,
     temperature_K: float,
 ) -> np.ndarray:
     """Solve all pair mass balances from positive homopair fractions."""
@@ -1385,9 +1392,12 @@ def _mqm_solve_multicomponent_pair_fractions(
         - np.log1p(np.sum(association, axis=1))
     )
 
-    def balances(value: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def balances(
+        value: np.ndarray,
+        interactions: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         u = np.exp(np.clip(value, -350.0, 350.0))
-        cross = association * np.outer(u, u)
+        cross = interactions * np.outer(u, u)
         calculated = u * u + np.sum(cross, axis=1)
         jacobian = cross.copy()
         np.fill_diagonal(
@@ -1398,33 +1408,231 @@ def _mqm_solve_multicomponent_pair_fractions(
         jacobian /= calculated[:, None]
         return residual, jacobian, u
 
-    for _ in range(100):
-        residual, jacobian, u = balances(log_u)
-        norm = float(np.max(np.abs(residual)))
-        if norm <= 2.0e-14:
-            break
-        try:
-            step = np.linalg.solve(jacobian, residual)
-        except np.linalg.LinAlgError:
-            step, *_ = np.linalg.lstsq(jacobian, residual, rcond=None)
-        accepted = False
-        damping = 1.0
-        while damping >= 2.0**-24:
-            trial = log_u - damping * step
-            trial_residual, _trial_jacobian, _trial_u = balances(trial)
-            if float(np.max(np.abs(trial_residual))) < norm:
-                log_u = trial
-                accepted = True
-                break
-            damping *= 0.5
-        if not accepted:
-            if norm <= 1.0e-11:
-                break
-            raise ArithmeticError("MQM pair-fraction balance did not descend")
-    else:
-        raise ArithmeticError("MQM pair-fraction balance did not converge")
+    def convex_merit(
+        value: np.ndarray,
+        interactions: np.ndarray,
+    ) -> tuple[float, np.ndarray, np.ndarray]:
+        u = np.exp(np.clip(value, -350.0, 350.0))
+        cross = interactions * np.outer(u, u)
+        calculated = u * u + np.sum(cross, axis=1)
+        gradient = calculated - equivalent_fractions
+        hessian = cross.copy()
+        np.fill_diagonal(
+            hessian,
+            2.0 * u * u + np.sum(cross, axis=1),
+        )
+        objective = (
+            0.5 * float(np.dot(u, u))
+            + float(np.sum(np.triu(cross, 1)))
+            - float(np.dot(equivalent_fractions, value))
+        )
+        return objective, gradient, hessian
 
-    residual, _jacobian, u = balances(log_u)
+    def saturated_binary_solution() -> np.ndarray:
+        """Solve a stalled binary limit in log pair or homopair coordinates."""
+        y0, y1 = map(float, equivalent_fractions)
+        log_k = -float(delta_g[0, 1]) / rt
+        smallest = float(np.nextafter(0.0, 1.0))
+        pairs = np.zeros((2, 2), dtype=float)
+        if log_k <= 0.0:
+            log_y0, log_y1 = math.log(y0), math.log(y1)
+            low = 0.5 * (log_k + log_y0 + log_y1) - 64.0
+            high = min(log_y0, log_y1)
+
+            def log_balance(log_q: float) -> float:
+                ratio0 = math.exp(log_q - log_y0)
+                ratio1 = math.exp(log_q - log_y1)
+                if ratio0 >= 1.0 or ratio1 >= 1.0:
+                    return math.inf
+                return (
+                    2.0 * log_q
+                    - log_y0 - math.log1p(-ratio0)
+                    - log_y1 - math.log1p(-ratio1)
+                    - log_k
+                )
+
+            while log_balance(low) >= 0.0:
+                low -= 64.0
+            for _ in range(128):
+                middle = 0.5 * (low + high)
+                if log_balance(middle) < 0.0:
+                    low = middle
+                else:
+                    high = middle
+            q = max(math.exp(0.5 * (low + high)), smallest)
+            pairs[0, 0] = max(y0 - q, smallest)
+            pairs[1, 1] = max(y1 - q, smallest)
+        else:
+            small_index = 0 if y0 <= y1 else 1
+            large_index = 1 - small_index
+            y_small = min(y0, y1)
+            y_large = max(y0, y1)
+            log_y_small = math.log(y_small)
+            difference = y_large - y_small
+            log_difference = math.log(difference) if difference > 0.0 else -math.inf
+            low = log_y_small - log_k - 64.0
+            high = log_y_small
+
+            def log_homopair_balance(log_s: float) -> float:
+                ratio = math.exp(log_s - log_y_small)
+                if ratio >= 1.0:
+                    return -math.inf
+                log_q = log_y_small + math.log1p(-ratio)
+                return (
+                    2.0 * log_q - log_s
+                    - float(np.logaddexp(log_difference, log_s))
+                    - log_k
+                )
+
+            while log_homopair_balance(low) <= 0.0:
+                low -= 64.0
+            for _ in range(128):
+                middle = 0.5 * (low + high)
+                if log_homopair_balance(middle) > 0.0:
+                    low = middle
+                else:
+                    high = middle
+            log_s = 0.5 * (low + high)
+            homopair_small = max(math.exp(max(log_s, math.log(smallest))), smallest)
+            q = max(y_small - homopair_small, 0.0)
+            pairs[small_index, small_index] = homopair_small
+            pairs[large_index, large_index] = difference + homopair_small
+        pairs[0, 1] = pairs[1, 0] = max(2.0 * q, smallest)
+        return pairs
+
+    def solve_balance(
+        start: np.ndarray,
+        interactions: np.ndarray,
+    ) -> np.ndarray | None:
+        value = start.copy()
+        for _ in range(100):
+            residual, jacobian, _u = balances(value, interactions)
+            norm = float(np.max(np.abs(residual)))
+            if norm <= 2.0e-14:
+                break
+            try:
+                step = np.linalg.solve(jacobian, residual)
+            except np.linalg.LinAlgError:
+                step, *_ = np.linalg.lstsq(jacobian, residual, rcond=None)
+            accepted = False
+            damping = 1.0
+            while damping >= 2.0**-24:
+                trial = value - damping * step
+                trial_residual, _trial_jacobian, _trial_u = balances(
+                    trial, interactions
+                )
+                if float(np.max(np.abs(trial_residual))) < norm:
+                    value = trial
+                    accepted = True
+                    break
+                damping *= 0.5
+            if not accepted:
+                # Preserve the legacy near-root exit for the initial solve so
+                # converged v2/v3 results retain their exact floating-point path.
+                if norm <= 1.0e-11:
+                    break
+                objective, gradient, hessian = convex_merit(
+                    value, interactions
+                )
+                try:
+                    step = np.linalg.solve(hessian, gradient)
+                except np.linalg.LinAlgError:
+                    step, *_ = np.linalg.lstsq(hessian, gradient, rcond=None)
+                descent = float(np.dot(gradient, step))
+                damping = 1.0
+                while damping >= 2.0**-24:
+                    trial = value - damping * step
+                    trial_objective, _trial_gradient, _trial_hessian = (
+                        convex_merit(trial, interactions)
+                    )
+                    if trial_objective <= (
+                        objective - 1.0e-4 * damping * descent
+                    ):
+                        value = trial
+                        accepted = True
+                        break
+                    damping *= 0.5
+                if not accepted:
+                    return None
+        else:
+            return None
+        residual, _jacobian, _u = balances(value, interactions)
+        return value if float(np.max(np.abs(residual))) <= 1.0e-10 else None
+
+    solution = solve_balance(log_u, association)
+    if solution is None:
+        effective_eta = (omega_g - delta_g) / temperature_K
+
+        def association_at(temperature: float) -> np.ndarray:
+            if temperature == temperature_K:
+                return association
+            delta_at_temperature = omega_g - effective_eta * temperature
+            current = np.exp(np.clip(
+                -delta_at_temperature / (2.0 * _R_J_MOL_K * temperature),
+                -650.0,
+                650.0,
+            ))
+            np.fill_diagonal(current, 0.0)
+            return current
+
+        # The original Newton path remains authoritative when it converges.
+        # On a stall, continue the exact balances from 1600 K in temperature;
+        # every stage uses the same published omega and eta and the final stage
+        # uses the requested temperature's unmodified association matrix.
+        for start_temperature in (1600.0, 3000.0):
+            for intervals in (8, 16, 32, 64, 128):
+                stage_interactions = association_at(start_temperature)
+                stage_solution = solve_balance(
+                    0.5 * (
+                        np.log(equivalent_fractions)
+                        - np.log1p(np.sum(stage_interactions, axis=1))
+                    ),
+                    stage_interactions,
+                )
+                if stage_solution is None:
+                    continue
+                current_solution = stage_solution
+                for next_temperature in np.linspace(
+                    start_temperature, temperature_K, intervals + 1
+                )[1:]:
+                    stage_interactions = association_at(float(next_temperature))
+                    current_solution = solve_balance(
+                        current_solution, stage_interactions
+                    )
+                    if current_solution is None:
+                        break
+                if current_solution is not None:
+                    solution = current_solution
+                    break
+            if solution is not None:
+                break
+        if solution is None:
+            # The exact convex balances can be too ill-conditioned for a
+            # damped Newton step near a fully ordered pair distribution.
+            # Retry the same log-homopair residual with the existing
+            # least-squares solver; retain the pair-balance acceptance bound.
+            refined = least_squares(
+                lambda value: balances(value, association)[0],
+                log_u,
+                jac=lambda value: balances(value, association)[1],
+                x_scale="jac",
+                xtol=1.0e-14,
+                ftol=1.0e-14,
+                gtol=1.0e-14,
+                max_nfev=1000,
+            )
+            refined_residual, _refined_jacobian, _refined_u = balances(
+                refined.x, association
+            )
+            if float(np.max(np.abs(refined_residual))) <= 1.0e-10:
+                solution = refined.x
+        if solution is None:
+            if component_count == 2:
+                return saturated_binary_solution()
+            raise ArithmeticError("MQM pair-fraction balance did not descend")
+
+    log_u = solution
+    residual, _jacobian, u = balances(log_u, association)
     if float(np.max(np.abs(residual))) > 1.0e-10:
         raise ArithmeticError("MQM pair-fraction balance did not converge")
     cross = association * np.outer(u, u)
@@ -1511,7 +1719,12 @@ def _mqm_multicomponent_pool_core(
     for local_i, name_i in enumerate(active_names):
         for local_j in range(local_i + 1, active.size):
             name_j = active_names[local_j]
-            parameter = interaction_by_pair[frozenset((name_i, name_j))]
+            parameter = interaction_by_pair.get(frozenset((name_i, name_j)))
+            # V4 is derived from the published binaries and has no published
+            # parameters for Na/K with Ca/Mg/Fe or Na-K. Those Toop binary
+            # limits are ideal, so their exchange energy and gradient stay 0.
+            if parameter is None:
+                continue
             pair_delta, pair_omega, pair_gradient = _mqm_candidate_pair_value(
                 parameter, equivalent, block, temperature_K
             )
@@ -1522,7 +1735,7 @@ def _mqm_multicomponent_pool_core(
             delta_gradient[(local_i, local_j)] = pair_gradient
 
     active_pairs = _mqm_solve_multicomponent_pair_fractions(
-        active_y, delta, temperature_K
+        active_y, delta, omega, temperature_K
     )
     for local_i, global_i in enumerate(active):
         for local_j, global_j in enumerate(active):
@@ -1584,8 +1797,9 @@ def _mqm_multicomponent_pool_core(
         for local_j in range(local_i + 1, active.size):
             global_j = active[local_j]
             pair = float(active_pairs[local_i, local_j])
-            gradient = delta_gradient[(local_i, local_j)]
-            objective_gradient += 0.5 * pair * gradient
+            gradient = delta_gradient.get((local_i, local_j))
+            if gradient is not None:
+                objective_gradient += 0.5 * pair * gradient
     simplex_projection = float(np.dot(equivalent, objective_gradient))
     for global_i in active:
         mu[global_i] = (
@@ -3618,7 +3832,9 @@ def solve_active_warm(
             and "MgO" in active_names
             and "SiO2" in active_names
         )
-        or _mqm_candidate_v3_pair_model_active(mqm_candidate, active_names)
+        or _mqm_candidate_v3_or_later_pair_model_active(
+            mqm_candidate, active_names
+        )
     ):
         if temperature_K is None:
             raise ValueError("temperature_K is required for the MQM candidate")
@@ -4152,9 +4368,9 @@ def _solve_imcc_sf04_with_seed(
 
     mqm_candidate = datapack.mqm_candidate
     # Preserve the published v2 gate below: its CaO–MgO(–FeO) pairs retain
-    # the same silica-free limitation. Only v3 adds silica-free AlO1.5 pairs.
+    # the same silica-free limitation. V3 and later add silica-free pairs.
     mqm_active = (
-        _mqm_candidate_v3_pair_model_active(
+        _mqm_candidate_v3_or_later_pair_model_active(
             mqm_candidate, active_parent_names
         )
         or (

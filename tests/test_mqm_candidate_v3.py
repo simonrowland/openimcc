@@ -18,7 +18,7 @@ from openimcc import (
 from openimcc._constants import R_J_MOL_K
 from openimcc.kernel import (
     _mqm_candidate_pair_value,
-    _mqm_candidate_v3_pair_model_active,
+    _mqm_candidate_v3_or_later_pair_model_active,
     _mqm_multicomponent_pool_core,
 )
 from openimcc.model import _effectively_within_parent_set_moles
@@ -486,7 +486,9 @@ def test_v2_silica_free_cao_mgo_does_not_use_the_new_v3_gate() -> None:
     v2 = evaluate(composition, 1873.0, profile="mqm-candidate-v2")
     block = load_profile("mqm-candidate-v2").melt_pack.mqm_candidate
     assert block is not None
-    assert not _mqm_candidate_v3_pair_model_active(block, ("CaO", "MgO"))
+    assert not _mqm_candidate_v3_or_later_pair_model_active(
+        block, ("CaO", "MgO")
+    )
     assert np.all(np.isfinite(v2.parent_activity))
 
 
