@@ -3,20 +3,14 @@
 
 from __future__ import annotations
 
-import argparse
 import copy
 import json
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-# Put this checkout's source first, even when it is already on sys.path behind
-# another installed copy, so the builder always reads the packs it writes.
-sys.path[:] = [entry for entry in sys.path if Path(entry or ".").resolve() != SRC]
-sys.path.insert(0, str(SRC))
 
-from openimcc.model import _d066_core_content_digests, load_datapack
+from mqm_candidate_pack_cli import main as _main
+from openimcc.model import _d066_core_content_digests
 
 PACKS = ROOT / "src/openimcc/data/packs"
 BASE = PACKS / "imcc-sf04-d066-v4.json"
@@ -129,67 +123,13 @@ def build() -> dict:
     return pack
 
 
-def write_or_check_pack(*, write: bool) -> int:
-    generated = json.dumps(build(), indent=2, ensure_ascii=False) + "\n"
-    if write:
-        DESTINATION.write_text(generated, encoding="utf-8")
-        print(f"wrote {DESTINATION.relative_to(ROOT)}")
-        return 0
-    if not DESTINATION.exists() or DESTINATION.read_text(encoding="utf-8") != generated:
-        print(f"{DESTINATION.relative_to(ROOT)} is stale; run with --write")
-        return 1
-    print(f"{DESTINATION.relative_to(ROOT)} is current")
-    return 0
-
-
-def write_or_check_liquid_standards(*, write: bool) -> int:
-    digest = load_datapack(DESTINATION).binding_digest
-    base_digest = load_datapack(BASE).binding_digest
-    if not digest or not base_digest:
-        print("candidate or D066 v4 pack has no binding digest")
-        return 1
-    registry = json.loads(LIQUID_STANDARDS.read_text(encoding="utf-8"))
-    entries = registry.get("packs")
-    if not isinstance(entries, dict) or not isinstance(entries.get(base_digest), dict):
-        print("D066 v4 has no liquid-standards declaration")
-        return 1
-
-    declaration = copy.deepcopy(entries[base_digest])
-    declaration["file"] = DESTINATION.name
-    declaration["model_id"] = MODEL_ID
-    declaration["version"] = VERSION
-    declaration["standard_citations"] = {
-        oxide: citation.replace(BASE.name, DESTINATION.name)
-        for oxide, citation in declaration["standard_citations"].items()
-    }
-    if write:
-        for stale_digest, entry in list(entries.items()):
-            if isinstance(entry, dict) and entry.get("file") == DESTINATION.name:
-                entries.pop(stale_digest)
-        entries[digest] = declaration
-        LIQUID_STANDARDS.write_text(
-            json.dumps(registry, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
-        print(f"registered liquid standards for binding digest {digest}")
-        return 0
-    if entries.get(digest) != declaration:
-        print(f"liquid-standards declaration is stale for {DESTINATION.name}")
-        return 1
-    print(f"liquid-standards declaration is current for {DESTINATION.name}")
-    return 0
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--write", action="store_true")
-    mode.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    if write_or_check_pack(write=args.write):
-        return 1
-    return write_or_check_liquid_standards(write=args.write)
-
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_main(
+        build,
+        description=__doc__,
+        base=BASE,
+        destination=DESTINATION,
+        liquid_standards=LIQUID_STANDARDS,
+        model_id=MODEL_ID,
+        version=VERSION,
+    ))
