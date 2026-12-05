@@ -438,7 +438,7 @@ def _eutectic_prediction(
 
 @pytest.mark.parametrize(
     ("kind", "printed_temperature_c", "printed_x_silica"),
-    (("Na", 840.0, 0.46), ("K", 781.0, 0.396)),
+    (("Na", 840.0, 0.46), ("K", 782.0, 0.396)),
 )
 def test_v4_reproduces_printed_alkali_silicate_eutectics(
     kind: str,
@@ -467,10 +467,14 @@ def test_v4_reproduces_printed_alkali_silicate_eutectics(
     )
     assert math.isfinite(adjusted_temperature_c)
     assert math.isfinite(adjusted_x_silica)
-    # The published values are read from the plotted eutectic marks; the
-    # tolerance reflects the displayed temperature and composition precision.
-    assert computed_temperature_c == pytest.approx(printed_temperature_c, abs=10.0)
-    assert computed_x_silica == pytest.approx(printed_x_silica, abs=0.015)
+    # Both targets are the optimized-diagram labels (Na Fig. 3: 840 C,
+    # X_SiO2 0.46; K Fig. 1: 782 C, X_SiO2 0.396). One rule for both: the
+    # computed root must round to the printed label, i.e. lie within half a
+    # unit of the last printed digit (0.5 C; 0.005 for 0.46, 0.0005 for 0.396).
+    silica_tol = {"Na": 0.005, "K": 0.0005}[kind]
+    temperature_tol = 0.5
+    assert computed_temperature_c == pytest.approx(printed_temperature_c, abs=temperature_tol)
+    assert computed_x_silica == pytest.approx(printed_x_silica, abs=silica_tol)
 
 
 def test_v4_matches_v3_without_alkalis_and_profile_alias_stays_v3() -> None:

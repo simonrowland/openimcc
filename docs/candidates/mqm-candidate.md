@@ -278,8 +278,9 @@ the evaluator applies each scale factor to its matching coefficient slot.
 The W93 liquid standards and solid Gibbs data supply this calculation, so the
 solid-data provenance matches the paper. `X_SiO2` is on the NaO₀.₅–SiO₂ basis
 for Na and the KO₀.₅–SiO₂ basis for K. The Na target is the Fig. 3 mark on
-printed p. 2062; the K target is the listed 781 °C eutectic at 39.6 mol% SiO₂
-in the printed p. 2060 text (Fig. 1 is on p. 2061).
+printed p. 2062; the K target is the Fig. 1 label on printed p. 2061, 782 °C
+at `X_SiO2=0.396`. Both are labels on the optimized diagrams; the experimental
+eutectics quoted in the text (Na 847 °C, K 781 °C) are not the model targets.
 
 The discussion on printed pp. 2060 and 2062 says the listed solid enthalpies
 were adjusted during optimization and that the final optimized properties are
@@ -292,7 +293,7 @@ the row valid at each eutectic temperature.
 | System | Printed eutectic | Table I as printed | With listed ΔH₂₉₈ adjustments added again |
 |---|---|---|---|
 | Na₂SiO₃–Na₂Si₂O₅ | 840 °C, `X_SiO2=0.46` | 839.71 °C, `X_SiO2=0.459495` | 817.15 °C, `X_SiO2=0.445209` |
-| K₂SiO₃–K₂Si₂O₅ | 781 °C, `X_SiO2=0.396` | 782.06 °C, `X_SiO2=0.395526` | No zero for 1013.01–1300 K and `1/3 ≤ X_SiO2 ≤ 0.5`; the bounded diagnostic reaches 1300 K (1026.85 °C) at `X_SiO2=0.390078`, with residuals 9,820.7 and 3,802.3 J/mol |
+| K₂SiO₃–K₂Si₂O₅ | 782 °C, `X_SiO2=0.396` | 782.06 °C, `X_SiO2=0.395526` | No zero for 1013.01–1300 K and `1/3 ≤ X_SiO2 ≤ 0.5`; the bounded diagnostic reaches 1300 K (1026.85 °C) at `X_SiO2=0.390078`, with residuals 9,820.7 and 3,802.3 J/mol |
 
 The listed enthalpy adjustments used for the diagnostic are +2,826 and −274
 J/mol for Na₂SiO₃ and Na₂Si₂O₅, and −12,282 and −13,397 J/mol for K₂SiO₃
@@ -305,7 +306,8 @@ At the printed K eutectic point (1055.15 K, `X_SiO2=0.396`), the as-printed
 K₂SiO₃ and K₂Si₂O₅ chemical-potential residuals are −35 and +81 J/mol,
 respectively. This Cp and eutectic consistency check supports the `e` slot
 transcription, without tuning. The Na and K as-printed calculations reproduce
-the printed eutectics at the plotted precision; the K liquid standard's
+the printed eutectic labels: each computed root rounds to its label (within
+half a unit of the last printed digit); the K liquid standard's
 validity lower bound is 1013.01 K. Reapplying the enthalpy adjustments does
 not produce a K eutectic in the bounded search. No adjustments were added to
 the accepted Table I rows.
