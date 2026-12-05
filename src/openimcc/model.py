@@ -1185,6 +1185,25 @@ def _parse_mqm_candidate_v1(section: Any) -> MqmCandidateBlock:
     )
 
 
+def _pair_parameter_from_record(
+    record: Mapping[str, Any],
+) -> MqmCandidatePairParameter:
+    return MqmCandidatePairParameter(
+        first_oxide=record["pair"][0],
+        second_oxide=record["pair"][1],
+        expansion=record["expansion"],
+        expansion_oxide=record["expansion_oxide"],
+        omega_coefficients_J_mol=tuple(sorted(
+            (int(power), float(value))
+            for power, value in record["omega_J_mol"].items()
+        )),
+        eta_coefficients_J_mol_K=tuple(sorted(
+            (int(power), float(value))
+            for power, value in record["eta_J_mol_K"].items()
+        )),
+    )
+
+
 _MQM_CANDIDATE_V2_CITATION = (
     "Wu, P., Eriksson, G., Pelton, A.D. & Blander, M. (1993), "
     "ISIJ International 33, 26–35, DOI 10.2355/isijinternational.33.26; "
@@ -1370,22 +1389,7 @@ def _parse_mqm_candidate_v2(section: Any) -> MqmCandidateBlock:
         )
     ]
     for record in expected_pairs:
-        omega = tuple(sorted(
-            (int(power), float(value))
-            for power, value in record["omega_J_mol"].items()
-        ))
-        eta = tuple(sorted(
-            (int(power), float(value))
-            for power, value in record["eta_J_mol_K"].items()
-        ))
-        pair_parameters.append(MqmCandidatePairParameter(
-            first_oxide=record["pair"][0],
-            second_oxide=record["pair"][1],
-            expansion=record["expansion"],
-            expansion_oxide=record["expansion_oxide"],
-            omega_coefficients_J_mol=omega,
-            eta_coefficients_J_mol_K=eta,
-        ))
+        pair_parameters.append(_pair_parameter_from_record(record))
     return MqmCandidateBlock(
         free_pool=("CaO", "MgO", "FeO", "SiO2"),
         coordination_numbers=(1.37744375, 1.37744375, 1.37744375, 2.7548875),
@@ -1643,20 +1647,7 @@ def _parse_mqm_candidate_v3(section: Any) -> MqmCandidateBlock:
         )
 
     new_pair_parameters = tuple(
-        MqmCandidatePairParameter(
-            first_oxide=record["pair"][0],
-            second_oxide=record["pair"][1],
-            expansion=record["expansion"],
-            expansion_oxide=record["expansion_oxide"],
-            omega_coefficients_J_mol=tuple(sorted(
-                (int(power), float(value))
-                for power, value in record["omega_J_mol"].items()
-            )),
-            eta_coefficients_J_mol_K=tuple(sorted(
-                (int(power), float(value))
-                for power, value in record["eta_J_mol_K"].items()
-            )),
-        )
+        _pair_parameter_from_record(record)
         for record in expected_new_pairs
     )
     ternary_parameters = tuple(
@@ -1914,20 +1905,7 @@ def _parse_mqm_candidate_v4(section: Any) -> MqmCandidateBlock:
         )
 
     new_pair_parameters = tuple(
-        MqmCandidatePairParameter(
-            first_oxide=record["pair"][0],
-            second_oxide=record["pair"][1],
-            expansion=record["expansion"],
-            expansion_oxide=record["expansion_oxide"],
-            omega_coefficients_J_mol=tuple(sorted(
-                (int(power), float(value))
-                for power, value in record["omega_J_mol"].items()
-            )),
-            eta_coefficients_J_mol_K=tuple(sorted(
-                (int(power), float(value))
-                for power, value in record["eta_J_mol_K"].items()
-            )),
-        )
+        _pair_parameter_from_record(record)
         for record in expected_new_pairs
     )
     return MqmCandidateBlock(
