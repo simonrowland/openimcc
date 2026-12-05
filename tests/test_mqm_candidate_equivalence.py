@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pytest
 
+from openimcc import ImccMQMCandidateNonconvexError
 from openimcc.kernel import _mqm_multicomponent_pool_state
 from openimcc.model import evaluate
 from openimcc.profiles import load_profile
@@ -96,6 +97,7 @@ def _equivalence_grid() -> list[tuple[str, dict[str, float], float]]:
 
 
 def test_candidate_activities_match_reference_grid() -> None:
+    """The log10 activity literals were captured from the parent commit."""
     cases = _equivalence_grid()
     assert len(cases) == len(_EXPECTED_LOG10_ACTIVITIES) == 30
     assert len({tuple(sorted(composition.items())) for _, composition, _ in cases}) == 30
@@ -112,6 +114,159 @@ def test_candidate_activities_match_reference_grid() -> None:
         names = sorted(composition)
         actual = tuple(math.log10(result.activity(name)) for name in names)
         np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1.0e-9)
+
+
+_EDGE_REFERENCE_CASES = (
+    (
+        "near-gap neighbour",
+        "mqm-candidate-v2",
+        {"CaO": 0.297431, "MgO": 0.135613, "SiO2": 0.563640, "Al2O3": 0.003316},
+        1726.15,
+        (-3.982849636435, -3.903014839364, -3.102754569334, -0.061938050085),
+    ),
+    (
+        "CaO-SiO2 orthosilicate",
+        "mqm-candidate-v3",
+        {"CaO": 2.0 / 3.0, "SiO2": 1.0 / 3.0},
+        2073.0,
+        (-0.968969321773, -2.887009827978),
+    ),
+    (
+        "MgO-SiO2 orthosilicate",
+        "mqm-candidate-v3",
+        {"MgO": 2.0 / 3.0, "SiO2": 1.0 / 3.0},
+        2073.0,
+        (-0.761350529202, -1.085605767418),
+    ),
+    (
+        "Na2O-SiO2 at XSiO2=0.5",
+        "mqm-candidate-v4",
+        {"Na2O": 0.5, "SiO2": 0.5},
+        1900.0,
+        (-4.059805231925, -1.833961198155),
+    ),
+    (
+        "Na2O-SiO2 at XSiO2=0.6",
+        "mqm-candidate-v4",
+        {"Na2O": 0.4, "SiO2": 0.6},
+        1900.0,
+        (-5.235975534134, -0.861671042177),
+    ),
+    (
+        "Na2O-SiO2 at XSiO2=0.7",
+        "mqm-candidate-v4",
+        {"Na2O": 0.3, "SiO2": 0.7},
+        1900.0,
+        (-6.212315999720, -0.327862004426),
+    ),
+    (
+        "K2O-SiO2 at XSiO2=0.5",
+        "mqm-candidate-v4",
+        {"K2O": 0.5, "SiO2": 0.5},
+        1900.0,
+        (-5.200892737575, -2.170581479165),
+    ),
+    (
+        "K2O-SiO2 at XSiO2=0.6",
+        "mqm-candidate-v4",
+        {"K2O": 0.4, "SiO2": 0.6},
+        1900.0,
+        (-6.058248986717, -1.479268547563),
+    ),
+    (
+        "K2O-SiO2 at XSiO2=0.7",
+        "mqm-candidate-v4",
+        {"K2O": 0.3, "SiO2": 0.7},
+        1900.0,
+        (-7.375457760133, -0.772992117245),
+    ),
+    (
+        "FeO-SiO2",
+        "mqm-candidate-v3",
+        {"FeO": 0.5, "SiO2": 0.5},
+        1900.0,
+        (-0.408312874949, -0.048140001478),
+    ),
+    (
+        "Hashimoto-like melt",
+        "mqm-candidate-v3",
+        {"CaO": 0.03, "Al2O3": 0.03, "MgO": 0.42, "FeO": 0.14, "SiO2": 0.38},
+        2073.0,
+        (-2.252071374738, -4.980758338182, -0.660122171193, -1.267816752585, -0.538783269904),
+    ),
+    (
+        "trace Na2O and K2O",
+        "mqm-candidate-v4",
+        {
+            "CaO": 0.30, "MgO": 0.24, "Al2O3": 0.10, "FeO": 0.04,
+            "Na2O": 1.0e-6, "K2O": 1.0e-6, "SiO2": 0.319998,
+        },
+        1900.0,
+        (-1.597908895658, -2.440140722387, -0.909365362213, -15.904053933651, -1.377184593948, -14.228286688298, -1.763846469521),
+    ),
+)
+
+
+def test_candidate_edge_activities_match_parent_reference() -> None:
+    """These parent-commit log10 activity literals cover binary and edge feeds."""
+    for _label, profile, composition, temperature, expected in _EDGE_REFERENCE_CASES:
+        result = evaluate(
+            composition,
+            temperature,
+            profile=profile,
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+        names = sorted(composition)
+        actual = tuple(math.log10(result.activity(name)) for name in names)
+        np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1.0e-9)
+
+
+@pytest.mark.parametrize(
+    ("profile", "composition", "temperature"),
+    (
+        (
+            "mqm-candidate-v4",
+            {"Na2O": 0.5, "Al2O3": 0.5, "SiO2": 3.0},
+            1473.0,
+        ),
+        (
+            "mqm-candidate-v4",
+            {"Na2O": 0.5, "Al2O3": 0.5, "SiO2": 3.0},
+            1773.0,
+        ),
+        (
+            "mqm-candidate-v2",
+            {"CaO": 0.137340, "MgO": 0.274521, "SiO2": 0.584947, "Al2O3": 0.003192},
+            1722.15,
+        ),
+        (
+            "mqm-candidate-v3",
+            {"CaO": 0.15, "SiO2": 0.85},
+            2073.0,
+        ),
+        (
+            "mqm-candidate-v3",
+            {"MgO": 0.15, "SiO2": 0.85},
+            2073.0,
+        ),
+    ),
+    ids=("albite-1473", "albite-1773", "negative-tpd", "cao-high-silica", "mgo-high-silica"),
+)
+def test_nonconvex_candidate_edges_keep_their_refusal(
+    profile: str,
+    composition: dict[str, float],
+    temperature: float,
+) -> None:
+    with pytest.raises(ImccMQMCandidateNonconvexError) as refusal:
+        evaluate(
+            composition,
+            temperature,
+            profile=profile,
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+    assert refusal.value.code == "imcc_mqm_candidate_nonconvex"
 
 
 @pytest.mark.parametrize(
