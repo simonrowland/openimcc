@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### CaSiO3 Hess candidate
+
+- Added the opt-in `casio3-hess-candidate` profile and pack, based on D066 v4
+  with only the CaSiO3 association row replaced by the Hess-derived D066 v5
+  row. The default profile and pack remain unchanged.
+
 ### CaO–MgO–FeO–SiO₂ MQM candidate
 
 - Published the opt-in v2 MQM candidate with Wu's six fixed binary parameter

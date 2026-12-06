@@ -130,6 +130,16 @@ def load_profile(name: str) -> Profile:
                 "Cr, Sr, Li, Zn, and Yb redox pack."
             ),
         )
+    if name == "casio3-hess-candidate":
+        return _candidate_profile(
+            name,
+            "imcc-sf04-d066-casio3-hess-candidate-v1.json",
+            (
+                "Opt-in CaSiO3 association candidate using the D066 v5 "
+                "Hess-derived row with all other D066 v4 rows retained; "
+                "not the default."
+            ),
+        )
     if name == "silicate-candidate":
         return _candidate_profile(
             name,
@@ -202,7 +212,8 @@ def load_profile(name: str) -> Profile:
     raise ProfileError(
         f"unknown profile {name!r}; expected 'openimcc', 'published', or "
         "'sr-candidate', 'sr-candidate-v1', 'p2o5-candidate', or "
-        "'cao-aluminate-candidate', 'silicate-candidate', 'mgsio-candidate', "
+        "'cao-aluminate-candidate', 'casio3-hess-candidate', "
+        "'silicate-candidate', 'mgsio-candidate', "
         "'mqm-candidate', 'mqm-candidate-v2', 'mqm-candidate-v3', or "
         "'mqm-candidate-v4'"
     )
@@ -215,7 +226,7 @@ def _resolve_profile(profile: str | Profile) -> Profile:
         raise ProfileError(
             "profile must be 'openimcc', 'published', 'sr-candidate', "
             "'sr-candidate-v1', 'p2o5-candidate', 'cao-aluminate-candidate', "
-            "'silicate-candidate', 'mgsio-candidate', 'mqm-candidate', "
+            "'casio3-hess-candidate', 'silicate-candidate', 'mgsio-candidate', "
             "'mqm-candidate-v2', 'mqm-candidate-v3', 'mqm-candidate-v4', "
             "or a Profile"
         )

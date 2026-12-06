@@ -48,6 +48,7 @@ Project documentation grouped by how readers use it.
 - [SrO full-component candidate](candidates/sr-candidate.md) — Review the opt-in Sr-bearing melt pack.
 - [P2O5 full-component candidate](candidates/p2o5-candidate.md) — Review the opt-in phosphate melt pack.
 - [CaO–Al2O3 aluminate candidate](candidates/cao-aluminate-candidate.md) — Review the constrained aluminate refit.
+- [CaSiO3 Hess candidate](candidates/casio3-hess-candidate.md) — Review the opt-in CaSiO3 Hess refit.
 - [FeO liquid re-anchor](candidates/feo-liquid-candidate.md) — Read the FeO standard-state choice and candidate comparisons.
 - [High-temperature tables](candidates/high-temperature-candidate.md) — Compare opt-in high-temperature gas tables.
 - [Standard-state candidate](candidates/standard-state-candidate.md) — Review the opt-in standard-state and Hg tables.

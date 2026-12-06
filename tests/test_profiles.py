@@ -61,6 +61,7 @@ _PUBLISHED_GAS_STANDARD_NOTICES = [
         ("sr-candidate-v1", "1.0.0-d066-sr-candidate-v1", True),
         ("p2o5-candidate", "1.0.0-d066-p2o5-candidate-v1", True),
         ("cao-aluminate-candidate", "1.0.0-d066-cao-aluminate-candidate-v1", True),
+        ("casio3-hess-candidate", "1.0.0-d066-casio3-hess-candidate-v1", True),
         ("silicate-candidate", "1.0.0-d066-silicate-candidate-v2", True),
         ("mgsio-candidate", "1.0.0-d066-mgsio-candidate-v1", True),
         ("mqm-candidate", "1.0.0-d066-mqm-candidate-v3", True),

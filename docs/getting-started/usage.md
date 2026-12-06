@@ -152,6 +152,14 @@ shared shift factor of 0.889630787; both `B` coefficients and every other row
 are unchanged. The default profile is unchanged. See [the aluminate candidate
 report](../candidates/cao-aluminate-candidate.md).
 
+## Opt-in CaSiO3 Hess candidate
+
+Use `load_profile("casio3-hess-candidate")` to select the
+`imcc-sf04-d066-casio3-hess-candidate-v1.json` pack. It keeps the D066 v4 pack
+and replaces only the CaSiO3 association row with the Hess-derived D066 v5
+row. The default profile is unchanged. See [the CaSiO3 candidate
+report](../candidates/casio3-hess-candidate.md).
+
 ## Opt-in Mg-silicate activity candidate
 
 Use `load_profile("silicate-candidate")` to select the opt-in

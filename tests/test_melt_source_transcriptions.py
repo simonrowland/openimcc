@@ -156,6 +156,7 @@ _P2O5_CANDIDATE_REFIT_ROWS = {39, 40}
 _ALUMINATE_CANDIDATE_REFIT_ROWS = {9, 22}
 _SILICATE_CANDIDATE_REFIT_ROWS = {1, 2}
 _MGSIO_CANDIDATE_REFIT_ROWS = {1}
+_CASIO3_HESS_CANDIDATE_REFIT_ROWS = {11}
 _D066_V4_TRANSFORMS = {
     "k_translation": _K_TRANSLATED_ROWS,
     "standard_state_refit": _STANDARD_STATE_REFITS,
@@ -178,6 +179,9 @@ _D066_CANDIDATE_REFITS_BY_FAMILY = {
     },
     "melt-mgsio-candidate": {
         "activity_fit": _MGSIO_CANDIDATE_REFIT_ROWS,
+    },
+    "melt-casio3-hess-candidate": {
+        "hess_refit": _CASIO3_HESS_CANDIDATE_REFIT_ROWS,
     },
     "melt-mqm-candidate": {},
     "melt-mqm-candidate-alkali": {},

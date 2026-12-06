@@ -9,6 +9,7 @@ The defaults are the best measured combination; candidates are opt-in and never 
 - [SrO full-component candidate](sr-candidate.md) — Review the opt-in Sr-bearing melt pack.
 - [P2O5 full-component candidate](p2o5-candidate.md) — Review the opt-in phosphate melt pack.
 - [CaO–Al2O3 aluminate candidate](cao-aluminate-candidate.md) — Review the constrained aluminate refit.
+- [CaSiO3 Hess candidate](casio3-hess-candidate.md) — Review the opt-in Hess-derived association row.
 - [FeO liquid re-anchor](feo-liquid-candidate.md) — Read the FeO standard-state choice and candidate comparisons.
 - [High-temperature tables](high-temperature-candidate.md) — Compare opt-in high-temperature gas tables.
 - [Standard-state candidate](standard-state-candidate.md) — Review the opt-in standard-state and Hg tables.

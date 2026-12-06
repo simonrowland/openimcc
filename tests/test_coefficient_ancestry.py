@@ -172,6 +172,7 @@ def _expected_row_ids(artifact: dict) -> set[str]:
         "packs/imcc-sf04-d066-sr-candidate-v2.json",
         "packs/imcc-sf04-d066-p2o5-candidate-v1.json",
         "packs/imcc-sf04-d066-cao-aluminate-candidate-v1.json",
+        "packs/imcc-sf04-d066-casio3-hess-candidate-v1.json",
         "packs/imcc-sf04-d066-silicate-candidate-v2.json",
         "packs/imcc-sf04-d066-mgsio-candidate-v1.json",
         "packs/imcc-sf04-d066-mqm-candidate-v1.json",
@@ -268,7 +269,7 @@ def test_default_artifacts_match_the_loaded_package_data() -> None:
     profile = load_profile("openimcc")
 
     assert manifest["schema"] == "openimcc-coefficient-ancestry.v1"
-    assert len(entries) == 50
+    assert len(entries) == 51
     for entry in entries:
         raw = resources.files("openimcc").joinpath(*entry["file"].split("/")).read_bytes()
         assert hashlib.sha256(raw).hexdigest() == entry["digest"]
@@ -695,6 +696,83 @@ def test_cao_aluminate_candidate_records_fitted_intercepts() -> None:
             and source["work_id"] == "no27-fegley-cameron-1987-epsl"
             for source in parameters["B"]["sources"]
         )
+
+
+def test_casio3_hess_candidate_records_hess_a_and_inherited_b_ancestry() -> None:
+    entries = coefficient_ancestry()
+    path = (
+        ROOT
+        / "src/openimcc/data/packs/imcc-sf04-d066-casio3-hess-candidate-v1.json"
+    )
+    loaded = load_datapack(path)
+    artifact = _artifact(
+        entries,
+        "IMCC-SF04-D066@1.0.0-d066-casio3-hess-candidate-v1",
+    )
+    default = _artifact(entries, "IMCC-SF04-D066@1.0.6-d066-v4")
+    assert artifact["runtime_digest"] == loaded.binding_digest
+    assert artifact["counts"]["rows"] == 38
+    candidate_rows = {row["id"]: row for row in artifact["rows"]}
+    default_rows = {row["id"]: row for row in default["rows"]}
+    assert candidate_rows.keys() == default_rows.keys()
+    for row_id, row in candidate_rows.items():
+        if row_id != "11:CaSiO3":
+            assert row == default_rows[row_id]
+
+    hess_pack = _json_resource("data/packs/imcc-sf04-d066-v5.json")
+    hess_derivation = next(
+        row["derivation"]
+        for row in hess_pack["rows"]
+        if row["complex"] == "CaSiO3"
+    )
+    candidate_text = [
+        source["citation"]
+        for source in candidate_rows["11:CaSiO3"]["sources"]
+    ] + [
+        item["citation"]
+        for item in artifact["unmapped"]
+        if item["row"] == "11:CaSiO3"
+    ]
+    candidate_derivations = [
+        text for text in candidate_text if text == hess_derivation
+    ]
+    assert candidate_derivations == [hess_derivation]
+    assert not any(
+        "drop calorimetry 900-1850 K" in text
+        or "cross-checks 1700-2600 K" in text
+        or "Richet, Bottinga & Tequi" in text
+        or "Stout & Piwinskii" in text
+        or "10.1111/j.1151-2916.1984.tb19155.x" in text
+        for text in candidate_text
+    )
+
+    parameters = {
+        item["parameter"]: item
+        for item in candidate_rows["11:CaSiO3"]["parameters"]
+    }
+    assert {"A", "B"} == set(parameters)
+    assert any(
+        source["role"] == "derived"
+        and source["work_id"]
+        == "berman-1988-internally-consistent-mineral-thermodynamic-data"
+        for source in parameters["A"]["sources"]
+    )
+    assert any(
+        source["role"] == "derived"
+        and source["work_id"] == "robie-hemingway-1995-usgs-b2131"
+        for source in parameters["A"]["sources"]
+    )
+    assert any(
+        source["role"] == "selected"
+        and source["work_id"] == "no27-fegley-cameron-1987-epsl"
+        for source in parameters["B"]["sources"]
+    )
+    assert any(
+        item["row"] == "11:CaSiO3"
+        and item.get("parameter") == "A"
+        and item["citation"].startswith("Independent Hess-cycle fit")
+        for item in artifact["unmapped"]
+    )
 
 
 def test_silicate_candidate_v2_ancestry_marks_only_mg_intercepts_provisional() -> None:

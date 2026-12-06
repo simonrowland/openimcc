@@ -491,6 +491,7 @@ _SR_CANDIDATE_FILES = (
 _P2O5_CANDIDATE_FILE = "imcc-sf04-d066-p2o5-candidate-v1.json"
 _SILICATE_CANDIDATE_FILE = "imcc-sf04-d066-silicate-candidate-v2.json"
 _MGSIO_CANDIDATE_FILE = "imcc-sf04-d066-mgsio-candidate-v1.json"
+_CASIO3_HESS_CANDIDATE_FILE = "imcc-sf04-d066-casio3-hess-candidate-v1.json"
 _MQM_CANDIDATE_FILES = (
     "imcc-sf04-d066-mqm-candidate-v1.json",
     "imcc-sf04-d066-mqm-candidate-v2.json",
@@ -1258,6 +1259,103 @@ def _cao_aluminate_candidate_artifact(
                 ),
             },
         ]
+    return _finish_candidate_artifact(
+        path=path,
+        raw=raw,
+        pack=pack,
+        runtime_digest=runtime_digest,
+        mapper=mapper,
+        rows=rows,
+        parent_standards=[],
+        parent_unmapped=[],
+    )
+
+
+def _casio3_hess_candidate_artifact(
+    *,
+    path: Path,
+    runtime_digest: str,
+    mapper: SourceMapper,
+    default_melt_artifact: dict[str, Any],
+) -> dict[str, Any]:
+    raw = path.read_bytes()
+    pack = json.loads(raw)
+    candidate_rows = pack["rows"]
+    default_pack_rows = _json(
+        DATA / "packs" / "imcc-sf04-d066-v4.json"
+    )["rows"]
+    hess_pack = _json(DATA / "packs" / "imcc-sf04-d066-v5.json")
+    hess_row = next(
+        row for row in hess_pack["rows"] if row["complex"] == "CaSiO3"
+    )
+    if (
+        len(candidate_rows) != _D066_CORE_ROW_COUNT
+        or len(default_pack_rows) != len(candidate_rows)
+    ):
+        raise ValueError("unexpected row count in CaSiO3 Hess candidate pack")
+    for default_row, candidate_row in zip(
+        default_pack_rows, candidate_rows, strict=True
+    ):
+        if default_row["complex"] == "CaSiO3":
+            if candidate_row != hess_row:
+                raise ValueError("CaSiO3 Hess candidate row differs from D066 v5")
+        elif candidate_row != default_row:
+            raise ValueError(
+                f"CaSiO3 Hess candidate changed an unauthorized row: "
+                f"{default_row.get('complex')}"
+            )
+
+    source_by_key = pack.get("sources", {})
+    candidate_source_keys = set(hess_row.get("source_refs", []))
+    if not candidate_source_keys <= source_by_key.keys():
+        raise ValueError("CaSiO3 Hess candidate is missing a row source")
+    a_sources = []
+    for source_key, role in (
+        ("Berman1988", "derived"),
+        ("RobieHemingway1995", "derived"),
+        ("PseudowollastoniteFusionAnchor", "anchor"),
+        ("SilicateLiquidHeatCapacity", "derived"),
+        ("AssociationHessRefit", "fitted"),
+    ):
+        source = source_by_key[source_key]
+        citation = source["citation"]
+        if source_key == "Berman1988":
+            citation += " DOI 10.1093/petrology/29.2.445"
+        elif source_key == "RobieHemingway1995":
+            citation += " DOI 10.3133/b2131"
+        a_sources.append((citation, role))
+
+    rows = _default_candidate_artifact_rows(default_melt_artifact)
+    ancestry_row = next(row for row in rows if row["id"] == "11:CaSiO3")
+    ancestry_row["unmapped"] = []
+    _add_citation_evidence(
+        ancestry_row,
+        hess_row["derivation"],
+        "derived",
+        mapper,
+        preserve_full_citation=True,
+    )
+    ancestry_row["parameters"] = [
+        {
+            "parameter": "A",
+            "sources": _candidate_parameter_sources(
+                ancestry_row, "A", a_sources, mapper
+            ),
+        },
+        {
+            "parameter": "B",
+            "sources": _candidate_parameter_sources(
+                ancestry_row,
+                "B",
+                [(
+                    "Fegley & Cameron (1987), Table 3, p. 211; "
+                    "DOI 10.1016/0012-821X(87)90196-8",
+                    "selected",
+                )],
+                mapper,
+            ),
+        },
+    ]
     return _finish_candidate_artifact(
         path=path,
         raw=raw,
@@ -2599,6 +2697,21 @@ def build() -> dict[str, Any]:
         _cao_aluminate_candidate_artifact(
             path=aluminate_path,
             runtime_digest=aluminate_runtime_digest,
+            mapper=mapper,
+            default_melt_artifact=melt_artifact,
+        )
+    )
+    casio3_hess_path = DATA / "packs" / _CASIO3_HESS_CANDIDATE_FILE
+    casio3_hess_runtime_digest = load_datapack(casio3_hess_path).binding_digest
+    if not casio3_hess_runtime_digest:
+        raise ValueError(
+            f"CaSiO3 Hess candidate {_CASIO3_HESS_CANDIDATE_FILE} "
+            "has no runtime digest"
+        )
+    artifacts.append(
+        _casio3_hess_candidate_artifact(
+            path=casio3_hess_path,
+            runtime_digest=casio3_hess_runtime_digest,
             mapper=mapper,
             default_melt_artifact=melt_artifact,
         )

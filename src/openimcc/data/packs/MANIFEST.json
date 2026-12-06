@@ -43,6 +43,30 @@
       "sha256": "2c8b8ecce84120268263b3c129290bf1f5ed5a46a21c1e3fa36caee9d787178a"
     },
     {
+      "bytes": 95832,
+      "datapack_version": "1.0.0-d066-casio3-hess-candidate-v1",
+      "family": "melt-casio3-hess-candidate",
+      "file": "imcc-sf04-d066-casio3-hess-candidate-v1.json",
+      "kind": "melt",
+      "model": "Opt-in D066 v4 candidate with the D066 v5 Hess-derived CaSiO3 row; all other association rows and liquid standards are unchanged.",
+      "n_rows": 38,
+      "n_screened_not_activated": 0,
+      "not_default_reason": "Opt-in CaSiO3 Hess-derived association candidate; D066 v4 remains the default.",
+      "provenance_classes": {
+        "authority_by_publication": 28,
+        "janaf_direct_liquid": 9,
+        "partial_non_janaf_direct_liquid": 1
+      },
+      "provenance_split": {
+        "authority_by_publication": 28,
+        "janaf_direct_liquid": 9,
+        "note": "9 JANAF rows (pack rows 1-6, 24, 25, 31) double as consistency checks per spec section 4, with the JANAF-table range caveat recorded per row. The 1 partial is row 35 (KAlO2): direct liquid compilation from Glushko/Gurvich cited by FC87 Appendix 1, not JANAF; exact modern table row needs acquisition.",
+        "partial_non_janaf_direct_liquid": 1
+      },
+      "role": "opt-in",
+      "sha256": "16d53931cd0b5da4e35fef22dec2147aa60199ed54a7f852cc681e0996a01e64"
+    },
+    {
       "bytes": 90041,
       "datapack_version": "1.0.3-d066-ext-v1",
       "family": "d066-sp-extension",

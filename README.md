@@ -163,6 +163,7 @@ turn the run limit into an accuracy claim.
 | `sr-candidate`, `sr-candidate-v1` | Nine parent oxides, with full-component SrO |
 | `p2o5-candidate` | Adds P2O5 as a parent, with Mg and Ca phosphates |
 | `cao-aluminate-candidate` | Refitted CaAl4O7 and CaAl12O19 rows |
+| `casio3-hess-candidate` | Replaces only the CaSiO3 row with its Hess-derived fit |
 | `silicate-candidate` | Refitted Mg2SiO4 and MgSiO3 intercepts |
 | `mgsio-candidate` | A minimal MgO–SiO2 associate set (MgSiO3 off, Mg2SiO4 refitted) |
 | `mqm-candidate`, `mqm-candidate-v3` | The fixed-parameter alumina-extended MQM candidate; the bare name tracks the newest candidate |

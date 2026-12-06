@@ -3671,7 +3671,8 @@ def evaluate(
     profile:
         Optional named profile (``"openimcc"``, ``"published"``,
         ``"sr-candidate"``, ``"sr-candidate-v1"``, ``"p2o5-candidate"``,
-        ``"cao-aluminate-candidate"``, ``"silicate-candidate"``,
+        ``"cao-aluminate-candidate"``, ``"casio3-hess-candidate"``,
+        ``"silicate-candidate"``,
         ``"mgsio-candidate"``, ``"mqm-candidate"``,
         ``"mqm-candidate-v2"``, ``"mqm-candidate-v3"``, or
         ``"mqm-candidate-v4"``), or a loaded
