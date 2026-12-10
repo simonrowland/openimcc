@@ -1,14 +1,20 @@
 # Trace components outside the eight-oxide melt model
 
 `evaluate()` accepts registered unmodelled components outside the eight model
-oxides when each is at most 1 mol% and their combined amount is at most 2 mol%.
-It solves the eight majors after renormalizing over those majors. A typed
+oxides at any finite fraction for which their source or fallback laws and the
+melt solve remain finite. It solves the eight majors after renormalizing over
+those majors. The 1 mol% per-component and 2 mol% total limits delimit the
+calibrated dilute envelope; crossing either limit adds a flag that the class
+envelope is extrapolated beyond its calibrated x. A typed
 `trace_components_outside_melt_model` notice lists each trace mole fraction,
 the total, and a per-major `bias_bound_dex`. Each row uses the strict
 mass-balance bound `b = log10(1 + Σ((1 + ν) x_trace) / x_free)`, where `x_free`
 is the solved free-major fraction and `ν` is the registered maximum binding
-stoichiometry. The conservative mass-balance bound is reported even above 0.01 dex;
-activities remain available and scoring eligibility is the caller's decision.
+stoichiometry. The conservative mass-balance bound is reported even above
+0.01 dex;
+its interval scales with trace exposure and the extrapolated class envelope is
+also recorded as unquantified. Activities remain available and scoring
+eligibility is the caller's decision.
 
 The MnO and Cr₂O₃ class calibration grids span 1400–2200 K and ΔIW −6 to +4.
 The grids apply to helper-based activity estimates. The D066 `evaluate()` path
@@ -35,15 +41,15 @@ fugacities, and SO3 does not supply the S2 fugacity, so those channels are
 refused unless the caller supplies the corresponding gas-standard activity.
 Elemental S uses the sulfur helper to supply a(S2)=f(S2)/p° on the JANAF
 1-bar gas standard. Na/K oxide and elemental vapours remain available at
-all accepted trace fractions; when Cl or F traces are present without their
+all finite registered trace fractions; when Cl or F traces are present without their
 corresponding fugacity, their flags identify omitted alkali halides and warn
 that total alkali volatility may be underestimated.
 When `composition_wt_pct` includes registered traces, gas channels retain
 the conservative bounds of their major parents in their domain flags.
 Nonzero or invalid composition keys outside the melt basis and registered
-trace set are refused with the melt evaluator's typed error; known traces
-above their caps use its trace-limit error. Finite numeric zero-valued
-unsupported keys are ignored. Calls that supply activities without
+trace set are refused with the melt evaluator's typed error; registered traces
+beyond their calibrated fractions are evaluated and flagged when finite. Finite
+numeric zero-valued unsupported keys are ignored. Calls that supply activities without
 `composition_wt_pct` do not enter this composition-validation path.
 
 `openimcc.element_to_parent_oxide(element, amount_mol)` converts moles of a

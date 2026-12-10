@@ -28,7 +28,6 @@ from openimcc import (
     ImccCompositionIncompleteError,
     EvidenceReference,
     ImccComponentOutsideDomainError,
-    ImccTraceLimitExceededError,
     LiquidReferenceAuthority,
     evaluate,
 )
@@ -1234,15 +1233,21 @@ def test_default_janaf_basalt_at_1800_predicts_and_flags_source_rows(
     assert result.provenance_class["SiO"] == "janaf_fitted"
 
 
-def test_trace_only_gas_composition_obeys_melt_trace_limit(
+def test_trace_only_gas_composition_still_refuses_without_major_oxides(
     gas_pack: ImccGasDatapack,
 ) -> None:
     composition = {"Cr2O3": 100.0}
 
-    with pytest.raises(ImccTraceLimitExceededError):
+    with pytest.raises(
+        ImccCompositionIncompleteError,
+        match="canonical 8-oxide composition total is zero",
+    ):
         evaluate(composition, 1800.0, basis_type="wt")
 
-    with pytest.raises(ImccTraceLimitExceededError):
+    with pytest.raises(
+        ImccCompositionIncompleteError,
+        match="canonical 8-oxide composition total is zero",
+    ):
         evaluate_gas(
             {"Na2O": 0.1},
             1800.0,

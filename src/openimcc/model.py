@@ -4052,6 +4052,7 @@ def evaluate(
 
     trace_fractions: dict[str, float] = {}
     unmodelled_trace_fractions: dict[str, float] = {}
+    trace_fraction_outside_dilute_calibration = False
     if trace_moles:
         # Threshold fractions use the complete supplied mixture. Formula-unit
         # moles divided by total formula-unit moles are dimensionless and tend
@@ -4069,26 +4070,16 @@ def evaluate(
             for name, amount in trace_fractions.items()
             if not trace_component_rule(name).full_component
         }
-        # The tiny relative slack absorbs binary conversion noise at the
-        # inclusive decimal limits without extending either physical cutoff.
-        if any(
+        # These cutoffs delimit the calibrated dilute envelope; they no longer
+        # prevent solving compositions whose registered trace laws stay finite.
+        trace_fraction_outside_dilute_calibration = any(
             amount > _TRACE_COMPONENT_MAX_MOLE_FRACTION * (1.0 + 1.0e-12)
             for amount in unmodelled_trace_fractions.values()
         ) or math.fsum(unmodelled_trace_fractions.values()) > (
             _TRACE_COMPONENT_MAX_TOTAL_MOLE_FRACTION
         ) * (
             1.0 + 1.0e-12
-        ):
-            full_component_exempt = tuple(
-                name
-                for name in trace_fractions
-                if (rule := trace_component_rule(name)) is not None
-                and rule.full_component
-            )
-            raise ImccTraceLimitExceededError(
-                unmodelled_trace_fractions,
-                full_component_exempt,
-            )
+        )
 
     # X_Me2O = (n_Na2O + n_K2O) / sum(n_oxide) over the selected pack's
     # non-extension parent vector. Treat the boundary as inclusive within a
@@ -4706,25 +4697,40 @@ def evaluate(
                 loaded_redox_pack=trace_redox_pack,
             )
             trace_activity_estimates[oxide] = estimate
+        if trace_fraction_outside_dilute_calibration:
+            trace_activity_estimates = {
+                oxide: replace(
+                    estimate,
+                    violated_axes=tuple(dict.fromkeys((
+                        *estimate.violated_axes,
+                        "trace_fraction_outside_dilute_calibration",
+                    ))),
+                    uncertainty=None,
+                )
+                for oxide, estimate in trace_activity_estimates.items()
+            }
         trace_activity_flags.extend(
             TraceActivityFlag(estimate)
             for estimate in trace_activity_estimates.values()
         )
 
-        # The input limits give Σ(1+ν)x ≤ 4·0.02 = 0.08 (ν≤3), which keeps
-        # the strict bound finite when x_free > 0. evaluate() has no fO2 input
-        # or runtime identity for the calibrated melt, so the measured class
-        # envelopes cannot be verified against this declared input. Use the
-        # mass-balance bound for every unmodelled trace: the worst relative
-        # perturbation is r = Σ(1+ν)x/x_free, hence b = log10(1+r) dex.
+        if trace_fraction_outside_dilute_calibration:
+            flags.append(
+                "trace-bias class envelope extrapolated beyond its calibrated x "
+                "(per-component 0.01 or total 0.02 mole fraction)"
+            )
+
+        # evaluate() has no fO2 input or runtime identity for the calibrated
+        # melt, so its measured class envelopes cannot be verified against
+        # this declared input. Use the mass-balance bound for every unmodelled
+        # trace: the worst relative perturbation is
+        # r = Σ(1+ν)x/x_free, hence b = log10(1+r) dex. The expression remains
+        # finite for finite trace fractions and positive x_free beyond the
+        # dilute calibration limits.
         weighted_trace = math.fsum(
             (1.0 + trace_component_rule(oxide).nu) * x_trace
             for oxide, x_trace in unmodelled_trace_fractions.items()
         )
-        if weighted_trace > 0.08:
-            raise ImccComponentOutsideDomainError(
-                "trace-component bound is outside its finite input range"
-            )
         basic_monoxide_weighted = 0.0
         amphoteric_weighted = 0.0
         for oxide, x_trace in unmodelled_trace_fractions.items():
@@ -5166,6 +5172,8 @@ def evaluate(
             source_id = "trace_bias_estimate_uncalibrated_class"
         if trace_bias_extrapolated:
             source_id += "_extrapolated"
+        if trace_fraction_outside_dilute_calibration:
+            source_id += "_outside_dilute_calibration"
         for oxide, uncertainty in activity_uncertainty.items():
             if uncertainty is None:
                 continue
@@ -5174,6 +5182,8 @@ def evaluate(
                 unquantified.append("uncalibrated_trace_class_estimate")
             if trace_bias_extrapolated:
                 unquantified.append("trace_bias_temperature_extrapolation")
+            if trace_fraction_outside_dilute_calibration:
+                unquantified.append("trace_bias_class_envelope_extrapolation")
             activity_uncertainty[oxide] = uncertainty_record(
                 uncertainty.terms,
                 systematic=(

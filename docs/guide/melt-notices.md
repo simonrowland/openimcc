@@ -62,10 +62,11 @@ there they accompany the extrapolated compilation-bridge authority and band.
 to resolve composition-scoped records; calls without it leave the scope
 unresolved and retain the flag.
 Nonzero or invalid keys outside the melt basis and registered trace set are
-refused with the same typed error as `evaluate()`; traces above their caps use
-the same trace-limit refusal. Finite numeric zero-valued unsupported keys are
-ignored. Supplying activities without a composition mapping remains an
-activity-only path and does not run this validation.
+refused with the same typed error as `evaluate()`; registered traces above the
+calibrated per-component or total fractions are evaluated and flagged when
+their laws and the melt solve remain finite. Finite numeric zero-valued
+unsupported keys are ignored. Supplying activities without a composition
+mapping remains an activity-only path and does not run this validation.
 SiO₂(l)'s certified range narrowed to the measured 1500–1800 K interval.
 From 1200–1500 K and 1800–3000 K it is corroborated by calculation, with
 respective ±0.05 and ±0.06 dex log₁₀-pressure bands and a notice; those process

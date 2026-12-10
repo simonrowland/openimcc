@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from openimcc import (
-    ImccTraceLimitExceededError,
     TraceActivityEstimate,
     TraceActivityFlag,
     element_to_parent_oxide,
@@ -391,7 +390,7 @@ def _redox_inventory(oxide_moles: dict[str, float]) -> dict[str, float]:
     return inventory
 
 
-def test_trace_thresholds_are_inclusive_and_keep_the_existing_refusal() -> None:
+def test_trace_dilute_calibration_thresholds_are_inclusive() -> None:
     at_individual_limit = _weight_composition({"NiO": 0.01})
     accepted = evaluate(
         at_individual_limit, 1800.0, basis_type="wt", allow_extrapolation=True
@@ -412,32 +411,6 @@ def test_trace_thresholds_are_inclusive_and_keep_the_existing_refusal() -> None:
     )
     assert notice.total == pytest.approx(0.02, abs=1e-15)
 
-    above_individual_limit = _weight_composition({"NiO": 0.0101})
-    with pytest.raises(ImccComponentOutsideDomainError) as individual_error:
-        evaluate(
-            above_individual_limit,
-            1800.0,
-            basis_type="wt",
-            allow_extrapolation=True,
-        )
-    assert str(individual_error.value).startswith(
-        "component(s) outside IMCC-SF04 domain: ['NiO'];"
-    )
-
-    above_total_limit = _weight_composition(
-        {"NiO": 0.007, "CoO": 0.007, "SrO": 0.007}
-    )
-    with pytest.raises(ImccComponentOutsideDomainError) as total_error:
-        evaluate(
-            above_total_limit,
-            1800.0,
-            basis_type="wt",
-            allow_extrapolation=True,
-        )
-    assert str(total_error.value).startswith(
-        "component(s) outside IMCC-SF04 domain: ['CoO', 'NiO', 'SrO']"
-    )
-
     with pytest.raises(ImccCompositionIncompleteError, match="negative values"):
         evaluate(
             {**_weight_composition({}), "NiO": -0.1},
@@ -448,56 +421,50 @@ def test_trace_thresholds_are_inclusive_and_keep_the_existing_refusal() -> None:
 
 
 @pytest.mark.parametrize(
-    ("traces", "components"),
+    ("traces", "unmodelled"),
     [
-        ({"NiO": 0.0101, "MnO": 0.05}, ("NiO",)),
-        ({"V2O3": 0.0101}, ("V2O3",)),
-        ({"Ag2O": 0.0101}, ("Ag2O",)),
-        ({"Sb2O3": 0.0101}, ("Sb2O3",)),
-        ({"Tl2O": 0.0101}, ("Tl2O",)),
-        ({"Rb2O": 0.0101}, ("Rb2O",)),
-        ({"NiO": 0.007, "CoO": 0.007, "SrO": 0.007},
-         ("CoO", "NiO", "SrO")),
+        ({"NiO": 0.0101}, ("NiO",)),
+        ({"NiO": 0.05}, ("NiO",)),
+        ({"NiO": 0.007, "CoO": 0.007, "P2O5": 0.007},
+         ("CoO", "NiO", "P2O5")),
     ],
 )
-def test_trace_limit_error_has_read_only_structured_details(
-    traces: dict[str, float], components: tuple[str, ...]
+def test_trace_above_dilute_calibration_returns_flagged_estimates(
+    traces: dict[str, float], unmodelled: tuple[str, ...]
 ) -> None:
-    with pytest.raises(ImccTraceLimitExceededError) as refused:
-        evaluate(
-            _weight_composition(traces),
-            1800.0,
-            basis_type="wt",
-            allow_extrapolation=True,
-        )
-
-    error = refused.value
-    assert isinstance(error, ImccComponentOutsideDomainError)
-    assert error.code == "imcc_trace_limit_exceeded"
-    assert error.components == components
-    assert error.fractions == pytest.approx(
-        {name: traces[name] for name in components}, abs=1.0e-15
+    result = evaluate(
+        _weight_composition(traces),
+        1800.0,
+        basis_type="wt",
+        allow_extrapolation=True,
     )
-    assert error.per_component_limit == (
-        trace_components._TRACE_COMPONENT_MAX_MOLE_FRACTION
+    notice = next(
+        item for item in result.labels.notices
+        if isinstance(item, TraceComponentsOutsideMeltModelNotice)
     )
-    assert error.total_limit == (
-        trace_components._TRACE_COMPONENT_MAX_TOTAL_MOLE_FRACTION
+    assert set(notice.components) == set(unmodelled)
+    assert "trace-bias class envelope extrapolated beyond its calibrated x" in " ".join(
+        result.labels.flags
     )
-    assert error.full_component_exempt == (("MnO",) if "MnO" in traces else ())
-    assert str(error).startswith(
-        f"component(s) outside IMCC-SF04 domain: {list(components)}"
+    major_uncertainty = result.uncertainty["SiO2"]
+    assert major_uncertainty is not None
+    assert "trace_bias_class_envelope_extrapolation" in major_uncertainty.unquantified
+    assert any(
+        source.endswith("_outside_dilute_calibration")
+        for _low, _high, source in major_uncertainty.systematic
     )
-    with pytest.raises(AttributeError):
-        error.components = ()
-    with pytest.raises(TypeError):
-        error.fractions[components[0]] = 0.0
+    for oxide in unmodelled:
+        estimate = result.trace_activities()[oxide]
+        assert estimate.activity is not None
+        assert "trace_fraction_outside_dilute_calibration" in estimate.violated_axes
+        assert estimate.uncertainty is not None
+        assert "trace_activity_extrapolation" in estimate.uncertainty.unquantified
 
 
-def test_unknown_component_refusal_is_not_a_trace_limit_error() -> None:
+def test_unknown_component_refusal_remains_separate_from_trace_calibration() -> None:
     with pytest.raises(ImccComponentOutsideDomainError) as unknown:
         evaluate({"SiO2": 1.0, "Unknown": 1.0}, 1800.0)
-    assert not isinstance(unknown.value, ImccTraceLimitExceededError)
+    assert "trace limit exceeded" not in str(unknown.value)
 
 
 def test_per_major_bounds_flag_rows_and_trace_target_returns_estimate() -> None:
