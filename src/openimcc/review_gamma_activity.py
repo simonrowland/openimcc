@@ -15,6 +15,7 @@ from openimcc._numeric_guards import (
     _checked_pow10 as _numeric_checked_pow10,
 )
 from openimcc.activity_fragments import load_activity_fragment
+from openimcc.gas_data import IMCC_PARENT_OXIDES
 from openimcc.kernel import ImccComponentOutsideDomainError
 from openimcc.trace_envelope_calibration import _iw_log10_fO2_bar
 from openimcc.trace_components import (
@@ -161,12 +162,44 @@ def _evaluate_review_gamma_activity(
     )
     screen = row["composition_screen"]
     row_id = str(row["row"])
+    omitted_components: tuple[str, ...] = ()
 
     if screen["kind"] == "supported_component_set":
-        supported = frozenset(str(name) for name in screen["components"])
-        for component in input_components:
-            if component not in supported:
-                raise ValueError(f"unsupported oxide component {component!r}")
+        supported = frozenset(
+            "FeO" if str(name) == "FeOeq" else str(name)
+            for name in screen["components"]
+        )
+        omitted_components = tuple(
+            component
+            for component in input_components
+            if ("FeO" if component == "FeOeq" else component) not in supported
+        )
+        omitted_major_components = tuple(
+            dict.fromkeys(
+                "FeO" if component == "FeOeq" else component
+                for component in omitted_components
+                if validated_amounts[component] > 0.0
+                and ("FeO" if component == "FeOeq" else component)
+                in IMCC_PARENT_OXIDES
+            )
+        )
+        if omitted_major_components:
+            axes = tuple(
+                f"unsupported_major_component_{component}"
+                for component in omitted_major_components
+            )
+            raise ReviewGammaActivityRefusal(
+                row_id,
+                axes,
+                "the source law cannot omit required major parent(s): "
+                + ", ".join(omitted_major_components),
+                code="review_gamma_input_refused",
+            )
+        amounts = {
+            component: amount
+            for component, amount in amounts.items()
+            if component in supported
+        }
 
     parent_moles = amounts.get(parent_oxide, 0.0)
     total_moles = _checked_fsum(amounts.values(), row_id, "composition_total")
@@ -447,6 +480,10 @@ def _evaluate_review_gamma_activity(
 
     flag_labels = row.get("flag_labels", {})
     violated = [str(flag_labels.get(flag, flag)) for flag in violated]
+    violated.extend(
+        f"unsupported_component_{component}"
+        for component in omitted_components
+    )
 
     reference = (
         f"{row['source_citation']}; {row['source_locator']}; "
@@ -487,6 +524,12 @@ def _evaluate_review_gamma_activity(
         reference += (
             "; DEPENDS: review_gamma_selector_no_match; nearest row shown "
             "with this flag"
+        )
+    if omitted_components:
+        reference += (
+            "; unsupported components omitted from review-gamma source-law "
+            "input: "
+            + ", ".join(omitted_components)
         )
 
     return ReviewGammaActivityResult(

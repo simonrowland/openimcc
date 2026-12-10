@@ -2437,3 +2437,72 @@ def test_review_gamma_parent_registry_preserves_legacy_screening(monkeypatch) ->
     monkeypatch.setattr(review_gamma_activity, "_TRACE_PARENTS", legacy_parents)
     legacy_payload = grid_payload()
     assert registry_payload == legacy_payload
+
+
+def test_moo3_review_gamma_omits_unrelated_trace_inputs_with_notices() -> None:
+    composition_wt = {
+        "SiO2": 45.0,
+        "TiO2": 3.0,
+        "Al2O3": 9.5,
+        "FeO": 19.0,
+        "MgO": 10.5,
+        "CaO": 10.5,
+        "Na2O": 0.4,
+        "K2O": 0.1,
+        "MnO": 0.25,
+        "MoO3": 0.0005,
+        "Cr2O3": 0.35,
+        "NiO": 0.01,
+        "P2O5": 0.1,
+    }
+    composition_moles, trace_fractions = trace_fractions_from_wt(composition_wt)
+    estimate = resolve_trace_activity(
+        "MoO3", trace_fractions["MoO3"], composition_moles, 1700.0
+    )
+    supported = load_activity_fragment("Mo")["rows"][0][
+        "composition_screen"
+    ]["components"]
+    local_moles = {
+        component: composition_moles[component]
+        for component in supported
+    }
+    expected = evaluate_review_gamma_activity(
+        "Mo", local_moles, 1700.0, parent_oxide="MoO3"
+    )
+
+    assert estimate.activity == pytest.approx(expected.activity)
+    omitted = {"MnO", "Cr2O3", "NiO", "P2O5"}
+    assert {
+        axis.removeprefix("unsupported_component_")
+        for axis in estimate.violated_axes
+        if axis.startswith("unsupported_component_")
+    } == omitted
+    assert all(name in (estimate.reference or "") for name in omitted)
+
+
+def test_review_gamma_refuses_to_omit_a_present_major_parent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    row = dict(load_activity_fragment("Mo")["rows"][0])
+    row["composition_screen"] = {
+        "kind": "supported_component_set",
+        "components": ["SiO2", "MoO3"],
+    }
+    monkeypatch.setattr(
+        review_gamma_activity,
+        "load_activity_fragment",
+        lambda _element: {"rows": [row]},
+    )
+
+    with pytest.raises(review_gamma_activity.ReviewGammaActivityRefusal) as refusal:
+        evaluate_review_gamma_activity(
+            "Mo",
+            {"SiO2": 1.0, "MgO": 0.2, "MoO3": 0.001},
+            1673.15,
+            parent_oxide="MoO3",
+        )
+
+    assert refusal.value.code == "review_gamma_input_refused"
+    assert refusal.value.violated_axes == (
+        "unsupported_major_component_MgO",
+    )
