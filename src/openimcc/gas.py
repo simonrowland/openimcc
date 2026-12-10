@@ -231,7 +231,7 @@ class ImccGasValidityMetadataError(ImccRefusal):
 
 
 class ImccP2O5AssociatesIncompleteError(ImccComponentOutsideDomainError):
-    """Raised when P-bearing gas channels exceed the candidate's evidence."""
+    """Legacy P-candidate refusal type retained for API compatibility."""
 
     code = "p2o5_associates_incomplete"
 
@@ -239,12 +239,6 @@ class ImccP2O5AssociatesIncompleteError(ImccComponentOutsideDomainError):
         self.species = species
         self.reason = reason
         super().__init__(f"{self.code}: {species}: {reason}")
-
-
-class _P2O5AssociatesIncompleteRefusal(TraceGasChannelRefusal):
-    """Omission notice for P-bearing gas channels on the incomplete profile."""
-
-    code = "p2o5_associates_incomplete"
 
 
 @dataclass(frozen=True)
@@ -3831,7 +3825,9 @@ def evaluate_gas(
         explicitly supplied ``parent_oxides`` raises ``ValueError``; add the
         key to ``parent_oxides`` to evaluate it. If ``parent_oxides`` is
         omitted, recognized parents in the mapping are included as before. A
-        selected parent omitted from the dict has zero activity.
+        selected parent omitted from the dict is missing unless the supplied
+        composition establishes a physical zero. Missing inputs omit affected
+        channels and are reported in omitted_channels.
         Oxide parents use
         their liquid standard state; Hg/Au/Pd activities use the stable pure
         metal phase at T, with Au/Pd crystal-to-liquid steps retained. Hg's
@@ -3869,10 +3865,10 @@ def evaluate_gas(
     gas_species:
         Optional retained-species subset.  The default evaluates every
         channel whose parent activity is supplied, subject to the shared
-        datapack-row availability rule in ``_default_reactions``.  A named
-        channel that cannot be served raises ``ImccGasSpeciesNotFoundError``;
-        a subset otherwise permits channel-specific diagnostics with the same
-        typed domain refusals.
+        datapack-row availability rule in ``_default_reactions``. Unknown
+        species raise ``ImccGasSpeciesNotFoundError``; missing halide or S2
+        parent activities are reported as per-species omissions without
+        suppressing other requested channels.
     include_ions:
         If True, solve charge balance using the default neutral gas set, then
         append available fitted cations and every JANAF-supported anion whose
@@ -3885,9 +3881,9 @@ def evaluate_gas(
         pack adds parent oxides beyond the eight IMCC parents (for example
         SrO in the Sr candidate), the composition is solved on that pack's
         basis and its parent activities are used for gas pressures. Registered trace
-        components also activate the melt-side major-bias gate: channels using
-        a major whose strict trace bound exceeds its cap are omitted with the
-        parent, bound, and cap recorded in the refusal. Nonzero or invalid
+        components also activate the conservative melt-side major-bias bound:
+        channels using a major retain its bound and advisory cap in their
+        domain flags, even when the bound exceeds 0.01 dex. Nonzero or invalid
         components outside the melt basis and registered trace set are refused
         with the melt evaluator's typed error; finite numeric zero-valued
         unsupported keys are ignored.
@@ -4074,8 +4070,7 @@ def evaluate_gas(
 
     if isinstance(activities, Mapping):
         # Default placeholders are checked for missing inputs before evaluation.
-        # A key that is neither a
-        # parent nor a gas species is a misspelling, not an omission. The
+        # A key that is neither a parent nor a gas species is a misspelling. The
         # species S is not the parent S2, so that key must not be refused.
         unknown_activities = sorted(
             name
@@ -4104,6 +4099,7 @@ def evaluate_gas(
         act = {
             name: activity_as_float(name, activities.get(name, 0.0))
             for name in parent_oxides
+            if name in activities or name in IMCC_PARENT_OXIDES
         }
         if not parent_oxides_explicit:
             act.update(
@@ -4631,6 +4627,7 @@ def evaluate_gas(
     missing_activity_parents = {
         name for name in parent_oxides
         if name not in provided_parent_activities
+        and (name in IMCC_PARENT_OXIDES or name not in act)
         and not (
             composition_wt_pct is not None
             and name in composition_parents
@@ -4639,7 +4636,9 @@ def evaluate_gas(
         and not (profile_added_melt_parents and name in profile_melt_parents)
     }
     if reactions is None or (include_ions and requested_channels):
-        reactions, omitted_channels = _default_reactions(tuple(act), datapack, T)
+        reactions, omitted_channels = _default_reactions(
+            tuple(dict.fromkeys((*act, *parent_oxides))), datapack, T
+        )
 
     if requested_channels == ():
         for name, activity in act.items():
@@ -4650,10 +4649,17 @@ def evaluate_gas(
 
     omitted_channels = dict(omitted_channels)
 
+    missing_alkali_halides = [
+        f"Na{halogen}/K{halogen} (missing {halogen}2 fugacity)"
+        for halogen in ("Cl", "F")
+        if halogen in trace_fractions
+        and f"{halogen}2" not in provided_parent_activities
+    ]
     alkali_trace_notice = (
-        "Halide and sulfide alkali vapour channels are not included unless "
-        "their fugacities are supplied; total alkali volatility may be underestimated"
-        if trace_fractions.keys() & {"S", "SO3", "Cl", "F"} else None
+        "Alkali halide channels such as "
+        + ", ".join(missing_alkali_halides)
+        + " are omitted; total alkali volatility may be underestimated"
+        if missing_alkali_halides else None
     )
 
     def channel_elements(species: str) -> set[str]:
@@ -4665,21 +4671,6 @@ def evaluate_gas(
         species: str,
         reaction: tuple[str, float, float] | None,
     ) -> TraceGasChannelRefusal | None:
-        if (
-            reaction is not None
-            and reaction[0] == "P2O5"
-            and selected_profile is not None
-            and getattr(
-                selected_profile.melt_pack, "_p2o5_channel_status", None
-            ) == "associates_incomplete"
-        ):
-            return _P2O5AssociatesIncompleteRefusal(
-                species,
-                "associates_incomplete: only Mg3(PO4)2 and Ca3(PO4)2 are "
-                "represented, and no held-out phosphate-capacity or volatility "
-                "set has scored this profile; P-bearing volatility remains gated",
-                triggers=("P2O5", "Mg3(PO4)2", "Ca3(PO4)2"),
-            )
         if reaction is not None:
             oxide, _, _ = reaction
             parents = {oxide, _side_parent(species)}
@@ -4716,15 +4707,10 @@ def evaluate_gas(
             ),
             None,
         )
-        if selected_refusal is not None:
-            if set(selected_refusal.triggers) & {"Cl", "F", "S", "SO3"}:
-                pass  # Missing fugacity is a per-channel omission.
-            elif isinstance(selected_refusal, _P2O5AssociatesIncompleteRefusal):
-                raise ImccP2O5AssociatesIncompleteError(
-                    selected_refusal.species, selected_refusal.reason
-                )
-            else:
-                raise ImccComponentOutsideDomainError(str(selected_refusal))
+        if selected_refusal is not None and not (
+            "fugacity model is available" in selected_refusal.reason
+        ):
+            raise ImccComponentOutsideDomainError(str(selected_refusal))
     retained_reactions = []
     for gas_name, reaction in reactions:
         refusal = gas_trace_refusal(gas_name, reaction)
@@ -4739,17 +4725,22 @@ def evaluate_gas(
         parents = {reaction[0], _side_parent(gas_name)} - {"", None}
         missing = sorted(
             parent for parent in parents
-            if parent in missing_activity_parents or (parent not in act and (parent in {"Cl2", "F2", "S2"} or (requested_channels is not None and len(requested_channels) > 1)))
+            if parent in missing_activity_parents
+            or (
+                parent not in act
+                and (
+                    parent in {"Cl2", "F2", "S2"}
+                    or (requested_channels is not None and len(requested_channels) > 1)
+                )
+            )
         )
         if missing:
             omitted_channels[gas_name] = "missing parent activity: " + ", ".join(missing)
         else:
             retained_reactions.append((gas_name, reaction))
     reactions = tuple(retained_reactions)
-    if requested_channels is None:
-        for gas_name, reaction in _GAS_REACTIONS.items():
-            if reaction[0] in act and (side := _side_parent(gas_name)) in _GAS_PHASE_PARENT_ROWS and side not in act:
-                omitted_channels.setdefault(gas_name, f"missing parent activity: {side}")
+    if requested_channels is None and "P2O5" in act and "S2" not in act:
+        omitted_channels.setdefault("PS", "missing parent activity: S2")
 
     for gas_name, (oxide, _n_gas, _n_O2) in reactions:
         if not oxide:
@@ -4799,6 +4790,16 @@ def evaluate_gas(
     liquid_statuses: dict[str, CertificationStatus] = {}
     for gas_name, (oxide, n_gas, n_O2) in reactions:
         flags: list[str] = []
+        if (
+            oxide == "P2O5" and selected_profile is not None
+            and getattr(selected_profile.melt_pack, "_p2o5_channel_status", None)
+            == "associates_incomplete"
+        ):
+            flags.append(
+                "p2o5_associates_incomplete: only Mg and Ca phosphates are "
+                "represented; no held-out phosphate-capacity or volatility "
+                "data have scored this profile"
+            )
         if alkali_trace_notice and channel_elements(gas_name) & {"Na", "K"}:
             flags.append(alkali_trace_notice)
         if gas_name == "O2":
@@ -5488,8 +5489,8 @@ def gas_channel_metadata(
 
     if isinstance(activities, Mapping):
         activity_values = {
-            name: activity_as_float(name, activities.get(name, 0.0))
-            for name in parents
+            name: activity_as_float(name, activities[name])
+            for name in parents if name in activities
         }
         if not explicit_parents:
             activity_values.update(
@@ -5514,7 +5515,15 @@ def gas_channel_metadata(
     selected_by_name.update(
         (name, _GAS_REACTIONS[name]) for name in omitted
     )
+    omitted = dict(omitted)
+    for name, (parent, _, _) in channels:
+        required = {parent, _side_parent(name)} - {"", None}
+        missing = required - activity_values.keys()
+        if missing:
+            omitted[name] = "missing parent activity: " + ", ".join(sorted(missing))
     for species, (parent, _n_gas, _n_o2) in channels:
+        if species in omitted:
+            continue
         if parent:
             value = activity_values.get(parent)
             if value is None:
@@ -6286,6 +6295,9 @@ def evaluate_gas_oxygen_balance(
         # An imposed reservoir only removes a balance channel when its activity
         # was supplied and the channel was therefore constructed above.
         if reaction[0] not in imposed and _side_parent(species) not in imposed
+        and (not isinstance(activities, Mapping) or (
+            {reaction[0], _side_parent(species)} - {"", None} <= activities.keys()
+        ))
     )
     species_data = oxygen_balance_species_metadata({
         species: _oxygen_balance_parent(species, parent)

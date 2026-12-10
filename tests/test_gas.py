@@ -3216,7 +3216,7 @@ def test_phosphorus_and_sulfur_channels_are_optional_and_refuse_without_parent(
     )
     assert "S2" in missing.omitted_channels["PS"]
 
-    for species in ("PO", "P2", "S", "S2"):
+    for species in ("PO", "P2"):
         with pytest.raises(ImccGasSpeciesNotFoundError):
             evaluate_gas(
                 activities,
@@ -3226,6 +3226,11 @@ def test_phosphorus_and_sulfur_channels_are_optional_and_refuse_without_parent(
                 gas_species=(species,),
                 allow_extrapolation=True,
             )
+
+    for species in ("S", "S2"):
+        missing = evaluate_gas(activities, 2200.0, 1e-10, gas_pack,
+                               gas_species=species)
+        assert "S2" in missing.omitted_channels[species]
 
 
 def test_public_pack_activates_nico_channels_with_caller_parents(
@@ -3785,13 +3790,14 @@ def test_vaporock_default_reports_missing_alkali_channels(
 def test_overflowing_equilibrium_constant_is_a_typed_refusal(
     gas_pack: ImccGasDatapack,
 ) -> None:
+    activities = {name: float(name == "Na2O") for name in IMCC_PARENT_OXIDES}
     with pytest.raises(ImccGasEquilibriumRangeError) as exc:
         evaluate_gas(
-            {"Na2O": 1.0}, 1.0, 1.0, gas_pack, include_ions=True
+            activities, 1.0, 1.0, gas_pack, include_ions=True
         )
     assert exc.value.code == "imcc_gas_equilibrium_out_of_range"
     with pytest.raises(ImccGasEquilibriumRangeError):
-        evaluate_gas({"Na2O": 1.0}, 1.0, 1.0, gas_pack)
+        evaluate_gas(activities, 1.0, 1.0, gas_pack)
     # A temperature inside the tabulated rows still returns a finite pressure.
     pressure = evaluate_gas(
         {"Na2O": 1.0},
@@ -3804,7 +3810,7 @@ def test_overflowing_equilibrium_constant_is_a_typed_refusal(
     assert math.isfinite(pressure) and pressure > 0.0
 
 
-def test_lunar_low_ti_trace_composition_reports_major_gas_bias_gate(
+def test_lunar_low_ti_trace_composition_retains_major_gas_pressures(
     gas_pack: ImccGasDatapack,
 ) -> None:
     melt = evaluate(
@@ -3836,7 +3842,7 @@ def test_lunar_low_ti_trace_composition_reports_major_gas_bias_gate(
     assert all(with_composition[name] == without_composition[name] for name in without_composition)
     assert not any(getattr(refusal, "major_flags", ()) for refusal in with_composition.omitted_channels.values())
 
-    # The composition decides channel eligibility; it does not alter the same
+    # The composition adds trace channels and flags; it does not alter the same
     # caller-supplied SiO2 activity or the pinned-fO2 silicon pressures.
     assert with_composition["SiO"] == without_composition["SiO"]
     assert with_composition["SiO2"] == without_composition["SiO2"]
@@ -3922,7 +3928,8 @@ def test_lunar_low_ti_phosphorus_uses_trace_activity_and_janaf_anchor(
         expected = (
             equilibrium_constant * p2o5_activity / oxygen_fugacity**n_o2
         ) ** (1.0 / n_gas)
-        assert without_composition[species] == 0.0
+        assert species not in without_composition
+        assert "P2O5" in without_composition.omitted_channels[species]
         assert with_composition[species] == pytest.approx(expected, rel=0.03)
 
     assert with_composition["P4O6"] == pytest.approx(2.1e-20, rel=0.03)
@@ -3933,7 +3940,7 @@ def test_lunar_low_ti_phosphorus_uses_trace_activity_and_janaf_anchor(
     )
 
 
-def test_unknown_activity_key_names_itself_and_omitted_parent_stays_zero(
+def test_unknown_activity_key_names_itself_and_omitted_parent_is_missing(
     gas_pack: ImccGasDatapack,
 ) -> None:
     with pytest.raises(ImccGasUnknownActivityError, match="K20") as exc:
@@ -3974,8 +3981,9 @@ def test_unknown_activity_key_names_itself_and_omitted_parent_stays_zero(
         gas_pack,
         gas_species=("K", "SiO"),
     )
-    assert omitted["K"] == pytest.approx(0.0, rel=1.0e-13, abs=0.0)
-    assert explicit_zero["K"] == omitted["K"]
+    assert "K" not in omitted
+    assert "K2O" in omitted.omitted_channels["K"]
+    assert explicit_zero["K"] == 0.0
     assert explicit_zero["SiO"] == omitted["SiO"]
     assert omitted["SiO"] > 0.0
 
@@ -4489,7 +4497,8 @@ def test_default_trace_channels_are_optional_and_report_missing_rows(
     default = evaluate_gas({}, 2000.0, 1.0e-8, gas_pack)
     assert not trace_gases & set(default)
     assert not trace_gases & set(default.omitted_channels)
-    assert default.omitted_channels == {}
+    assert set(default) == {"O", "O2"}
+    assert all("missing parent activity" in reason for reason in default.omitted_channels.values())
 
     activated = evaluate_gas(
         parents,

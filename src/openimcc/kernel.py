@@ -118,7 +118,7 @@ class ImccComponentOutsideDomainError(ImccRefusal):
 
 
 class ImccTraceMajorBiasError(ImccComponentOutsideDomainError):
-    """Raised when a major row exceeds its trace-bias scoring limit."""
+    """Legacy trace-bias refusal type retained for API compatibility."""
 
     code = "trace_major_activity_bound"
 

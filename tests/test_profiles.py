@@ -181,9 +181,9 @@ def test_sr_candidate_v1_remains_selectable() -> None:
     assert profile.melt_pack.version == "1.0.0-d066-sr-candidate-v1"
 
 
-def test_p2o5_candidate_solves_kreep_majors_and_gates_unvalidated_p_gas() -> None:
+def test_p2o5_candidate_solves_kreep_majors_and_flags_unvalidated_p_gas() -> None:
     from openimcc._constants import MOLAR_MASS_G_MOL
-    from openimcc.gas import ImccP2O5AssociatesIncompleteError, evaluate_gas
+    from openimcc.gas import evaluate_gas
 
     profile = load_profile("p2o5-candidate")
     composition = {
@@ -229,24 +229,16 @@ def test_p2o5_candidate_solves_kreep_majors_and_gates_unvalidated_p_gas() -> Non
     assert gas["Na"] > 0.0
     assert "SiO" not in gas.omitted_channels
     assert "Na" not in gas.omitted_channels
-    assert len(gas) == 34
     p_channels = {"P", "P2", "P4", "PO", "PO2", "P4O6", "P4O10"}
-    assert p_channels.issubset(gas.omitted_channels)
-    assert all(
-        gas.omitted_channels[species].code == "p2o5_associates_incomplete"
-        for species in p_channels
+    assert p_channels.issubset(gas)
+    assert all("p2o5_associates_incomplete" in gas.domain_flags[name] for name in p_channels)
+    assert "PS" in gas.omitted_channels
+    named = evaluate_gas(
+        {"S2": 1e-8}, 2000.0, 1e-10, profile=profile,
+        composition_wt_pct=composition, gas_species=("P2", "PS"),
     )
-    assert all("held-out" in gas.omitted_channels[species].reason for species in p_channels)
-    assert all(species not in gas for species in p_channels)
-    with pytest.raises(ImccP2O5AssociatesIncompleteError, match="associates_incomplete"):
-        evaluate_gas(
-            {},
-            2000.0,
-            1.0e-10,
-            profile=profile,
-            composition_wt_pct=composition,
-            gas_species=("P2",),
-        )
+    assert set(named) == {"P2", "PS"}
+    assert "p2o5_associates_incomplete" in named.domain_flags["PS"]
 
 
 def test_p2o5_candidate_keeps_d066_prefix_and_associate_windows() -> None:

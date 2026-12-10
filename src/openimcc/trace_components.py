@@ -32,7 +32,6 @@ _SOSSI_FEGLY_2018 = (
 # Caller composition limits, distinct from the per-major bias caps below.
 _TRACE_COMPONENT_MAX_MOLE_FRACTION = 0.01
 _TRACE_COMPONENT_MAX_TOTAL_MOLE_FRACTION = 0.02
-_TRACE_GAS_CHANNEL_BLOCKING_MOLE_FRACTION = 0.001
 _SINGLE_CATION_OXIDE = re.compile(r"([A-Z][a-z]?)(\d*)O(\d*)")
 
 
@@ -61,6 +60,7 @@ class TraceComponentRule:
     gamma_species: str | None = None
     gamma_reference: str | None = None
     full_component: bool = False
+    # Retained for compatibility; no registered component gates gas channels.
     gas_channel_blocked_above_mole_fraction: float | None = None
     activity_fragment: Literal["Ni", "Co", "P", "S"] | None = None
     uses_review_gamma_evaluator: bool = False
@@ -157,9 +157,6 @@ _TRACE_COMPONENT_RULES = MappingProxyType(
             trace_class="acidic",
             trace_class_reason="SO3 is an acidic sulfur(VI) oxide",
             gas_parent_oxide="S2",
-            gas_channel_blocked_above_mole_fraction=(
-                _TRACE_GAS_CHANNEL_BLOCKING_MOLE_FRACTION
-            ),
         ),
         "S": TraceComponentRule(
             MOLAR_MASS_G_MOL["S"], 1,
@@ -168,9 +165,6 @@ _TRACE_COMPONENT_RULES = MappingProxyType(
             trace_class_reason="S is an elemental trace component, not an oxide",
             activity_fragment="S",
             gas_parent_oxide="S2",
-            gas_channel_blocked_above_mole_fraction=(
-                _TRACE_GAS_CHANNEL_BLOCKING_MOLE_FRACTION
-            ),
         ),
         "Li2O": TraceComponentRule(
             2.0 * MOLAR_MASS_G_MOL["Li"] + _O_MASS, 1,
@@ -206,9 +200,6 @@ _TRACE_COMPONENT_RULES = MappingProxyType(
             trace_class="non_oxide",
             trace_class_reason="Cl is an elemental trace component, not an oxide",
             gas_parent_oxide="Cl2",
-            gas_channel_blocked_above_mole_fraction=(
-                _TRACE_GAS_CHANNEL_BLOCKING_MOLE_FRACTION
-            ),
         ),
         "F": TraceComponentRule(
             MOLAR_MASS_G_MOL["F"], 1,
@@ -216,9 +207,6 @@ _TRACE_COMPONENT_RULES = MappingProxyType(
             trace_class="non_oxide",
             trace_class_reason="F is an elemental trace component, not an oxide",
             gas_parent_oxide="F2",
-            gas_channel_blocked_above_mole_fraction=(
-                _TRACE_GAS_CHANNEL_BLOCKING_MOLE_FRACTION
-            ),
         ),
         "Yb2O3": TraceComponentRule(
             2.0 * MOLAR_MASS_G_MOL["Yb"] + 3.0 * _O_MASS, 1,

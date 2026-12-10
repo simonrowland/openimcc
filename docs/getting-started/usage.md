@@ -134,11 +134,10 @@ provisional Ca construction are documented in
 
 On the representative KREEP check, `a(P2O5)` is 8.4, 7.0, and 6.0 orders of
 magnitude below `x(P2O5)` at 1700, 2000, and 2300 K, rising with temperature.
-The profile returns every parent activity and the non-phosphorus gas channels.
-P-bearing gas channels (P, P2, P4, PO, PO2, P4O6, P4O10, and PS) stay refused
-with reason `p2o5_associates_incomplete`: only Mg and Ca phosphates are
-represented, and no held-out phosphate-capacity or volatility data have scored
-the candidate yet. The opt-in profile does not change the default trace
+The profile returns every parent activity and configured gas channels.
+P-bearing channels carry `p2o5_associates_incomplete`: only Mg and Ca
+phosphates are represented and no held-out phosphate-capacity or volatility
+data have scored the candidate yet. PS requires S2 fugacity. The opt-in profile does not change the default trace
 handling.
 
 ## Opt-in CaO–Al2O3 aluminate candidate

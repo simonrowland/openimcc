@@ -124,19 +124,16 @@ transcribed here, so that check is **awaiting data**.
 The activity screen alone does not validate P-bearing volatility. Only Mg and
 Ca phosphates are represented, and no held-out phosphate-capacity or volatility
 set has scored this candidate. The pack therefore sets
-`_p2o5_channel_status = "associates_incomplete"`: P, P2, P4, PO, PO2, P4O6,
-P4O10, and PS are omitted from default gas results with reason code
-`p2o5_associates_incomplete`. Explicit requests raise the typed
-`ImccP2O5AssociatesIncompleteError`.
+`_p2o5_channel_status = "associates_incomplete"`: configured P-bearing
+channels are returned with the notice `p2o5_associates_incomplete`. PS
+requires S2 fugacity.
 
-For the requested fixed-composition diagnostic, the following formal
-mass-action pressures use the candidate's P2O5 activity and gas standard
-states. They are not returned by the runtime profile while the gate is active.
+The following formal mass-action pressures use the candidate's P2O5 activity
+and gas standard states.
 At 2000 K, P2 alone exceeds 1 bar; at 2300 K, P and PO also exceed 1 bar and
 P2 reaches about 1.8×10⁸ bar. The fixed-composition gas contract treats
 pressures above 1 bar as complete volatilisation, so these values do not
-support a physical volatility prediction and reinforce keeping all P-bearing
-channels gated.
+support a validated physical volatility prediction.
 
 | T (K) | P (bar) | P2 (bar) | PO (bar) | PO2 (bar) |
 |---:|---:|---:|---:|---:|

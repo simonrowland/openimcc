@@ -236,11 +236,7 @@ def test_supported_trace_listing_matches_registry_and_shared_limits() -> None:
             item.gas_channel_blocked_above_mole_fraction
             == rule.gas_channel_blocked_above_mole_fraction
         )
-        if rule.gas_channel_blocked_above_mole_fraction is not None:
-            assert (
-                item.gas_channel_blocked_above_mole_fraction
-                == trace_components._TRACE_GAS_CHANNEL_BLOCKING_MOLE_FRACTION
-            )
+        assert item.gas_channel_blocked_above_mole_fraction is None
 
     with pytest.raises(FrozenInstanceError):
         supported[0].oxide = "changed"
@@ -750,26 +746,26 @@ def test_ga_nasa_conversion_overflow_is_a_typed_trace_refusal(
             labels=SimpleNamespace(notices=())
         ),
     )
-    with pytest.raises(ImccComponentOutsideDomainError) as refused:
-        evaluate_gas(
-            {},
-            1.0,
-            1.0e-8,
-            packaged_gas_pack,
-            gas_species=("Ga", "GaO"),
-            composition_wt_pct={
-                "SiO2": 50.34,
-                "Al2O3": 15.4,
-                "MgO": 10.8,
-                "CaO": 23.46,
-                "Ga2O3": 0.05,
-            },
-            allow_extrapolation=True,
-        )
-
-    assert "trace_gas_channel_refused" in str(refused.value)
-    assert "GaO1.5-liquid-KEMS-1700K" in str(refused.value)
-    assert "temperature_K" in str(refused.value)
+    result = evaluate_gas(
+        {},
+        1.0,
+        1.0e-8,
+        packaged_gas_pack,
+        gas_species=("Ga", "GaO"),
+        composition_wt_pct={
+            "SiO2": 50.34,
+            "Al2O3": 15.4,
+            "MgO": 10.8,
+            "CaO": 23.46,
+            "Ga2O3": 0.05,
+        },
+        allow_extrapolation=True,
+    )
+    assert set(result.omitted_channels) == {"Ga", "GaO"}
+    for refusal in result.omitted_channels.values():
+        assert "trace_gas_channel_refused" in str(refusal)
+        assert "GaO1.5-liquid-KEMS-1700K" in str(refusal)
+        assert "temperature_K" in str(refusal)
 
 
 @pytest.mark.parametrize(
@@ -1911,7 +1907,8 @@ def test_halogen_and_sulfur_traces_do_not_gate_alkali_channels(
     result = evaluate_gas(activities, 1800.0, 1e-8, packaged_gas_pack,
                           gas_species=channels, composition_wt_pct=composition)
     assert dict(result) == dict(baseline)
-    assert all("total alkali volatility may be underestimated" in str(result.domain_flags[name])
+    notice = "total alkali volatility may be underestimated"
+    assert all((notice in str(result.domain_flags[name])) == (oxide in {"Cl", "F"})
                for name in channels)
     if oxide in {"Cl", "F"}:
         halide = "NaCl" if oxide == "Cl" else "NaF"
@@ -1919,11 +1916,15 @@ def test_halogen_and_sulfur_traces_do_not_gate_alkali_channels(
                               gas_species=("Na", halide), composition_wt_pct=composition)
         assert result["Na"] == baseline["Na"]
         assert halide in result.omitted_channels
+        assert f"Na{oxide}/K{oxide}" in str(result.domain_flags["Na"])
+        assert f"missing {oxide}2 fugacity" in str(result.domain_flags["Na"])
+        assert "sulfide" not in str(result.domain_flags["Na"])
         supplied = evaluate_gas({**activities, oxide + "2": 1e-6}, 1800.0, 1e-8,
                                 packaged_gas_pack, gas_species=("Na", halide),
                                 composition_wt_pct=composition)
         assert supplied["Na"] == baseline["Na"]
         assert supplied[halide] > 0.0
+        assert all(notice not in str(supplied.domain_flags[name]) for name in supplied)
 
 
 def test_gas_trace_activity_flag_uses_the_same_ladder(packaged_gas_pack) -> None:
@@ -2122,6 +2123,7 @@ def test_sulfur_fragment_keeps_s2_when_so3_is_also_present(packaged_gas_pack) ->
         "FeO",
         "Mg",
         "MgO",
+        "Si", "Si2", "Si3", "SiO", "SiO2", "Si2O2",
     }
     assert "S" in result
     assert result["S"] > 0.0

@@ -35,8 +35,9 @@ fugacities, and SO3 does not supply the S2 fugacity, so those channels are
 refused unless the caller supplies the corresponding gas-standard activity.
 Elemental S uses the sulfur helper to supply a(S2)=f(S2)/p° on the JANAF
 1-bar gas standard. Na/K oxide and elemental vapours remain available at
-all accepted trace fractions; their flags warn that missing halide and sulfide
-fugacities can underestimate total alkali volatility.
+all accepted trace fractions; when Cl or F traces are present without their
+corresponding fugacity, their flags identify omitted alkali halides and warn
+that total alkali volatility may be underestimated.
 When `composition_wt_pct` includes registered traces, gas channels retain
 the conservative bounds of their major parents in their domain flags.
 Nonzero or invalid composition keys outside the melt basis and registered
