@@ -114,6 +114,7 @@ from openimcc.trace_components import (
     TraceActivityFlag,
     supported_trace_oxides,
 )
+from openimcc.uncertainty import UncertaintyRecord
 
 
 def _resolve_version() -> str:
@@ -386,6 +387,7 @@ __all__ = [
     "PackRowParticipation",
     "TraceActivityEstimate",
     "TraceActivityFlag",
+    "UncertaintyRecord",
     # --- opt-in trace-melt activity candidates ---------------------------
     "Cr3TraceActivity",
     "cr3_trace_activity",

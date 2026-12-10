@@ -673,3 +673,36 @@ Rows at 2500 K and 3000 K are omitted: their summed neutral pressures are
 7.65 bar and 2.50e6 bar, above the 1-bar ideal-gas validity ceiling. Opt-in ion
 results above that ceiling carry a domain flag; they are returned for
 inspection, but the ideal-gas charge closure is not credible there.
+
+## Uncertainty
+
+`ImccResult.uncertainty` and `ImccGasResult.uncertainty` map each activity or
+pressure to a record with `sigma_dex`, named random `terms`, separate
+`systematic` intervals, and `unquantified` sources. Shared random source names
+are combined before root-sum-square; systematic intervals stay out of
+`sigma_dex`. `sigma_dex` covers only the quantified contributions in `terms`,
+so any non-empty `unquantified` list makes it a lower bound on the true
+standard uncertainty. Systematic intervals sit outside sigma. Combine them
+conservatively with random uncertainty, for example by adding the largest
+absolute interval endpoint to `k * sigma_dex` (sum absolute bounds when there
+are multiple intervals); do not root-sum-square them with sigma. A physical
+zero has `uncertainty=None` and a corresponding entry in
+`uncertainty_reasons`; a missing gas input remains an omitted channel.
+
+When a parent activity has no attached uncertainty, such as on an
+activity-only call without `composition_wt_pct`, the gas record lists
+`parent_activity` as unquantified. Supplying a composition does not attach
+uncertainty to arbitrary caller-supplied activity values.
+
+Pass `sigma_log_fo2` in dex and `sigma_T` in kelvin to `evaluate_gas()` to
+quantify caller-input terms. `None` treats that input as exact and records it as
+unquantified. Gas K temperature sensitivity uses ΔH°/(R T² ln 10). When a melt
+composition is supplied, activity temperature sensitivity is unquantified
+because its finite-difference check would require two additional nonlinear
+melt solves per gas evaluation. Thermodynamic fit residuals are not treated as
+uncertainties. The default SiO(g) JANAF ±8.4 kJ/mol source band is retained as a
+systematic interval; a selected ATcT SiO row uses its recorded enthalpy sigma.
+
+For unmodelled melt traces, each positive major activity also carries a
+class-weighted systematic estimate. Its trace-temperature extrapolation and
+uncalibrated-class contributions are named in the record.

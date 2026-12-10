@@ -31,6 +31,7 @@ from openimcc.redox import evaluate_redox
 from openimcc.redox_pack import RedoxInputError, load_redox_pack
 from openimcc.profiles import ProfileRedoxUnavailableError, load_profile
 from openimcc.trace_envelope_calibration import (
+    ACIDIC_ENVELOPE_K,
     AMPHOTERIC_ENVELOPE_K,
     BASIC_MONOXIDE_ENVELOPE_K,
     CALIBRATION_ROWS,
@@ -376,6 +377,7 @@ _OXIDE_ATOMS = {
     "TiO2": {"Ti": 1, "O": 2},
     "Na2O": {"Na": 2, "O": 1},
     "K2O": {"K": 2, "O": 1},
+    "P2O5": {"P": 2, "O": 5},
     "MnO": {"Mn": 1, "O": 1},
     "Cr2O3": {"Cr": 2, "O": 3},
 }
@@ -1731,6 +1733,7 @@ def test_redox_sweeps_recompute_stored_class_envelopes() -> None:
                       major, shift, contribution)
         for trace_class, calibrant, melt, temperature, log_fO2, x_trace,
         major, shift, contribution in CALIBRATION_ROWS
+        if trace_class in {"basic_monoxide", "amphoteric"}
     }
     by_class: dict[str, list[tuple[float, float, str, float]]] = {
         "basic_monoxide": [],
@@ -1816,6 +1819,46 @@ def test_redox_sweeps_recompute_stored_class_envelopes() -> None:
     k_amphoteric = max(item[0] for item in by_class["amphoteric"])
     assert k_basic == pytest.approx(BASIC_MONOXIDE_ENVELOPE_K, rel=1e-12)
     assert k_amphoteric == pytest.approx(AMPHOTERIC_ENVELOPE_K, rel=1e-12)
+    acidic_row = next(row for row in CALIBRATION_ROWS if row[0] == "acidic")
+    assert acidic_row[1:4] == ("P2O5", "mare basalt", 1700.0)
+    assert acidic_row[6] == "Na2O"
+    assert acidic_row[4] - _iw_log10_fO2_bar(acidic_row[3]) == pytest.approx(-2.0)
+    acidic_nu = trace_component_rule("P2O5").nu
+    assert acidic_nu == 3.0
+    assert acidic_row[8] == pytest.approx(
+        acidic_row[7] / ((1.0 + acidic_nu) * acidic_row[5]), rel=1e-12
+    )
+    assert ACIDIC_ENVELOPE_K == pytest.approx(acidic_row[8], rel=1e-12)
+    base_moles = {
+        oxide: amount / MOLAR_MASS_G_MOL[oxide]
+        for oxide, amount in _MARE_BASALT_WT.items()
+    }
+    base_total = math.fsum(base_moles.values())
+    base_fractions = {
+        oxide: amount / base_total for oxide, amount in base_moles.items()
+    }
+    doped_fractions = {
+        oxide: amount * (1.0 - acidic_row[5])
+        for oxide, amount in base_fractions.items()
+    }
+    doped_fractions[acidic_row[1]] = acidic_row[5]
+
+    def acidic_calibrant_result(fractions: dict[str, float]):
+        return evaluate_redox(
+            _redox_inventory(fractions),
+            acidic_row[3],
+            "imposed",
+            acidic_row[4] * math.log(10.0),
+            profile="p2o5-candidate",
+        )
+
+    baseline = acidic_calibrant_result(base_fractions)
+    doped = acidic_calibrant_result(doped_fractions)
+    acidic_shift = abs(
+        math.log10(doped.parent_activity[acidic_row[6]])
+        - math.log10(baseline.parent_activity[acidic_row[6]])
+    )
+    assert acidic_shift == pytest.approx(acidic_row[7], rel=1e-7, abs=1e-10)
     assert all(math.isfinite(item[0]) for item in by_class["amphoteric"])
     assert k_amphoteric > 1.8
 

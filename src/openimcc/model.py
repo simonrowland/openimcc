@@ -87,7 +87,9 @@ from openimcc.trace_components import (
     _single_cation_oxide_counts,
     _resolve_trace_activity,
     trace_component_rule,
+    trace_activity_bias_estimate,
 )
+from openimcc.uncertainty import uncertainty_record
 
 
 DEFAULT_MELT_PACK_NAME = "imcc-sf04-d066-v4.json"
@@ -4656,6 +4658,9 @@ def evaluate(
     trace_notice: TraceComponentsOutsideMeltModelNotice | None = None
     trace_activity_flags: list[TraceActivityFlag] = []
     trace_major_flags: list[TraceMajorBiasFlag] = []
+    trace_bias_estimate_dex = 0.0
+    trace_bias_extrapolated = False
+    trace_bias_has_uncalibrated_class = False
     if trace_fractions:
         redox_trace_oxides = tuple(
             oxide
@@ -4732,6 +4737,24 @@ def evaluate(
         strict_weighted = weighted_trace
         envelope_in_temperature_domain = (
             ENVELOPE_T_RANGE_K[0] <= float(T_K) <= ENVELOPE_T_RANGE_K[1]
+        )
+        # Premise: dropping an unmodelled trace perturbs each major's log10
+        # activity by at most its class calibrant coefficient times the
+        # stoichiometrically weighted trace exposure W_c = Σ(1+ν_t)x_t.
+        # Algebra: b_est = Σ_c k_c W_c, with the supplied acidic coefficient
+        # and twice the largest calibrated k for uncalibrated trace classes.
+        # Units: W_c is dimensionless and k_c is dex per unit W_c, so b_est
+        # is a dex interval half-width. Sanity: the lunar S=0 exposures
+        # 0.000690038603/0.002866577261/0.001753973865/0.000166380512 give
+        # 0.031666 dex.
+        trace_bias_estimate_dex = trace_activity_bias_estimate(
+            unmodelled_trace_fractions
+        )
+        trace_bias_extrapolated = not envelope_in_temperature_domain
+        trace_bias_has_uncalibrated_class = any(
+            trace_component_rule(oxide).trace_class
+            not in {"basic_monoxide", "amphoteric", "acidic"}
+            for oxide in unmodelled_trace_fractions
         )
         envelope_fallback_flags: list[str] = []
         if basic_monoxide_weighted > 0.0:
@@ -5135,6 +5158,30 @@ def evaluate(
             adapter_labels,
             identity={**adapter_labels.identity, "profile": profile_name},
         )
+    activity_uncertainty = dict(result.uncertainty or {})
+    activity_uncertainty_reasons = dict(result.uncertainty_reasons)
+    if trace_bias_estimate_dex > 0.0:
+        source_id = "trace_bias_estimate"
+        if trace_bias_has_uncalibrated_class:
+            source_id = "trace_bias_estimate_uncalibrated_class"
+        if trace_bias_extrapolated:
+            source_id += "_extrapolated"
+        for oxide, uncertainty in activity_uncertainty.items():
+            if uncertainty is None:
+                continue
+            unquantified = list(uncertainty.unquantified)
+            if trace_bias_has_uncalibrated_class:
+                unquantified.append("uncalibrated_trace_class_estimate")
+            if trace_bias_extrapolated:
+                unquantified.append("trace_bias_temperature_extrapolation")
+            activity_uncertainty[oxide] = uncertainty_record(
+                uncertainty.terms,
+                systematic=(
+                    *uncertainty.systematic,
+                    (-trace_bias_estimate_dex, trace_bias_estimate_dex, source_id),
+                ),
+                unquantified=tuple(unquantified),
+            )
     data_digests = {"melt": binding_digest}
     if mno_joint_model:
         data_digests["redox"] = mno_redox_pack.canonical_digest
@@ -5162,6 +5209,8 @@ def evaluate(
         result,
         labels=adapter_labels,
         receipt=receipt,
+        uncertainty=activity_uncertainty,
+        uncertainty_reasons=activity_uncertainty_reasons,
         pack_row_participation=(
             _pack_row_participation(
                 kernel_pack,

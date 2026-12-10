@@ -8,6 +8,10 @@ from pathlib import Path
 from tools import packmanifest
 
 
+def test_current_pack_manifest_matches_packaged_data() -> None:
+    assert packmanifest.main(["--check"]) == 0
+
+
 def test_check_rejects_duplicate_bad_record_and_wrong_pack_count(
     tmp_path, monkeypatch, capsys
 ) -> None:

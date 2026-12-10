@@ -8,6 +8,8 @@
 
 - Return major activities and gas pressures above the advisory trace bias cap, retaining conservative mass-balance uncertainty flags.
 
+- Attach named dex uncertainty records to melt activities and gas pressures, including caller fO2 and temperature propagation and a separate class-weighted trace-bias interval.
+
 ### CaSiO3 Hess candidate
 
 - Added the opt-in `casio3-hess-candidate` profile and pack, based on D066 v4

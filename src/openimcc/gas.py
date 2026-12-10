@@ -88,6 +88,11 @@ from openimcc.trace_components import (
     trace_component_rule,
     trace_fractions_from_wt,
 )
+from openimcc.uncertainty import (
+    UncertaintyRecord,
+    scale_systematic_intervals,
+    uncertainty_record,
+)
 from openimcc.gas_data import (
     ELEMENT_STATUS,
     IMCC_GAS_CHANNEL_SPECIES,
@@ -98,6 +103,7 @@ from openimcc.gas_data import (
     IMCC_GAS_WORKBOOK_IN_DOMAIN_SPECIES,
     IMCC_PARENT_OXIDES,
     IMCC_SF04_WORKBOOK_GRID_K,
+    _GAS_FORMATION_ENTHALPY_BANDS_J_MOL,
     _SIDE_REACTION_OXIDES,
     _CONDENSED_PARENT_PHASE_ROWS,
     _CONDENSED_PARENT_ROWS,
@@ -642,6 +648,8 @@ class ImccGasResult(MappingABC[str, float]):
     )
     _pack_standard_notices: InitVar[tuple[PackStandardNotice, ...]] = ()
     _envelope_status: InitVar[str | None] = None
+    uncertainty: Mapping[str, UncertaintyRecord | None] = field(default_factory=dict)
+    uncertainty_reasons: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(
         self,
@@ -668,6 +676,26 @@ class ImccGasResult(MappingABC[str, float]):
             self, "liquid_reference_status",
             MappingProxyType(dict(self.liquid_reference_status)),
         )
+        uncertainty = dict(self.uncertainty)
+        reasons = dict(self.uncertainty_reasons)
+        for species, pressure in self._values.items():
+            if species not in uncertainty:
+                if pressure == 0.0:
+                    uncertainty[species] = None
+                    reasons.setdefault(
+                        species,
+                        "pressure is exactly zero; log10 uncertainty is undefined",
+                    )
+                else:
+                    uncertainty[species] = uncertainty_record(
+                        unquantified=(
+                            "thermo_data",
+                            "caller_fo2",
+                            "caller_temperature",
+                        )
+                    )
+        object.__setattr__(self, "uncertainty", MappingProxyType(uncertainty))
+        object.__setattr__(self, "uncertainty_reasons", MappingProxyType(reasons))
         if _profile_identity is not None:
             object.__setattr__(self, "_loaded_profile_identity", _profile_identity)
         if _envelope_status is not None:
@@ -724,6 +752,109 @@ class ImccGasResult(MappingABC[str, float]):
                 notices.extend(flag.major_flags)
         notices.extend(self._pack_standard_notices)
         return tuple(notices)
+
+
+def _gas_pressure_uncertainty(
+    activity_coefficients: Mapping[str, float],
+    activity_uncertainties: Mapping[str, UncertaintyRecord | None],
+    *,
+    fO2_coefficient: float,
+    log_k_coefficient: float,
+    delta_h_J_mol: float,
+    T_K: float,
+    sigma_log_fo2: float | None,
+    sigma_T: float | None,
+    activity_temperature_unquantified: bool,
+    thermo_gas_gibbs_bands_J_mol: Sequence[tuple[float, float, str]] = (),
+    thermo_gas_gibbs_sigmas_J_mol: Sequence[tuple[float, str]] = (),
+    zero_reason: str | None = None,
+) -> tuple[UncertaintyRecord | None, str | None]:
+    """Propagate named pressure terms from the reaction's first derivatives.
+
+    Premise: ``y=log10(p/p°)`` is the reaction log mass action expression.
+    Algebra: condensed-parent channels pass ``c_K=1/n_gas``,
+    ``c_a=ν/n_gas``, and ``c_O=-n_O2/n_gas``; gas-parent and mixed channels
+    pass their corresponding coefficients. For uncertainty in the gas
+    species' own Gibbs energy, ``∂y/∂G_gas=-n_gas*c_K/(R*T*ln(10))``; the
+    stoichiometric factor cancels for the usual ``c_K=1/n_gas``. The current
+    numeric thermo records are gas-row records; the runtime datapack carries
+    no numeric condensed-parent Gibbs uncertainty. Temperature uses
+    ``∂log10(K)/∂T=ΔH°/(R*T²*ln(10))``, scaled by ``c_K``.
+    Units: Gibbs uncertainties are J/mol and ``R*T`` is J/mol, yielding dex;
+    activity and fugacity terms are already in dex. Sanity: at 2000 K, a
+    1 kJ/mol uncertainty in gas Gibbs energy contributes about -0.0261 dex,
+    even when ``n_gas=2``.
+    """
+    if zero_reason is not None:
+        return None, zero_reason
+
+    terms: dict[str, float] = {}
+    intervals: dict[str, list[float]] = {}
+    unquantified = ["thermo_data"] if log_k_coefficient != 0.0 else []
+    for parent, coefficient in activity_coefficients.items():
+        if coefficient == 0.0:
+            continue
+        record = activity_uncertainties.get(parent)
+        if record is None:
+            unquantified.append("parent_activity")
+            continue
+        for source, contribution in record.terms.items():
+            terms[source] = terms.get(source, 0.0) + coefficient * contribution
+        for lo, hi, source_id in scale_systematic_intervals(
+            record.systematic, coefficient
+        ):
+            bounds = intervals.setdefault(source_id, [0.0, 0.0])
+            bounds[0] += lo
+            bounds[1] += hi
+        unquantified.extend(record.unquantified)
+
+    gas_gibbs_coefficient = -1.0 / (
+        R_J_MOL_K * T_K * math.log(10.0)
+    )
+    for sigma_gas_gibbs, source_id in thermo_gas_gibbs_sigmas_J_mol:
+        terms[source_id] = terms.get(source_id, 0.0) + (
+            gas_gibbs_coefficient * sigma_gas_gibbs
+        )
+    for lo_gas_gibbs, hi_gas_gibbs, source_id in thermo_gas_gibbs_bands_J_mol:
+        lo = gas_gibbs_coefficient * lo_gas_gibbs
+        hi = gas_gibbs_coefficient * hi_gas_gibbs
+        if gas_gibbs_coefficient < 0.0:
+            lo, hi = hi, lo
+        bounds = intervals.setdefault(source_id, [0.0, 0.0])
+        bounds[0] += lo
+        bounds[1] += hi
+
+    if fO2_coefficient != 0.0:
+        if sigma_log_fo2 is None:
+            unquantified.append("caller_fo2")
+        else:
+            terms["caller_fo2"] = abs(fO2_coefficient) * sigma_log_fo2
+    if log_k_coefficient != 0.0 or activity_temperature_unquantified:
+        if sigma_T is None:
+            unquantified.append("caller_temperature")
+        else:
+            dlogK_dT = delta_h_J_mol / (
+                R_J_MOL_K * T_K**2 * math.log(10.0)
+            )
+            if log_k_coefficient != 0.0:
+                terms["caller_temperature"] = (
+                    abs(log_k_coefficient * dlogK_dT) * sigma_T
+                )
+            if activity_temperature_unquantified:
+                unquantified.append("activity_temperature_dependence")
+
+    systematic = tuple(
+        (bounds[0], bounds[1], source_id)
+        for source_id, bounds in intervals.items()
+    )
+    return (
+        uncertainty_record(
+            terms,
+            systematic=systematic,
+            unquantified=tuple(unquantified),
+        ),
+        None,
+    )
 
 
 @dataclass(frozen=True)
@@ -1975,6 +2106,30 @@ def _janaf_gibbs(T: float, row: Mapping[str, Any] | pd.Series) -> float:
     return _thermochemistry_value(gibbs, row_name, T)
 
 
+def _janaf_enthalpy(T: float, row: Mapping[str, Any] | pd.Series) -> float:
+    """Return Shomate H°(T) for a JANAF gas row, in J/mol.
+
+    Premise: ``dG°/dT=-S°`` and ``G°=H°-T*S°``, so ``H°=G°+T*S°``.
+    Algebra: substitution of the row's Shomate H and S primitives reduces
+    ``G°+T*S°`` to ``A*t+B*t²/2+C*t³/3+D*t⁴/4-E/t+F`` kJ/mol, where
+    ``t=T/1000``. Units: multiply that primitive by 1000 to return J/mol.
+    Sanity: the packaged O2(g) row gives about 59.2 kJ/mol at 2000 K.
+    """
+    t = T / 1000.0
+    return _thermochemistry_value(
+        (
+            row["A"] * t
+            + row["B"] / 2.0 * t**2
+            + row["C"] / 3.0 * t**3
+            + row["D"] / 4.0 * t**4
+            - row["E"] / t
+            + row["F"]
+        ) * 1000.0,
+        str(row.get("species_name") or "thermochemistry row"),
+        T,
+    )
+
+
 def _lamor_gibbs(T: float, row: Mapping[str, Any] | pd.Series) -> float:
     """Return G°(T) in J/mol for a LAMOR condensate species.
 
@@ -2013,6 +2168,30 @@ def _lamor_gibbs(T: float, row: Mapping[str, Any] | pd.Series) -> float:
             f"thermochemistry for {row_name} is outside the finite range at T={T} K"
         ) from exc
     return _thermochemistry_value(gibbs, row_name, T)
+
+
+def _lamor_enthalpy(T: float, row: Mapping[str, Any] | pd.Series) -> float:
+    """Return H°(T) from the LAMOR Gibbs polynomial, in J/mol.
+
+    Premise: ``dG°/dT=-S°`` and ``H°=G°+T*S°``. Algebra: for
+    ``G°=R*ΔH°298*1000-RT*φ(T/1000)``, Gibbs-Helmholtz gives
+    ``H°=R*ΔH°298*1000+R*T²*dφ/dT``; the expression below evaluates that derivative.
+    Units: both terms are J/mol. Sanity: zero
+    polynomial coefficients and zero ``ΔH°298/R`` return 0 J/mol at any T.
+    """
+    tau = T / 1000.0
+    derivative = (
+        row["dG_B"]
+        + 2.0 * row["dG_C"] * tau
+        + 3.0 * row["dG_D"] * tau**2
+        + 4.0 * row["dG_E"] * tau**3
+    ) / 1000.0
+    return _thermochemistry_value(
+        R_J_MOL_K * row["dH298_R"] * 1000.0
+        + R_J_MOL_K * T**2 * derivative,
+        str(row.get("species_name") or "condensate"),
+        T,
+    )
 
 
 def _outside_interval_flag(
@@ -3811,6 +3990,8 @@ def evaluate_gas(
     composition_wt_pct: Mapping[str, float] | None = None,
     profile: str | Profile | None = None,
     strict_pack_standards: bool = False,
+    sigma_log_fo2: float | None = None,
+    sigma_T: float | None = None,
 ) -> ImccGasResult:
     """Compute equilibrium partial pressures for the SF04 retained gas set.
 
@@ -3890,6 +4071,12 @@ def evaluate_gas(
     strict_pack_standards:
         If True, refuse when the selected melt pack has a known liquid-standard
         mismatch or missing declaration for the active tables.
+    sigma_log_fo2:
+        Optional standard uncertainty of log10(fO2/p°), in dex. None means
+        the caller input is treated as exact and its uncertainty is unquantified.
+    sigma_T:
+        Optional standard uncertainty of temperature, in Kelvin. None means
+        the caller input is treated as exact and its uncertainty is unquantified.
 
     Returns
     -------
@@ -4056,6 +4243,24 @@ def evaluate_gas(
             f"log10 fO2); got {fO2}"
         )
 
+    def uncertainty_input(name: str, value: float | None) -> float | None:
+        if value is None:
+            return None
+        if not is_declared_real_scalar(value, allow_numeric_str=True):
+            raise ValueError(f"{name} must be a finite nonnegative real number")
+        try:
+            numeric = float(value)
+        except (OverflowError, TypeError, ValueError) as exc:
+            raise ValueError(
+                f"{name} must be a finite nonnegative real number"
+            ) from exc
+        if not math.isfinite(numeric) or numeric < 0.0:
+            raise ValueError(f"{name} must be a finite nonnegative real number")
+        return numeric
+
+    sigma_log_fo2 = uncertainty_input("sigma_log_fo2", sigma_log_fo2)
+    sigma_T = uncertainty_input("sigma_T", sigma_T)
+
     def activity_as_float(name: str, value: Any) -> float:
         if not is_declared_real_scalar(value, allow_numeric_str=True):
             raise ValueError(
@@ -4136,6 +4341,36 @@ def evaluate_gas(
         if isinstance(activities, Mapping)
         else set(parent_oxides)
     )
+    activity_uncertainties: dict[str, UncertaintyRecord | None] = {}
+
+    def summed_trace_uncertainty(
+        estimates: Sequence[TraceActivityEstimate],
+    ) -> UncertaintyRecord | None:
+        total = math.fsum(
+            item.activity for item in estimates if item.activity is not None
+        )
+        if total <= 0.0:
+            return None
+        terms: dict[str, float] = {}
+        systematic = []
+        unquantified = []
+        for item in estimates:
+            if item.activity is None or item.uncertainty is None:
+                continue
+            weight = item.activity / total
+            terms.update({
+                source: terms.get(source, 0.0) + weight * contribution
+                for source, contribution in item.uncertainty.terms.items()
+            })
+            systematic.extend(
+                scale_systematic_intervals(item.uncertainty.systematic, weight)
+            )
+            unquantified.extend(item.uncertainty.unquantified)
+        return uncertainty_record(
+            terms,
+            systematic=tuple(systematic),
+            unquantified=tuple(unquantified),
+        )
 
     envelope_status: str | None = None
     trace_fractions: Mapping[str, float] = {}
@@ -4278,6 +4513,9 @@ def evaluate_gas(
                 basis_type="wt",
                 allow_extrapolation=True,
                 allow_out_of_envelope=True,
+            )
+            activity_uncertainties.update(
+                getattr(melt_result, "uncertainty", None) or {}
             )
             envelope_status = getattr(
                 getattr(melt_result, "labels", None), "envelope_status", None
@@ -4570,6 +4808,10 @@ def evaluate_gas(
                                 "standard",
                                 triggers=("P2O5",),
                             )
+                        else:
+                            activity_uncertainties[carrier] = summed_trace_uncertainty(
+                                estimates
+                            )
                     continue
 
                 if carrier in _GAS_PHASE_PARENT_ROWS:
@@ -4586,6 +4828,9 @@ def evaluate_gas(
                         if carrier in allowed_trace_parents:
                             act[carrier] = math.fsum(
                                 item.activity for item in gas_ready_estimates
+                            )
+                            activity_uncertainties[carrier] = summed_trace_uncertainty(
+                                gas_ready_estimates
                             )
                         continue
                     triggers = tuple(item.oxide for item in estimates)
@@ -4622,6 +4867,9 @@ def evaluate_gas(
                 if carrier in allowed_trace_parents:
                     act[carrier] = math.fsum(
                         item.activity for item in estimates
+                    )
+                    activity_uncertainties[carrier] = summed_trace_uncertainty(
+                        estimates
                     )
 
     missing_activity_parents = {
@@ -4778,17 +5026,25 @@ def evaluate_gas(
     )
     O2_row = None
     G_O2 = 0.0
+    H_O2 = 0.0
     if needs_O2_row:
         O2_row = _nearest_interval_row(
             datapack.gas_df, "O2(g)", T, allow_extrapolation=allow_extrapolation
         )
         G_O2 = _janaf_gibbs(T, O2_row)
+        H_O2 = _janaf_enthalpy(T, O2_row)
 
     result: dict[str, float] = {}
     domain_flags: dict[str, str | None] = {}
     provenance_class: dict[str, str] = {}
+    uncertainties: dict[str, UncertaintyRecord | None] = {}
+    uncertainty_reasons: dict[str, str] = {}
     liquid_statuses: dict[str, CertificationStatus] = {}
     for gas_name, (oxide, n_gas, n_O2) in reactions:
+        activity_coefficients: dict[str, float] = {}
+        fO2_coefficient = 0.0
+        log_k_coefficient = 0.0
+        delta_h_J_mol = 0.0
         flags: list[str] = []
         if (
             oxide == "P2O5" and selected_profile is not None
@@ -4806,6 +5062,20 @@ def evaluate_gas(
             # O2 is the caller-pinned fO2 value, so this channel evaluates no
             # Gibbs row and must never inherit the O2(g) row's domain flag.
             result[gas_name] = p_O2
+            uncertainty, reason = _gas_pressure_uncertainty(
+                {},
+                activity_uncertainties,
+                fO2_coefficient=1.0,
+                log_k_coefficient=0.0,
+                delta_h_J_mol=0.0,
+                T_K=T,
+                sigma_log_fo2=sigma_log_fo2,
+                sigma_T=sigma_T,
+                activity_temperature_unquantified=False,
+            )
+            uncertainties[gas_name] = uncertainty
+            if reason is not None:
+                uncertainty_reasons[gas_name] = reason
             domain_flags[gas_name] = None
             provenance_class[gas_name] = _result_provenance_authority(
                 gas_name, ()
@@ -4817,6 +5087,28 @@ def evaluate_gas(
             datapack.gas_df, gas_species, T, allow_extrapolation=allow_extrapolation
         )
         G_gas = _janaf_gibbs(T, gas_row)
+        H_gas = _janaf_enthalpy(T, gas_row)
+        thermo_gas_gibbs_bands: tuple[tuple[float, float, str], ...] = ()
+        thermo_gas_gibbs_sigmas: tuple[tuple[float, str], ...] = ()
+        formation_enthalpy_band = _GAS_FORMATION_ENTHALPY_BANDS_J_MOL.get(
+            gas_name
+        )
+        source_table_id = _source_table_identifier(str(gas_row["Ref"]))
+        if (
+            formation_enthalpy_band is not None
+            and source_table_id == "O-012"
+        ):
+            half_width, source_id = formation_enthalpy_band
+            thermo_gas_gibbs_bands = ((-half_width, half_width, source_id),)
+        else:
+            formation_record = _gas_formation_enthalpy_298_rows().get(
+                source_table_id
+            )
+            if formation_record is not None and "uncertainty_kJ_mol" in formation_record:
+                thermo_gas_gibbs_sigmas = ((
+                    float(formation_record["uncertainty_kJ_mol"]) * 1000.0,
+                    source_table_id,
+                ),)
         flag = _outside_interval_flag(gas_species, T, gas_row)
         if flag is not None:
             flags.append(flag)
@@ -4849,6 +5141,7 @@ def evaluate_gas(
             flags.extend(continuation_flags)
 
         oxide_row = None
+        H_oxide = 0.0
         if oxide:
             gas_parent_row = _GAS_PHASE_PARENT_ROWS.get(oxide)
             if gas_parent_row:
@@ -4862,6 +5155,7 @@ def evaluate_gas(
                         allow_extrapolation=allow_extrapolation,
                     )
                 G_oxide = _janaf_gibbs(T, parent_row)
+                H_oxide = _janaf_enthalpy(T, parent_row)
                 pressure_rows.append(("gas", parent_row))
                 flag = (
                     None
@@ -4877,6 +5171,7 @@ def evaluate_gas(
                     allow_extrapolation=allow_extrapolation,
                 )
                 G_oxide = _lamor_gibbs(T, oxide_row)
+                H_oxide = _lamor_enthalpy(T, oxide_row)
                 pressure_rows.append(("oxide", oxide_row))
                 flag = _outside_interval_flag(oxide_name, T, oxide_row)
             a_oxide = act[oxide]
@@ -4924,11 +5219,22 @@ def evaluate_gas(
                 allow_extrapolation=allow_extrapolation,
             )
             G_side = _janaf_gibbs(T, side_row)
+            H_side = _janaf_enthalpy(T, side_row)
             pressure_rows.append(("gas", side_row))
             flag = _outside_interval_flag(side_row_name, T, side_row)
             if flag is not None:
                 flags.append(flag)
             dG = G_gas - n_gas * G_oxide - 0.5 * G_side
+            delta_h_J_mol = H_gas - n_gas * H_oxide - 0.5 * H_side
+            activity_coefficients = {
+                parent: coefficient
+                for parent, coefficient in (
+                    (oxide, n_gas),
+                    (hydrogen_halide_parent, 0.5),
+                )
+                if parent and coefficient != 0.0
+            }
+            log_k_coefficient = 1.0
             Kp = _finite_equilibrium_exp(-dG / (R_J_MOL_K * T))
             p_gas = Kp * a_oxide**n_gas * act[hydrogen_halide_parent]**0.5
         else:
@@ -4947,6 +5253,7 @@ def evaluate_gas(
                 allow_extrapolation=allow_extrapolation,
             )
             G_side_oxide = _lamor_gibbs(T, side_row)
+            H_side_oxide = _lamor_enthalpy(T, side_row)
             pressure_rows.append(("oxide", side_row))
             if side_n_O2 != 0.0 and O2_row is not None and (
                 n_O2 != 0.0 or gas_name in _HALIDE_REACTIONS
@@ -4983,6 +5290,20 @@ def evaluate_gas(
                 G_O2 if n_O2 != 0.0 or gas_name in _HALIDE_REACTIONS else 0.0
             )
             dG = G_gas + side_n_O2 * side_G_O2 - n_oxide * G_side_oxide - n_gas * G_oxide
+            delta_h_J_mol = (
+                H_gas + side_n_O2 * H_O2
+                - n_oxide * H_side_oxide - n_gas * H_oxide
+            )
+            activity_coefficients = {
+                parent: coefficient
+                for parent, coefficient in (
+                    (side_oxide, n_oxide),
+                    (oxide, n_gas),
+                )
+                if parent and coefficient != 0.0
+            }
+            fO2_coefficient = -side_n_O2
+            log_k_coefficient = 1.0
             Kp = _finite_equilibrium_exp(-dG / (R_J_MOL_K * T))
             log_pressure = (
                 _log_mass_action_power(float(Kp), 1.0)
@@ -5010,6 +5331,7 @@ def evaluate_gas(
                 allow_extrapolation=allow_extrapolation,
             )
             G_side = _janaf_gibbs(T, side_row)
+            H_side = _janaf_enthalpy(T, side_row)
             pressure_rows.append(("gas", side_row))
             if n_O2 != 0.0 and O2_row is not None:
                 pressure_rows.append(("gas", O2_row))
@@ -5019,6 +5341,19 @@ def evaluate_gas(
             # P2O5(l) + S2(g) = 2 PS(g) + 5/2 O2(g). The tuple coefficients
             # are per mole of P2O5; solve mass action for the two PS products.
             dG = n_gas * G_gas + n_O2 * G_O2 - G_oxide - n_side * G_side
+            delta_h_J_mol = (
+                n_gas * H_gas + n_O2 * H_O2 - H_oxide - n_side * H_side
+            )
+            activity_coefficients = {
+                parent: coefficient
+                for parent, coefficient in (
+                    (oxide, 1.0 / n_gas),
+                    (side_parent, n_side / n_gas),
+                )
+                if parent and coefficient != 0.0
+            }
+            fO2_coefficient = -n_O2 / n_gas
+            log_k_coefficient = 1.0 / n_gas
             Kp = _finite_equilibrium_exp(-dG / (R_J_MOL_K * T))
             log_pressure = (
                 _log_mass_action_power(float(Kp), 1.0)
@@ -5043,6 +5378,10 @@ def evaluate_gas(
             if n_O2 != 0.0 and O2_row is not None:
                 pressure_rows.append(("gas", O2_row))
             dG = G_gas - n_gas * G_oxide - n_O2 * G_O2
+            delta_h_J_mol = H_gas - n_gas * H_oxide - n_O2 * H_O2
+            activity_coefficients = {oxide: n_gas}
+            fO2_coefficient = n_O2
+            log_k_coefficient = 1.0
             Kp = _finite_equilibrium_exp(-dG / (R_J_MOL_K * T))
             log_pressure = (
                 _log_mass_action_power(float(Kp), 1.0)
@@ -5060,6 +5399,10 @@ def evaluate_gas(
             if n_O2 != 0.0 and O2_row is not None:
                 pressure_rows.append(("gas", O2_row))
             dG = n_gas * G_gas + n_O2 * G_O2 - G_oxide
+            delta_h_J_mol = n_gas * H_gas + n_O2 * H_O2 - H_oxide
+            activity_coefficients = {oxide: 1.0 / n_gas} if oxide else {}
+            fO2_coefficient = -n_O2 / n_gas
+            log_k_coefficient = 1.0 / n_gas
             Kp = _finite_equilibrium_exp(-dG / (R_J_MOL_K * T))
             log_pressure = (
                 _log_mass_action_power(float(Kp), 1.0)
@@ -5072,6 +5415,39 @@ def evaluate_gas(
                 gas_name,
             )
         result[gas_name] = float(p_gas)
+        zero_parent = next(
+            (
+                parent
+                for parent, coefficient in activity_coefficients.items()
+                if coefficient > 0.0 and act.get(parent) == 0.0
+            ),
+            None,
+        )
+        zero_reason = (
+            f"pressure is zero because parent activity {zero_parent} is zero"
+            if zero_parent is not None
+            else None
+        )
+        uncertainty, reason = _gas_pressure_uncertainty(
+            activity_coefficients,
+            activity_uncertainties,
+            fO2_coefficient=fO2_coefficient,
+            log_k_coefficient=log_k_coefficient,
+            delta_h_J_mol=delta_h_J_mol,
+            T_K=T,
+            sigma_log_fo2=sigma_log_fo2,
+            sigma_T=sigma_T,
+            activity_temperature_unquantified=(
+                composition_wt_pct is not None
+                and bool(activity_coefficients)
+            ),
+            thermo_gas_gibbs_bands_J_mol=thermo_gas_gibbs_bands,
+            thermo_gas_gibbs_sigmas_J_mol=thermo_gas_gibbs_sigmas,
+            zero_reason=zero_reason,
+        )
+        uncertainties[gas_name] = uncertainty
+        if reason is not None:
+            uncertainty_reasons[gas_name] = reason
         elements = channel_elements(gas_name) - {"O"}
         channel_estimates = tuple(
             estimate
@@ -5147,6 +5523,31 @@ def evaluate_gas(
             T,
             allow_extrapolation,
         )
+        for species, pressure in result.items():
+            if species in uncertainties:
+                continue
+            if pressure == 0.0:
+                uncertainties[species] = None
+                uncertainty_reasons[species] = (
+                    "pressure is exactly zero; log10 uncertainty is undefined"
+                )
+                continue
+            unquantified = [
+                "thermo_data",
+                "ion_equilibrium_closure",
+                "ion_activity_propagation",
+            ]
+            if sigma_log_fo2 is None:
+                unquantified.append("caller_fo2")
+            else:
+                unquantified.append("ion_fO2_dependence")
+            if sigma_T is None:
+                unquantified.append("caller_temperature")
+            else:
+                unquantified.append("ion_temperature_dependence")
+            uncertainties[species] = uncertainty_record(
+                unquantified=tuple(unquantified)
+            )
         closure_neutral_pressure = sum(
             value
             for name, value in result.items()
@@ -5196,6 +5597,14 @@ def evaluate_gas(
             provenance_class = {
                 name: value for name, value in provenance_class.items() if name in keep
             }
+            uncertainties = {
+                name: value for name, value in uncertainties.items() if name in keep
+            }
+            uncertainty_reasons = {
+                name: value
+                for name, value in uncertainty_reasons.items()
+                if name in keep
+            }
 
         if closure_neutral_pressure > 1.0:
             closure_notice = (
@@ -5228,6 +5637,18 @@ def evaluate_gas(
             domain_flags[species] = "; ".join(filter(None, (domain_flags.get(species), flag)))
 
     identity = _gas_result_identity(datapack, profile_name)
+    receipt_options = {
+        "parent_oxides": requested_parent_oxides,
+        "allow_extrapolation": allow_extrapolation,
+        "gas_species": gas_species,
+        "include_ions": include_ions,
+        "composition_wt_pct": composition_wt_pct,
+        "strict_pack_standards": strict_pack_standards,
+    }
+    if sigma_log_fo2 is not None:
+        receipt_options["sigma_log_fo2"] = sigma_log_fo2
+    if sigma_T is not None:
+        receipt_options["sigma_T"] = sigma_T
     gas_result = ImccGasResult(
         result,
         unit="bar",
@@ -5235,6 +5656,8 @@ def evaluate_gas(
         provenance_class=provenance_class,
         omitted_channels=omitted_channels,
         liquid_reference_status=liquid_statuses,
+        uncertainty=uncertainties,
+        uncertainty_reasons=uncertainty_reasons,
         _profile_identity=identity,
         _pack_standard_notices=pack_standard_notices,
         _envelope_status=envelope_status,
@@ -5248,12 +5671,7 @@ def evaluate_gas(
                     "fO2": fO2,
                     "profile": profile_name,
                     "options": {
-                        "parent_oxides": requested_parent_oxides,
-                        "allow_extrapolation": allow_extrapolation,
-                        "gas_species": gas_species,
-                        "include_ions": include_ions,
-                        "composition_wt_pct": composition_wt_pct,
-                        "strict_pack_standards": strict_pack_standards,
+                        **receipt_options,
                     },
                 },
                 data_digests=(

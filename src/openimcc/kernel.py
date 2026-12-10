@@ -29,6 +29,7 @@ from scipy.optimize import least_squares, minimize
 from openimcc._constants import R_J_MOL_K as _R_J_MOL_K
 from openimcc.receipt import CalculationReceipt
 from openimcc.scalar_boundary import is_declared_real_scalar
+from openimcc.uncertainty import UncertaintyRecord, uncertainty_record
 
 if TYPE_CHECKING:
     from openimcc.trace_components import TraceActivityEstimate
@@ -1029,6 +1030,36 @@ class ImccResult:
         default=None, compare=False, hash=False
     )
     pack_row_participation: tuple[PackRowParticipation, ...] = ()
+    uncertainty: Mapping[str, UncertaintyRecord | None] | None = field(
+        default=None, compare=False, hash=False
+    )
+    uncertainty_reasons: Mapping[str, str] = field(
+        default_factory=dict, compare=False, hash=False
+    )
+
+    def __post_init__(self) -> None:
+        uncertainty = self.uncertainty
+        reasons = dict(self.uncertainty_reasons)
+        if uncertainty is None:
+            unquantified = ["pack_fit"]
+            if self.extrapolated:
+                unquantified.append("temperature_extrapolation")
+            uncertainty = {}
+            for name, activity in zip(
+                self.parent_oxides, self.parent_activity, strict=True
+            ):
+                if float(activity) == 0.0:
+                    uncertainty[name] = None
+                    reasons.setdefault(
+                        name,
+                        "activity is exactly zero; log10 uncertainty is undefined",
+                    )
+                else:
+                    uncertainty[name] = uncertainty_record(
+                        unquantified=tuple(unquantified)
+                    )
+        object.__setattr__(self, "uncertainty", MappingProxyType(dict(uncertainty)))
+        object.__setattr__(self, "uncertainty_reasons", MappingProxyType(reasons))
 
     def _parent_index(self, name: str) -> int:
         try:

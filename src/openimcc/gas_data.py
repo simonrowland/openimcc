@@ -805,6 +805,13 @@ _GAS_PROVENANCE_AUTHORITY = {
     for species in (*IMCC_GAS_CHANNEL_SPECIES, "Mn", "Ni", "Co")
     if species not in {"NiO", "CoO"}
 }
+
+# Source uncertainty bands from the packaged thermochemistry provenance. The
+# SiO band is printed as ±8.4 kJ/mol and is not a 1σ value, so consumers keep
+# it as a systematic interval rather than a random standard deviation.
+_GAS_FORMATION_ENTHALPY_BANDS_J_MOL = {
+    "SiO": (8400.0, "janaf_o012_sio_formation_enthalpy"),
+}
 _GAS_PROVENANCE_AUTHORITY.update(
     {"Si2O2": "published_fitted", "AlSiO": "published_fitted"}
 )

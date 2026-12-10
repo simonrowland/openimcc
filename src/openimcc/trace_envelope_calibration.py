@@ -1,16 +1,17 @@
-"""Measured redox-sweep rows supporting class-scoped trace envelopes.
+"""Stored calibrant rows supporting class-scoped trace envelopes.
 
 Columns are (class, calibrant, melt, temperature K, log10(fO2/bar), trace
 mole fraction, major oxide, absolute log10 activity shift in dex, and k
-contribution in dex per weighted trace mole fraction). The oxygen grid is
-ΔIW = -6, -4, -2, 0, +2, +4 at each temperature, converted to absolute
-log10(fO2/bar) with the 1-bar IW expression. Each doped result uses its
-modelled calibrant associates and is compared with the same base melt with
-that oxide dropped and the base renormalised. For both calibrants nu=1, so
-each contribution is shift / (2*x), in dex per unit mole fraction;
-multiplying k by 2*x returns dex. The table stores the winning row from the
-complete sweep for each class; the recompute test checks every grid point and
-verifies those maxima.
+contribution in dex per weighted trace mole fraction). The MnO and Cr2O3
+calibrants use the oxygen grid ΔIW = -6, -4, -2, 0, +2, +4 at each
+temperature, converted to absolute log10(fO2/bar) with the 1-bar IW
+expression. Each doped result uses its modelled calibrant associates and is
+compared with the same base melt with that oxide dropped and the base
+renormalised. For these two calibrants nu=1, so each contribution is shift /
+(2*x), in dex per unit mole fraction. The acidic P2O5 row records the named
+candidate-profile sweep point with nu=3, so its contribution is shift / (4*x).
+The recompute test verifies the redox-grid maxima and the stored P2O5
+coefficient.
 """
 
 ENVELOPE_T_RANGE_K = (1400.0, 2200.0)
@@ -56,6 +57,14 @@ CALIBRATION_ROWS = (
         -16.869285714285713, 0.001, "Na2O", 0.006881167646781705,
         3.4405838233908526,
     ),
+    # Acidic P2O5 candidate-profile sweep: Mg3(PO4)2 uses JANAF and
+    # Ca3(PO4)2 uses Robie & Hemingway. This mare-basalt point is at 1700 K,
+    # ΔIW=-2, for the Na2O row; x=0.001 and nu=3 give the stored exposure.
+    (
+        "acidic", "P2O5", "mare basalt", 1700.0,
+        _iw_log10_fO2_bar(1700.0) - 2.0, 0.001, "Na2O", 0.0348852231308161,
+        0.0348852231308161 / (4.0 * 0.001),
+    ),
 )
 
 BASIC_MONOXIDE_ENVELOPE_K = max(
@@ -63,4 +72,7 @@ BASIC_MONOXIDE_ENVELOPE_K = max(
 )
 AMPHOTERIC_ENVELOPE_K = max(
     row[8] for row in CALIBRATION_ROWS if row[0] == "amphoteric"
+)
+ACIDIC_ENVELOPE_K = max(
+    row[8] for row in CALIBRATION_ROWS if row[0] == "acidic"
 )

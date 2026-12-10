@@ -15,6 +15,9 @@ from openimcc.gas_data import IMCC_PARENT_OXIDES
 from openimcc.kernel import ImccCompositionIncompleteError, ImccRefusal
 from openimcc.scalar_boundary import is_declared_real_scalar
 from openimcc.trace_envelope_calibration import (
+    ACIDIC_ENVELOPE_K,
+    AMPHOTERIC_ENVELOPE_K,
+    BASIC_MONOXIDE_ENVELOPE_K,
     CR_CALIBRATED_ENVELOPE_ID,
     ENVELOPE_DELTA_IW_GRID,
     ENVELOPE_LOG10_FO2_RANGE_BAR,
@@ -22,6 +25,7 @@ from openimcc.trace_envelope_calibration import (
     MN_CALIBRATED_ENVELOPE_ID,
     _iw_log10_fO2_bar,
 )
+from openimcc.uncertainty import UncertaintyRecord, uncertainty_record
 
 
 _SOSSI_FEGLY_2018 = (
@@ -33,6 +37,31 @@ _SOSSI_FEGLY_2018 = (
 _TRACE_COMPONENT_MAX_MOLE_FRACTION = 0.01
 _TRACE_COMPONENT_MAX_TOTAL_MOLE_FRACTION = 0.02
 _SINGLE_CATION_OXIDE = re.compile(r"([A-Z][a-z]?)(\d*)O(\d*)")
+_TRACE_ACTIVITY_BIAS_K = {
+    "basic_monoxide": BASIC_MONOXIDE_ENVELOPE_K,
+    "amphoteric": AMPHOTERIC_ENVELOPE_K,
+    "acidic": ACIDIC_ENVELOPE_K,
+}
+_UNCALIBRATED_TRACE_BIAS_K = 2.0 * max(_TRACE_ACTIVITY_BIAS_K.values())
+
+
+def trace_activity_bias_estimate(
+    unmodelled_trace_fractions: Mapping[str, float],
+) -> float:
+    """Estimate a class-weighted dex interval from unmodelled trace exposure."""
+    weighted_by_class = {name: 0.0 for name in _TRACE_ACTIVITY_BIAS_K}
+    uncalibrated_weighted = 0.0
+    for oxide, x_trace in unmodelled_trace_fractions.items():
+        rule = _TRACE_COMPONENT_RULES[oxide]
+        weighted = (1.0 + rule.nu) * float(x_trace)
+        if rule.trace_class in weighted_by_class:
+            weighted_by_class[rule.trace_class] += weighted
+        else:
+            uncalibrated_weighted += weighted
+    return math.fsum(
+        _TRACE_ACTIVITY_BIAS_K[trace_class] * weighted
+        for trace_class, weighted in weighted_by_class.items()
+    ) + _UNCALIBRATED_TRACE_BIAS_K * uncalibrated_weighted
 
 
 def _single_cation_oxide_counts(component: str) -> tuple[int, int] | None:
@@ -394,6 +423,35 @@ class TraceActivityEstimate:
     limitations: tuple[str, ...] = ()
     dependency_axes: tuple[str, ...] = ()
     source_row_id: str | None = None
+    uncertainty: UncertaintyRecord | None = None
+    uncertainty_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.uncertainty is not None:
+            return
+        if self.activity is None or self.activity == 0.0:
+            object.__setattr__(self, "uncertainty", None)
+            object.__setattr__(
+                self,
+                "uncertainty_reason",
+                self.uncertainty_reason
+                or (
+                    "activity is exactly zero; log10 uncertainty is undefined"
+                    if self.activity == 0.0
+                    else "trace activity is unavailable"
+                ),
+            )
+            return
+        unquantified = ["trace_activity_model"]
+        if self.gamma is not None or "gamma" in self.code:
+            unquantified.append("gamma_evidence")
+        if self.violated_axes or "out_of_domain" in self.code:
+            unquantified.append("trace_activity_extrapolation")
+        object.__setattr__(
+            self,
+            "uncertainty",
+            uncertainty_record(unquantified=tuple(unquantified)),
+        )
 
 
 class TraceActivityFlag(str):
