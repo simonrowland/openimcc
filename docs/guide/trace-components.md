@@ -32,6 +32,12 @@ estimate, not a bound. The current `γ·x` table uses γ(MnO) = 1.9 and
 γ(CrO1.5) = 31.1 as guides from Sossi and Fegley (2018, Table 2,
 pp. 409–410, [doi:10.2138/rmg.2018.84.11](https://doi.org/10.2138/rmg.2018.84.11)).
 The shared registration table is in `openimcc.trace_components`.
+Finite review-γ laws continue outside their declared temperature,
+composition, and oxygen-fugacity evidence windows; their trace estimates carry
+the violated axes and an unquantified extrapolation record. The CrO1.5
+`γ·x` fallback also continues outside its 0.0008–0.0069 source range with an
+extrapolation flag. Missing sources or standards and nonfinite conversions
+still leave that trace estimate unavailable.
 `melt.trace_activities()` returns a read-only mapping from trace oxide to its
 existing `TraceActivityEstimate`. Refused estimates remain in the mapping with
 `activity=None` and their refusal `code`.

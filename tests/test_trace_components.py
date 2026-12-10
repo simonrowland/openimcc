@@ -2323,7 +2323,7 @@ def test_chromium_redox_refusal_fallback_converts_basis(
     assert "JANAF Cr-015" in (estimate.reference or "")
 
 
-def test_chromium_redox_refusal_fallback_refuses_above_dilute_limit(
+def test_chromium_redox_refusal_fallback_flags_above_source_range(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def refuse_associates(*args, **kwargs):
@@ -2344,11 +2344,15 @@ def test_chromium_redox_refusal_fallback_refuses_above_dilute_limit(
         if isinstance(flag, TraceActivityFlag) and flag.oxide == "Cr2O3"
     )
 
-    assert estimate.activity is None
-    assert estimate.code == "trace_refused_dilute_gamma_limit"
+    assert estimate.activity is not None
+    assert estimate.code == "published_gamma_x_assumption"
     assert estimate.x_source is not None and estimate.x_source > 0.01
+    assert "x_CrO1.5_outside_source_range" in estimate.violated_axes
+    assert estimate.uncertainty is not None
+    assert "trace_activity_extrapolation" in estimate.uncertainty.unquantified
+    assert result.activity("Cr2O3") == pytest.approx(estimate.activity)
     assert isinstance(notice, TraceActivityFlag)
-    assert "x(CrO1.5) <= 0.01" in notice
+    assert "x_CrO1.5_outside_source_range" in notice
     assert "source range is 0.0008-0.0069" in notice
 
 

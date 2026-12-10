@@ -12,6 +12,8 @@
 
 - Evaluate finite registered trace loads above the dilute calibration cutoffs and flag the extrapolated class envelope while retaining exposure-scaled major-activity intervals.
 
+- Continue finite trace review-γ and CrO1.5 fallback laws outside their evidence windows, with violation flags and unquantified trace-activity uncertainty.
+
 ### CaSiO3 Hess candidate
 
 - Added the opt-in `casio3-hess-candidate` profile and pack, based on D066 v4

@@ -253,7 +253,7 @@ def _evaluate_review_gamma_activity(
         )
         source_x = source_units * parent_moles / source_basis_total
 
-    gamma, gamma_range, ln_gamma = _gamma_for_row(
+    gamma, gamma_range, ln_gamma, gamma_law_violations = _gamma_for_row(
         row, temperature, amounts
     )
     conversion = row.get("fusion_conversion")
@@ -416,8 +416,11 @@ def _evaluate_review_gamma_activity(
     activity = _checked_positive_finite(activity, row_id, "activity")
     _check_activity_range(activity_range, row_id)
 
-    violated: list[str] = []
-    distances: list[str] = []
+    violated: list[str] = [axis for axis, _detail in gamma_law_violations]
+    distances: list[str] = [
+        f"gamma-law input outside source range: {detail}"
+        for _axis, detail in gamma_law_violations
+    ]
     t_low, t_high = map(float, row["temperature_window_K"])
     t_distance = max(t_low - temperature, 0.0, temperature - t_high)
     if t_distance > 0.0:
@@ -795,9 +798,10 @@ def _check_composition_law_input_ranges(
     law: Mapping[str, object],
     input_basis: str,
     input_values: Mapping[str, float],
-) -> None:
+) -> tuple[tuple[str, str], ...]:
     row_id = str(row["row"])
     windows = row.get("composition_windows_wt_pct", {})
+    violations: list[tuple[str, str]] = []
     for axis in _composition_law_input_axes(law):
         value = input_values.get(axis)
         if value is None:
@@ -888,21 +892,21 @@ def _check_composition_law_input_ranges(
                 f"the declared source windows produce an invalid range for {axis}",
             )
         if value < low or value > high:
-            violated_axis = f"gamma_law_input_{axis}_outside_source_range"
-            raise ReviewGammaActivityRefusal(
-                row_id,
-                (violated_axis,),
+            violations.append((
+                f"gamma_law_input_{axis}_outside_source_range",
                 f"{axis}={value:.12g} is outside the source-window range "
                 f"[{low:.12g}, {high:.12g}]",
-                code="review_gamma_out_of_domain",
-            )
+            ))
+    return tuple(violations)
 
 
 def _gamma_for_row(
     row: Mapping[str, object],
     temperature: float,
     amounts: Mapping[str, float],
-) -> tuple[float, tuple[float, float], float]:
+) -> tuple[
+    float, tuple[float, float], float, tuple[tuple[str, str], ...]
+]:
     row_id = str(row["row"])
     law = row["gamma_law"]
     if law["kind"] == "range":
@@ -937,7 +941,7 @@ def _gamma_for_row(
         _checked_positive_finite(point, row_id, "gamma")
         gamma_range = (low, high)
         _check_gamma_range(gamma_range, row_id)
-        return point, gamma_range, math.log(point)
+        return point, gamma_range, math.log(point), ()
     if law["kind"] == "log10_linear":
         try:
             log10_gamma = float(law["A_K"]) / temperature + float(law["B"])
@@ -947,7 +951,7 @@ def _gamma_for_row(
             ) from exc
         _checked_finite(log10_gamma, row_id, "log10_gamma")
         gamma = _checked_pow10(log10_gamma, row_id, "gamma")
-        return gamma, (gamma, gamma), math.log(gamma)
+        return gamma, (gamma, gamma), math.log(gamma), ()
     if law["kind"] == "composition_terms":
         input_basis = str(law["input_basis"])
         if input_basis == "oxide_mole_fraction":
@@ -1011,7 +1015,7 @@ def _gamma_for_row(
         else:
             raise ValueError(f"unknown composition_terms basis {input_basis!r}")
 
-        _check_composition_law_input_ranges(
+        law_input_violations = _check_composition_law_input_ranges(
             row, law, input_basis, law_input_values
         )
 
@@ -1033,7 +1037,7 @@ def _gamma_for_row(
             gamma * _checked_exp(ln_gamma_rms, row_id, "gamma_range"),
         )
         _check_gamma_range(gamma_range, row_id)
-        return gamma, gamma_range, ln_gamma
+        return gamma, gamma_range, ln_gamma, law_input_violations
     raise ValueError(f"unknown gamma law {law['kind']!r}")
 
 

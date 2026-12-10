@@ -1198,34 +1198,27 @@ def _resolve_trace_activity(
             # to pure liquid and quote eskolaite against liquid Cr2O3. This
             # matches the gas layer's JANAF Cr-015 Cr2O3(l) standard, so
             # a(Cr2O3) = a(CrO1.5)^2 = (gamma*x_CrO1.5)^2 without conversion.
-            # Their source range is x(CrO1.5)=0.0008-0.0069; refuse outside
-            # the shared public trace limit below. Gamma and both mole
-            # fractions are dimensionless, as is activity; as x tends to
-            # zero, activity tends to zero quadratically.
-            if x_cro15 > _TRACE_COMPONENT_MAX_MOLE_FRACTION * (1.0 + 1.0e-12):
-                return (
-                    TraceActivityEstimate(
-                        oxide,
-                        None,
-                        x,
-                        "trace_refused_dilute_gamma_limit",
-                        rule.gamma,
-                        rule.gamma_reference,
-                        x_source=x_cro15,
-                        violated_axes=("x_CrO1.5",),
-                        limitations=(
-                            "CrO1.5 dilute gamma fallback requires "
-                            f"x(CrO1.5) <= {_TRACE_COMPONENT_MAX_MOLE_FRACTION:g}; "
-                            "source range is 0.0008-0.0069",
-                        ),
-                    ),
-                    None,
-                    None,
-                )
+            # Their source range is x(CrO1.5)=0.0008-0.0069. Continue the
+            # finite gamma*x law outside that evidence range and mark the
+            # extrapolation; Gamma and both mole fractions are dimensionless,
+            # as is activity, and the parent activity tends to zero
+            # quadratically as x tends to zero.
+            outside_source_range = not 0.0008 <= x_cro15 <= 0.0069
             activity = (rule.gamma * x_cro15) ** 2
             reference = (
                 f"{rule.gamma_reference}; liquid CrO1.5 reference state "
                 "matches the gas layer's JANAF Cr-015 Cr2O3(l) standard"
+            )
+            violated_axes = (
+                ("x_CrO1.5_outside_source_range",)
+                if outside_source_range else ()
+            )
+            limitations = (
+                (
+                    "CrO1.5 dilute gamma source range is 0.0008-0.0069; "
+                    "the finite gamma*x law is continued outside that range",
+                )
+                if outside_source_range else ()
             )
             return (
                 TraceActivityEstimate(
@@ -1236,6 +1229,8 @@ def _resolve_trace_activity(
                     rule.gamma,
                     reference,
                     x_source=x_cro15,
+                    violated_axes=violated_axes,
+                    limitations=limitations,
                 ),
                 None,
                 None,

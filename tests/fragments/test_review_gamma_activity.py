@@ -1765,7 +1765,7 @@ def test_readme_basalt_ce_and_sno_are_served_with_source_notices() -> None:
     assert "melt_family_extrapolated" in sn_result.notice.violated_axes
 
 
-def test_ce_gamma_law_refuses_ratio_outside_declared_source_window() -> None:
+def test_ce_gamma_law_flags_ratio_outside_declared_source_window() -> None:
     row = load_activity_fragment("Ce")["rows"][0]
     windows = row["composition_windows_wt_pct"]
     ca_high = float(windows["CaO"]["range"][1])
@@ -1785,15 +1785,43 @@ def test_ce_gamma_law_refuses_ratio_outside_declared_source_window() -> None:
     ) / (composition["SiO2"] * MOLAR_MASS_G_MOL["SiO2"])
     assert ratio > ratio_high
 
-    with pytest.raises(review_gamma_activity.ReviewGammaActivityRefusal) as refusal:
-        evaluate_review_gamma_activity(
-            "Ce", composition, 1873.0, parent_oxide="Ce2O3"
-        )
-
-    assert refusal.value.row_id == "Ce2O3-Chen-2020-CMAS-1873K"
-    assert refusal.value.violated_axes == (
-        "gamma_law_input_wt_CaO_plus_0_72_Al2O3_over_SiO2_outside_source_range",
+    result = evaluate_review_gamma_activity(
+        "Ce", composition, 1873.0, parent_oxide="Ce2O3"
     )
+
+    gamma_law_axis = (
+        "gamma_law_input_wt_CaO_plus_0_72_Al2O3_over_SiO2_outside_source_range"
+    )
+    assert result.row == "Ce2O3-Chen-2020-CMAS-1873K"
+    assert result.activity > 0.0
+    assert gamma_law_axis in result.notice.violated_axes
+    assert "gamma-law input outside source range" in result.reference
+    estimate, _redox_result, _redox_state = _resolve_trace_activity(
+        "Ce2O3",
+        composition["Ce2O3"] / math.fsum(composition.values()),
+        composition,
+        1873.0,
+    )
+    assert estimate.activity is not None and estimate.activity > 0.0
+    assert gamma_law_axis in estimate.violated_axes
+    assert estimate.uncertainty is not None
+    assert "trace_activity_extrapolation" in estimate.uncertainty.unquantified
+    ce_rule = trace_component_rule("Ce2O3")
+    assert ce_rule is not None
+    composition_wt = {
+        oxide: amount * (
+            ce_rule.molar_mass_g_mol
+            if oxide == "Ce2O3" else MOLAR_MASS_G_MOL[oxide]
+        )
+        for oxide, amount in composition.items()
+    }
+    melt = evaluate(composition_wt, 1873.0, basis_type="wt")
+    melt_estimate = melt.trace_activities()["Ce2O3"]
+    assert melt_estimate.activity is not None and melt_estimate.activity > 0.0
+    assert gamma_law_axis in melt_estimate.violated_axes
+    assert melt_estimate.uncertainty is not None
+    assert "trace_activity_extrapolation" in melt_estimate.uncertainty.unquantified
+    assert melt.activity("Ce2O3") == pytest.approx(melt_estimate.activity)
 
 
 @pytest.mark.parametrize(
@@ -1815,24 +1843,25 @@ def test_ce_gamma_law_refuses_ratio_outside_declared_source_window() -> None:
         ),
     ),
 )
-def test_mole_fraction_gamma_laws_refuse_inputs_outside_source_windows(
+def test_mole_fraction_gamma_laws_flag_inputs_outside_source_windows(
     element: str,
     parent: str,
     composition: dict[str, float],
     row_id: str,
     axis: str,
 ) -> None:
-    with pytest.raises(review_gamma_activity.ReviewGammaActivityRefusal) as refusal:
-        evaluate_review_gamma_activity(
-            element, composition, 1673.15 if element == "Mo" else 1873.0,
-            parent_oxide=parent,
-        )
+    result = evaluate_review_gamma_activity(
+        element, composition, 1673.15 if element == "Mo" else 1873.0,
+        parent_oxide=parent,
+    )
 
-    assert refusal.value.row_id == row_id
-    assert refusal.value.violated_axes == (axis,)
+    assert result.row == row_id
+    assert result.activity > 0.0
+    assert axis in result.notice.violated_axes
+    assert "gamma-law input outside source range" in result.reference
 
 
-def test_ce_near_zero_silica_trace_paths_refuse_without_aborting() -> None:
+def test_ce_nonfinite_gamma_law_still_refuses_without_aborting() -> None:
     target_ln_gamma = 17508.97
     sio2_moles = (
         MOLAR_MASS_G_MOL["CaO"] + 0.72 * MOLAR_MASS_G_MOL["Al2O3"]
@@ -1854,10 +1883,9 @@ def test_ce_near_zero_silica_trace_paths_refuse_without_aborting() -> None:
             "Ce", composition, 1873.0, parent_oxide="Ce2O3"
         )
 
+    assert refusal.value.code == "review_gamma_numeric_failure"
     assert refusal.value.row_id == "Ce2O3-Chen-2020-CMAS-1873K"
-    assert refusal.value.violated_axes == (
-        "gamma_law_input_wt_CaO_plus_0_72_Al2O3_over_SiO2_outside_source_range",
-    )
+    assert refusal.value.violated_axes == ("gamma_overflow",)
 
     ce_rule = trace_component_rule("Ce2O3")
     assert ce_rule is not None
@@ -2275,8 +2303,8 @@ def test_review_gamma_payloads_pin_changed_and_unchanged_rows() -> None:
     ce_payload = []
     unchanged_payload = []
     # These Wood & Wade rows retain earlier activity/source-x updates. The
-    # synthetic equimolar CMAS input now also refuses: its Chen law ratio is
-    # outside the source-window range.
+    # The synthetic equimolar CMAS input is outside the Chen law range and is
+    # now returned with its extrapolation flag.
     changed_rows = {
         ("Cu", "CuO0.5-1923K"),
         ("Pb", "PbO-BW1102-1923K"),
@@ -2356,17 +2384,17 @@ def test_review_gamma_payloads_pin_changed_and_unchanged_rows() -> None:
         row for row in ce_payload
         if row[1] == "Ce2O3-Chen-2020-CMAS-1873K"
     )
-    assert chen_payload[2:4] == [
-        "refused", "Ce2O3-Chen-2020-CMAS-1873K"
-    ]
-    assert chen_payload[4] == [
+    gamma_law_axis = (
         "gamma_law_input_wt_CaO_plus_0_72_Al2O3_over_SiO2_outside_source_range"
-    ]
+    )
+    assert chen_payload[2] != "refused"
+    assert gamma_law_axis in chen_payload[10]
+    assert "gamma-law input outside source range" in chen_payload[13]
     assert hashes == {
-        "all": "fa4b586936bdecaa0e89af4beb44902e484c1868d06129884679df36d3bf1d13",
+        "all": "d17825022badd94c5050b3375ace26a7d1b789fffc8753ac79517ff3fc75f9d3",
         "non_ce": "5aed62db57c28b8becaa92438b1e9e94a14f9975327fb8ec75997d8a1be154d9",
         "unchanged": "41d9873a154df9149848dd6a0a461914edad71fcae8fdadf2e1f02d069594515",
-        "ce": "a31b2e345f7f11425357f854f057bbf89d9c94e2613e0d1447a72b97a3e935f6",
+        "ce": "fb45a170e51a26487c81df5b609e24d8ec5ed44eefbfce598f2a77189e897d36",
     }
 
 
@@ -2430,8 +2458,10 @@ def test_review_gamma_parent_registry_preserves_legacy_screening(monkeypatch) ->
 
     registry_payload = grid_payload()
     assert any(
-        row[0] == "Ce" and row[1] == "Ce2O3-Chen-2020-CMAS-1873K"
-        and row[3] == "refused"
+        row[0] == "Ce"
+        and row[1] == "Ce2O3-Chen-2020-CMAS-1873K"
+        and "gamma_law_input_wt_CaO_plus_0_72_Al2O3_over_SiO2_outside_source_range"
+        in row[9]
         for row in registry_payload
     )
     monkeypatch.setattr(review_gamma_activity, "_TRACE_PARENTS", legacy_parents)
