@@ -32,6 +32,14 @@ class UncertaintyRecord:
         )
         object.__setattr__(self, "unquantified", tuple(dict.fromkeys(self.unquantified)))
 
+    def __reduce__(self):
+        # The read-only terms view cannot be pickled; rebuild from a plain dict
+        # so records embedded in picklable trace flags round-trip unchanged.
+        return (
+            UncertaintyRecord,
+            (self.sigma_dex, dict(self.terms), self.systematic, self.unquantified),
+        )
+
 
 def uncertainty_record(
     terms: Mapping[str, float] | None = None,

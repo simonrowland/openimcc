@@ -6673,10 +6673,13 @@ def _oxygen_balance_hashes(
             # The receipt records the source revision and environment, so the
             # pinned digests omit it; test_receipt.py pins it separately.
             # Citation metadata is excluded from behavior pins and checked by
-            # the liquid-reference tests.
+            # the liquid-reference tests. Uncertainty records are additive
+            # metadata with their own tests in test_uncertainty.py.
             fields = {}
             for field in dataclasses.fields(value):
-                if field.name in {"receipt", "doi", "locator"}:
+                if field.name in {
+                    "receipt", "doi", "locator", "uncertainty", "uncertainty_reasons",
+                }:
                     continue
                 field_value = getattr(value, field.name)
                 fields[field.name] = hex_values(field_value)
