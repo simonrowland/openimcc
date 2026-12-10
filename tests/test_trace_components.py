@@ -2314,6 +2314,136 @@ def test_li_bearing_cr_domain_warning_reaches_melt_and_gas_flags(
     assert "unsupported major cations=Li" in str(gas_flag)
 
 
+def test_chromium_redox_refusal_fallback_converts_basis(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse_associates(*args, **kwargs):
+        raise ImccComponentOutsideDomainError("associate solve refused")
+
+    monkeypatch.setattr(
+        trace_components, "_redox_trace_result", refuse_associates
+    )
+    temperature = 1700.0
+    composition = _weight_composition({"Cr2O3": 0.001})
+    composition_moles, trace_fractions = trace_fractions_from_wt(composition)
+    estimate, redox_result, redox_state = trace_components._resolve_trace_activity(
+        "Cr2O3",
+        trace_fractions["Cr2O3"],
+        composition_moles,
+        temperature,
+    )
+
+    cr2o3_moles = composition_moles["Cr2O3"]
+    total_formula_moles = math.fsum(composition_moles.values())
+    x_cro15 = 2.0 * cr2o3_moles / (total_formula_moles + cr2o3_moles)
+    expected = (31.1 * x_cro15) ** 2
+
+    assert redox_result is None
+    assert redox_state is None
+    assert estimate.code == "published_gamma_x_assumption"
+    assert estimate.x_source == pytest.approx(x_cro15)
+    assert estimate.activity == pytest.approx(expected)
+    assert "liquid CrO1.5 reference state" in (estimate.reference or "")
+    assert "JANAF Cr-015" in (estimate.reference or "")
+
+
+def test_chromium_redox_refusal_fallback_refuses_above_dilute_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse_associates(*args, **kwargs):
+        raise ImccComponentOutsideDomainError("associate solve refused")
+
+    monkeypatch.setattr(
+        trace_components, "_redox_trace_result", refuse_associates
+    )
+    result = evaluate(
+        _weight_composition({"Cr2O3": 0.006}),
+        1700.0,
+        basis_type="wt",
+        allow_extrapolation=True,
+    )
+    estimate = result.trace_activities()["Cr2O3"]
+    notice = next(
+        flag for flag in result.labels.notices
+        if isinstance(flag, TraceActivityFlag) and flag.oxide == "Cr2O3"
+    )
+
+    assert estimate.activity is None
+    assert estimate.code == "trace_refused_dilute_gamma_limit"
+    assert estimate.x_source is not None and estimate.x_source > 0.01
+    assert isinstance(notice, TraceActivityFlag)
+    assert "x(CrO1.5) <= 0.01" in notice
+    assert "source range is 0.0008-0.0069" in notice
+
+
+def test_chromium_redox_refusal_fallback_does_not_need_thermo_at_3500_k(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse_associates(*args, **kwargs):
+        raise ImccComponentOutsideDomainError("associate solve refused")
+
+    monkeypatch.setattr(
+        trace_components, "_redox_trace_result", refuse_associates
+    )
+    composition = _weight_composition({"Cr2O3": 0.001})
+    composition_moles, trace_fractions = trace_fractions_from_wt(composition)
+
+    estimate, redox_result, redox_state = trace_components._resolve_trace_activity(
+        "Cr2O3",
+        trace_fractions["Cr2O3"],
+        composition_moles,
+        3500.0,
+    )
+
+    assert redox_result is None
+    assert redox_state is None
+    assert estimate.code == "published_gamma_x_assumption"
+    assert estimate.x_source is not None
+    assert estimate.activity == pytest.approx(
+        (31.1 * estimate.x_source) ** 2
+    )
+
+
+def test_all_registered_traces_evaluate_together_across_lunar_temperatures() -> None:
+    composition_wt = {
+        "SiO2": 45.0,
+        "TiO2": 3.0,
+        "Al2O3": 9.5,
+        "FeO": 19.0,
+        "MgO": 10.5,
+        "CaO": 10.5,
+        "Na2O": 0.4,
+        "K2O": 0.1,
+        "MnO": 0.25,
+        "MoO3": 0.0005,
+        "Cr2O3": 0.35,
+        "NiO": 0.01,
+        "P2O5": 0.1,
+    }
+    registered = supported_trace_oxides()
+    for item in registered:
+        composition_wt.setdefault(item.oxide, 0.001)
+
+    composition_moles, _trace_fractions = trace_fractions_from_wt(composition_wt)
+    assert all(composition_moles[item.oxide] > 0.0 for item in registered)
+
+    for temperature in (1700.0, 2000.0, 2400.0):
+        result = evaluate(
+            composition_wt,
+            temperature,
+            basis_type="wt",
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+        resolved = set(result.trace_activities())
+        resolved.update(
+            item.oxide
+            for item in registered
+            if item.full_component and item.oxide in result.parent_oxides
+        )
+        assert resolved == {item.oxide for item in registered}
+
+
 def test_trace_level_mgo_p2o5_stays_dependent_through_gas_evaluation(
     packaged_gas_pack,
 ) -> None:
