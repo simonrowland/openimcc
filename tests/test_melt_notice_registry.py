@@ -7,7 +7,13 @@ import numpy as np
 import pytest
 
 import openimcc.model as model
-from openimcc import evaluate, evaluate_sulfur, load_datapack
+from openimcc import (
+    evaluate,
+    evaluate_gas,
+    evaluate_sulfur,
+    load_datapack,
+    load_gas_datapack,
+)
 from openimcc.model import _melt_notice_score
 
 
@@ -865,3 +871,192 @@ def test_sulfur_keeps_closure_and_temperature_notices_on_melt_result() -> None:
         for notice in fe_melt.labels.notices
     )
     assert not any(notice.code == "feo-hess-candidate" for notice in fe_sulfur.notices)
+
+
+def test_composition_envelope_notices_preserve_parent_commit_values(
+    default_pack,
+) -> None:
+    gas_pack = load_gas_datapack()
+    gas_species = ("SiO", "Mg", "Ca", "Al", "Na", "K")
+    cases = (
+        (
+            {"CaO": 0.30, "MgO": 0.30, "Al2O3": 0.15, "SiO2": 0.25},
+            1800.0,
+            "silica-poor-cmas",
+            {
+                "Al2O3": 0.00269623546560929,
+                "CaO": 0.011256580157951076,
+                "FeO": 0.0,
+                "K2O": 0.0,
+                "MgO": 0.20024473172590862,
+                "Na2O": 0.0,
+                "SiO2": 0.001910380585691986,
+                "TiO2": 0.0,
+            },
+            {
+                "Al": 3.10777858523356e-13,
+                "Ca": 1.8473904088053878e-09,
+                "K": 0.0,
+                "Mg": 4.9467336007303486e-06,
+                "Na": 0.0,
+                "SiO": 2.2669794691621358e-08,
+            },
+        ),
+        (
+            {"MgO": 0.70, "SiO2": 0.30},
+            1900.0,
+            "silica-poor-mgo-silicate",
+            {
+                "Al2O3": 0.0,
+                "CaO": 0.0,
+                "FeO": 0.0,
+                "K2O": 0.0,
+                "MgO": 0.3230236101693447,
+                "Na2O": 0.0,
+                "SiO2": 0.005976691565097046,
+                "TiO2": 0.0,
+            },
+            {
+                "Al": 0.0,
+                "Ca": 0.0,
+                "K": 0.0,
+                "Mg": 8.223410966309126e-05,
+                "Na": 0.0,
+                "SiO": 1.0806689991831996e-06,
+            },
+        ),
+        (
+            {
+                "CaO": 0.20,
+                "MgO": 0.15,
+                "Al2O3": 0.15,
+                "SiO2": 0.45,
+                "TiO2": 0.05,
+            },
+            2000.0,
+            "unscored-cmas-tio2",
+            {
+                "Al2O3": 0.05823463348674648,
+                "CaO": 0.00020460953646631727,
+                "FeO": 0.0,
+                "K2O": 0.0,
+                "MgO": 0.012026749335101993,
+                "Na2O": 0.0,
+                "SiO2": 0.23883243434857127,
+                "TiO2": 0.020856318582792778,
+            },
+            {
+                "Al": 2.260899108454195e-09,
+                "Ca": 3.896275777741018e-09,
+                "K": 0.0,
+                "Mg": 2.4771288852455742e-05,
+                "Na": 0.0,
+                "SiO": 0.0004971010460810162,
+            },
+        ),
+        (
+            {"CaO": 0.25, "MgO": 0.15, "Al2O3": 0.15, "SiO2": 0.45},
+            1800.0,
+            None,
+            {
+                "Al2O3": 0.03664075242594487,
+                "CaO": 0.00021098530098813794,
+                "FeO": 0.0,
+                "K2O": 0.0,
+                "MgO": 0.00822074651153771,
+                "Na2O": 0.0,
+                "SiO2": 0.2105886532356731,
+                "TiO2": 0.0,
+            },
+            {
+                "Al": 1.1456536760998889e-12,
+                "Ca": 3.462616673760268e-11,
+                "K": 0.0,
+                "Mg": 2.0308071349099494e-07,
+                "Na": 0.0,
+                "SiO": 2.498979297106129e-06,
+            },
+        ),
+    )
+
+    for case in cases:
+        (
+            composition,
+            temperature_K,
+            expected_rule,
+            expected_activities,
+            expected_pressures,
+        ) = case
+        melt = evaluate(
+            composition,
+            temperature_K,
+            basis_type="mol",
+            pack=default_pack,
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+        activities = {
+            name: float(melt.parent_activity[index])
+            for index, name in enumerate(melt.parent_oxides)
+        }
+        assert activities == expected_activities
+
+        pressures = evaluate_gas(
+            activities,
+            temperature_K,
+            1.0e-10,
+            gas_pack,
+            gas_species=gas_species,
+        )
+        assert dict(pressures.items()) == expected_pressures
+
+        envelope_notices = tuple(
+            notice
+            for notice in melt.labels.notices
+            if getattr(notice, "family", None) == "melt-composition-envelope"
+        )
+        if expected_rule is None:
+            assert envelope_notices == ()
+            continue
+
+        assert len(envelope_notices) == 1
+        notice = envelope_notices[0]
+        assert notice.score == "unscored"
+        assert notice.metadata["rule"] == expected_rule
+        assert notice.metadata["score"] == "unscored"
+        assert notice.metadata["temperature_K"] == temperature_K
+        assert notice.metadata["x_SiO2"] == pytest.approx(composition["SiO2"])
+        assert expected_rule in str(notice)
+        assert "unscored for this pack" in str(notice)
+        for oxide in ("CaO", "MgO", "Al2O3", "TiO2"):
+            assert notice.metadata[f"x_{oxide}"] == pytest.approx(
+                composition.get(oxide, 0.0)
+            )
+        if expected_rule == "silica-poor-mgo-silicate":
+            assert notice.metadata["MgO_to_SiO2"] == pytest.approx(7.0 / 3.0)
+            assert "lower-confidence" in str(notice).lower()
+        if expected_rule == "unscored-cmas-tio2":
+            assert "coverage only" in str(notice).lower()
+
+    scored_pack = load_datapack(PACKS / "imcc-sf04-d066-v5.json")
+    for case in cases[:3]:
+        composition, temperature_K, expected_rule = case[:3]
+        melt = evaluate(
+            composition,
+            temperature_K,
+            basis_type="mol",
+            pack=scored_pack,
+            allow_extrapolation=True,
+            allow_out_of_envelope=True,
+        )
+        notice = next(
+            notice
+            for notice in melt.labels.notices
+            if getattr(notice, "family", None) == "melt-composition-envelope"
+        )
+        expected_score = (
+            "unscored" if expected_rule == "unscored-cmas-tio2" else "scored"
+        )
+        assert notice.score == expected_score
+        assert notice.metadata["score"] == expected_score
+        assert f"{expected_score} " in str(notice)

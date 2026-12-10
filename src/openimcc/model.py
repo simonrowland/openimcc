@@ -280,6 +280,7 @@ _SCORED_PACK_IDENTITIES = MappingProxyType(
                 "cao-sio2-activity-bias": None,
                 "cao-tio2-activity-bias": None,
                 "multicomponent-activity-pattern": None,
+                "melt-composition-envelope": None,
                 "anorthite-row-sensitivity": None,
                 "silicate-vapour-product-low-near-liquidus": None,
                 "low-temperature-uncertain": None,
@@ -310,20 +311,37 @@ class _CodedMeltNotice(str):
 
     family: str
     score: str
+    metadata: Mapping[str, object]
 
-    def __new__(cls, message: str, family: str, score: str):
+    def __new__(
+        cls,
+        message: str,
+        family: str,
+        score: str,
+        metadata: Mapping[str, object] | None = None,
+    ):
         notice = super().__new__(cls, message)
         notice.family = family
         notice.score = score
+        if metadata is not None:
+            notice.metadata = MappingProxyType(dict(metadata))
         return notice
 
     def __reduce__(self):
-        return type(self), (str(self), self.family, self.score)
+        args = (str(self), self.family, self.score)
+        if hasattr(self, "metadata"):
+            args += (dict(self.metadata),)
+        return type(self), args
 
 
-def _coded_melt_notice(family: str, score: str, message: str) -> str:
-    """Attach family and score metadata while preserving public notice text."""
-    return _CodedMeltNotice(message, family, score)
+def _coded_melt_notice(
+    family: str,
+    score: str,
+    message: str,
+    metadata: Mapping[str, object] | None = None,
+) -> str:
+    """Attach code, score, and optional metadata while preserving notice text."""
+    return _CodedMeltNotice(message, family, score, metadata)
 
 
 _ALKALI_BIAS_BENCH_URL = "https://github.com/simonrowland/openimcc"
@@ -983,6 +1001,122 @@ def _multicomponent_activity_pattern_notice(
         else _MULTICOMPONENT_ACTIVITY_PATTERN_UNSCORED_NOTICE
     )
     return _coded_melt_notice("multicomponent-activity-pattern", score, message)
+
+
+# Family rules use normalized parent-oxide mole fractions; an active nontrace
+# oxide is strictly above x=0.01. At x(SiO2)<0.40, CMAS has 35 direct-activity
+# rows with RMSE 0.860 dex inside versus 62 rows / 0.545 dex outside; matched-
+# peer values are 35 / 0.533 versus 52 / 0.578. Binary MgO-SiO2 has 10 / 0.959
+# inside versus 62 / 0.295 outside; matched-peer values are 10 / 0.734 versus
+# 62 / 0.851. For the binary, x(SiO2)<0.40 implies x(MgO)>0.60, so
+# MgO/SiO2>0.60/0.40=1.5 (dimensionless; equality at the boundary), or
+# x(SiO2)<0.40 <=> MgO/SiO2>1.5.
+# CMAS+TiO2 has no scored direct-activity rows and receives a coverage notice.
+_MELT_COMPOSITION_ENVELOPE_MIN_MOLE_FRACTION = 0.01
+_MELT_COMPOSITION_ENVELOPE_SILICA_MAX = 0.40
+_MELT_COMPOSITION_ENVELOPE_CMAS_OXIDES = frozenset(
+    {"CaO", "MgO", "Al2O3", "SiO2"}
+)
+
+
+def _melt_composition_envelope_notice(
+    parent_oxides: Sequence[str],
+    parent_mole_fractions: np.ndarray,
+    trace_oxides: Sequence[str],
+    temperature_K: float,
+    model_id: str,
+    binding_digest: str,
+) -> str | None:
+    """Return a family-scoped low-silica or unscored-coverage notice."""
+    temperature_K = float(temperature_K)
+    fractions = {
+        name: float(parent_mole_fractions[index])
+        for index, name in enumerate(parent_oxides)
+    }
+    trace_oxide_names = frozenset(trace_oxides)
+    active_oxides = frozenset(
+        name
+        for name, fraction in fractions.items()
+        if name not in trace_oxide_names
+        and fraction > _MELT_COMPOSITION_ENVELOPE_MIN_MOLE_FRACTION
+    )
+    silica = fractions.get("SiO2", 0.0)
+    cmas_oxides = _MELT_COMPOSITION_ENVELOPE_CMAS_OXIDES
+
+    if (
+        active_oxides == cmas_oxides
+        and silica < _MELT_COMPOSITION_ENVELOPE_SILICA_MAX
+        and 1700.0 <= temperature_K <= 1873.0
+    ):
+        rule = "silica-poor-cmas"
+    elif (
+        active_oxides == frozenset({"MgO", "SiO2"})
+        and silica < _MELT_COMPOSITION_ENVELOPE_SILICA_MAX
+        and 1873.0 <= temperature_K <= 1973.0
+    ):
+        rule = "silica-poor-mgo-silicate"
+    elif active_oxides == cmas_oxides | {"TiO2"}:
+        rule = "unscored-cmas-tio2"
+    else:
+        return None
+
+    score = (
+        "unscored"
+        if rule == "unscored-cmas-tio2"
+        else _melt_notice_score(
+            "melt-composition-envelope", (model_id, binding_digest)
+        )
+    )
+    descriptors = {
+        "rule": rule,
+        "x_SiO2": silica,
+        "x_CaO": fractions.get("CaO", 0.0),
+        "x_MgO": fractions.get("MgO", 0.0),
+        "x_Al2O3": fractions.get("Al2O3", 0.0),
+        "x_TiO2": fractions.get("TiO2", 0.0),
+        "temperature_K": temperature_K,
+        "score": score,
+    }
+    descriptor_text = (
+        f"x(SiO2)={silica:.6g}, x(CaO)={descriptors['x_CaO']:.6g}, "
+        f"x(MgO)={descriptors['x_MgO']:.6g}, "
+        f"x(Al2O3)={descriptors['x_Al2O3']:.6g}, "
+        f"x(TiO2)={descriptors['x_TiO2']:.6g}, T={temperature_K:.6g} K"
+    )
+    if rule == "silica-poor-cmas":
+        rationale = (
+            "Direct-activity RMSE was 0.860 dex over 35 rows inside and "
+            "0.545 dex over 62 rows outside; matched-peer RMSE was 0.533 "
+            "dex over 35 inside and 0.578 dex over 52 outside."
+        )
+    elif rule == "silica-poor-mgo-silicate":
+        ratio = descriptors["x_MgO"] / silica
+        descriptors["MgO_to_SiO2"] = ratio
+        descriptor_text += f", MgO/SiO2={ratio:.6g}"
+        rationale = (
+            "Lower-confidence candidate with few rows: direct-activity RMSE "
+            "was 0.959 dex over 10 rows inside and 0.295 dex over 62 rows "
+            "outside; matched-peer RMSE was 0.734 dex over 10 inside and "
+            "0.851 dex over 62 outside, so peer errors remain substantial "
+            "on both sides."
+        )
+    else:
+        rationale = (
+            "Coverage only: this family has no scored direct-activity "
+            "evidence."
+        )
+    status = (
+        "scored on this pack"
+        if score == "scored"
+        else "unscored for this pack"
+    )
+    message = (
+        f"melt-composition-envelope: {rule} ({status}); {descriptor_text}. "
+        f"{rationale}"
+    )
+    return _coded_melt_notice(
+        "melt-composition-envelope", score, message, metadata=descriptors
+    )
 
 
 class ImccMalformedDatapackError(ImccRefusal):
@@ -4889,6 +5023,17 @@ def evaluate(
     )
     if multicomponent_activity_pattern_notice is not None:
         notices.append(multicomponent_activity_pattern_notice)
+
+    melt_composition_envelope_notice = _melt_composition_envelope_notice(
+        parent_oxides,
+        result.parent_x,
+        tuple(trace_moles),
+        T_K,
+        model_id,
+        binding_digest,
+    )
+    if melt_composition_envelope_notice is not None:
+        notices.append(melt_composition_envelope_notice)
 
     silicate_product_notice = _silicate_vapour_product_notice(
         parent_oxides, vector, T_K, model_id, binding_digest
