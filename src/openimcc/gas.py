@@ -4054,7 +4054,9 @@ def evaluate_gas(
         If True, solve charge balance using the default neutral gas set, then
         append available fitted cations and every JANAF-supported anion whose
         neutral channel is present. The default keeps the established
-        neutral-only mapping. Ion names in ``gas_species`` require this option.
+        neutral-only mapping. Ion names in ``gas_species`` are included only
+        with this option; otherwise, their opt-in reason is recorded in
+        ``omitted_channels`` and other requested neutral channels are returned.
     composition_wt_pct:
         Optional melt composition keyed by oxide, in weight percent. This is
         used to resolve composition-scoped liquid-reference authority such as
@@ -4199,10 +4201,13 @@ def evaluate_gas(
         ion_names = set(_ION_GAS_SPECIES) | {"e-"}
         requested_ions = set(requested_channels) & ion_names
         if requested_ions and not include_ions:
-            raise ImccGasSpeciesNotFoundError(
-                "ion channels require include_ions=True; pass include_ions=True "
-                f"to request {sorted(requested_ions)!r}"
-            )
+            omitted_channels = {
+                species: (
+                    "ion channel omitted because include_ions=False; "
+                    "pass include_ions=True to include this species"
+                )
+                for species in sorted(requested_ions)
+            }
         neutral_requests = tuple(
             name for name in requested_channels if name not in requested_ions
         )

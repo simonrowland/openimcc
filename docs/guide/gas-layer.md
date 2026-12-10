@@ -579,9 +579,11 @@ record flags that the bound-level sets are not asserted complete. Their
 per-element C3 share screens are in `docs/project/ROADMAP.md`.
 
 `gas_species` requests use the full default neutral set for the charge closure,
-then keep the requested neutral and charge channels; requesting an ion name
-requires `include_ions=True`. `evaluate_gas_oxygen_balance` uses neutral
-channels by default. With `include_ions=True` it recalculates charge closure at
+then keep the requested neutral and charge channels. If an ion is requested
+without `include_ions=True`, it is listed in `omitted_channels` with the opt-in
+reason; requested neutral channels are still returned.
+`evaluate_gas_oxygen_balance` uses neutral channels by default. With
+`include_ions=True` it recalculates charge closure at
 each trial pressure and counts positive ions as ambipolar ion/electron pairs;
 negative ions are excluded from the effusion balance. See
 [`docs/guide/gas-saturation.md`](gas-saturation.md).

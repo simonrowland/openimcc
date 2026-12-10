@@ -14,6 +14,8 @@
 
 - Continue finite trace review-γ and CrO1.5 fallback laws outside their evidence windows, with violation flags and unquantified trace-activity uncertainty.
 
+- Record explicitly requested ion channels as omitted when ion opt-in is off, while returning other requested gas channels.
+
 ### CaSiO3 Hess candidate
 
 - Added the opt-in `casio3-hess-candidate` profile and pack, based on D066 v4

@@ -1784,9 +1784,24 @@ def test_ion_subsets_use_full_gas_charge_closure(
     assert sodium_ion["Na+"] == full["Na+"]
     assert sodium_ion["e-"] == pytest.approx(full["e-"], rel=1.0e-12)
 
-    with pytest.raises(ImccGasSpeciesNotFoundError, match="include_ions=True"):
+    neutral_with_omitted_ion = evaluate_gas(
+        activities, 3000.0, 1.0e-12, gas_pack,
+        gas_species=("Na", "Na+"),
+    )
+    assert "Na" in neutral_with_omitted_ion
+    assert "Na+" not in neutral_with_omitted_ion
+    assert neutral_with_omitted_ion.uncertainty["Na"] is not None
+    assert neutral_with_omitted_ion.omitted_channels == {
+        "Na+": (
+            "ion channel omitted because include_ions=False; "
+            "pass include_ions=True to include this species"
+        )
+    }
+
+    with pytest.raises(ImccGasSpeciesNotFoundError, match="no IMCC-SF04 gas channel"):
         evaluate_gas(
-            activities, 3000.0, 1.0e-12, gas_pack, gas_species=("Na+",)
+            activities, 3000.0, 1.0e-12, gas_pack,
+            gas_species=("not-a-channel",),
         )
 
 
