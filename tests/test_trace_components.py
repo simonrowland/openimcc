@@ -1899,48 +1899,31 @@ def test_gas_an_di_flag_uses_majors_only_for_ga_trace_parent(
 
 
 @pytest.mark.parametrize("oxide", ["Cl", "F", "S", "SO3"])
-def test_halogen_and_sulfur_channels_refuse_only_above_point_one_mol_percent(
-    oxide: str, packaged_gas_pack
+@pytest.mark.parametrize("fraction", [0.0009, 0.001, 0.0011])
+def test_halogen_and_sulfur_traces_do_not_gate_alkali_channels(
+    oxide: str, fraction: float, packaged_gas_pack
 ) -> None:
-    activity_map = {major: 0.1 for major in IMCC_PARENT_OXIDES}
-    activity_map["S2"] = 0.1
-    at_limit = _weight_composition({oxide: 0.001})
-    allowed = evaluate_gas(
-        activity_map,
-        1800.0,
-        1.0e-8,
-        packaged_gas_pack,
-        gas_species=("S",),
-        composition_wt_pct=at_limit,
-    )
-    assert "S" in allowed
-
-    above_limit = _weight_composition({oxide: 0.0011})
-    with pytest.raises(ImccComponentOutsideDomainError, match="0.1 mol%"):
-        evaluate_gas(
-            activity_map,
-            1800.0,
-            1.0e-8,
-            packaged_gas_pack,
-            gas_species=("S",),
-            composition_wt_pct=above_limit,
-        )
-
-    refused = evaluate_gas(
-        activity_map,
-        1800.0,
-        1.0e-8,
-        packaged_gas_pack,
-        composition_wt_pct=above_limit,
-    )
-    assert isinstance(refused.omitted_channels["S"], TraceGasChannelRefusal)
-    assert oxide in refused.omitted_channels["S"].triggers
-    assert any(
-        isinstance(item, TraceGasChannelRefusal)
-        and item.species == "Na"
-        and oxide in item.triggers
-        for item in refused.notices
-    )
+    activities = {major: 0.1 for major in IMCC_PARENT_OXIDES}
+    channels = ("Na", "Na2", "NaO", "Na2O", "K", "K2", "KO", "K2O")
+    composition = _weight_composition({oxide: fraction})
+    baseline = evaluate_gas(activities, 1800.0, 1e-8, packaged_gas_pack,
+                            gas_species=channels)
+    result = evaluate_gas(activities, 1800.0, 1e-8, packaged_gas_pack,
+                          gas_species=channels, composition_wt_pct=composition)
+    assert dict(result) == dict(baseline)
+    assert all("total alkali volatility may be underestimated" in str(result.domain_flags[name])
+               for name in channels)
+    if oxide in {"Cl", "F"}:
+        halide = "NaCl" if oxide == "Cl" else "NaF"
+        result = evaluate_gas(activities, 1800.0, 1e-8, packaged_gas_pack,
+                              gas_species=("Na", halide), composition_wt_pct=composition)
+        assert result["Na"] == baseline["Na"]
+        assert halide in result.omitted_channels
+        supplied = evaluate_gas({**activities, oxide + "2": 1e-6}, 1800.0, 1e-8,
+                                packaged_gas_pack, gas_species=("Na", halide),
+                                composition_wt_pct=composition)
+        assert supplied["Na"] == baseline["Na"]
+        assert supplied[halide] > 0.0
 
 
 def test_gas_trace_activity_flag_uses_the_same_ladder(packaged_gas_pack) -> None:

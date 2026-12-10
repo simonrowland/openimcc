@@ -213,7 +213,7 @@ need that activity supplied explicitly, or need `composition_wt_pct` so
 
 ```python
 from openimcc import (
-    ImccTraceMajorBiasError, evaluate, evaluate_gas, load_gas_datapack,
+    evaluate, evaluate_gas, load_gas_datapack,
 )
 
 composition = {
@@ -224,13 +224,8 @@ composition = {
 T_K, fO2_bar = 1800.0, 1e-10
 melt = evaluate(composition, T_K, basis_type="wt")
 
-# Majors that the trace-bias gate refuses for this P2O5 load are left out.
-activities = {}
-for name in melt.parent_oxides:
-    try:
-        activities[name] = melt.activity(name)
-    except ImccTraceMajorBiasError:
-        pass
+# Major activities retain their conservative bounds in melt.labels.notices.
+activities = {name: melt.activity(name) for name in melt.parent_oxides}
 activities["P2O5"] = melt.trace_activities()["P2O5"].activity
 gas = evaluate_gas(
     activities, T_K, fO2_bar, load_gas_datapack(),

@@ -81,7 +81,6 @@ from openimcc.trace_components import (
     TraceActivityFlag,
     TraceGasChannelRefusal,
     TraceMajorBiasFlag,
-    _TRACE_GAS_CHANNEL_BLOCKING_MOLE_FRACTION,
     _single_cation_oxide_counts,
     ParentLiquidStandardOffset,
     resolve_trace_activity,
@@ -4074,7 +4073,8 @@ def evaluate_gas(
             ) from exc
 
     if isinstance(activities, Mapping):
-        # An omitted recognised parent stays zero. A key that is neither a
+        # Default placeholders are checked for missing inputs before evaluation.
+        # A key that is neither a
         # parent nor a gas species is a misspelling, not an omission. The
         # species S is not the parent S2, so that key must not be refused.
         unknown_activities = sorted(
@@ -4628,6 +4628,16 @@ def evaluate_gas(
                         item.activity for item in estimates
                     )
 
+    missing_activity_parents = {
+        name for name in parent_oxides
+        if name not in provided_parent_activities
+        and not (
+            composition_wt_pct is not None
+            and name in composition_parents
+            and (name not in composition_wt_pct or float(composition_wt_pct[name]) == 0.0)
+        )
+        and not (profile_added_melt_parents and name in profile_melt_parents)
+    }
     if reactions is None or (include_ions and requested_channels):
         reactions, omitted_channels = _default_reactions(tuple(act), datapack, T)
 
@@ -4640,18 +4650,10 @@ def evaluate_gas(
 
     omitted_channels = dict(omitted_channels)
 
-    trace_blockers = tuple(
-        oxide
-        for oxide, x_trace in trace_fractions.items()
-        if (
-            (rule := trace_component_rule(oxide)) is not None
-            and rule.gas_channel_blocked_above_mole_fraction is not None
-            and x_trace
-            > rule.gas_channel_blocked_above_mole_fraction * (1.0 + 1.0e-12)
-        )
-    )
-    gas_blocking_limit_mol_percent = (
-        100.0 * _TRACE_GAS_CHANNEL_BLOCKING_MOLE_FRACTION
+    alkali_trace_notice = (
+        "Halide and sulfide alkali vapour channels are not included unless "
+        "their fugacities are supplied; total alkali volatility may be underestimated"
+        if trace_fractions.keys() & {"S", "SO3", "Cl", "F"} else None
     )
 
     def channel_elements(species: str) -> set[str]:
@@ -4678,21 +4680,6 @@ def evaluate_gas(
                 "set has scored this profile; P-bearing volatility remains gated",
                 triggers=("P2O5", "Mg3(PO4)2", "Ca3(PO4)2"),
             )
-        elements = channel_elements(species)
-        if trace_blockers and elements & {"Na", "K"}:
-            return TraceGasChannelRefusal(
-                species,
-                "Na/K vapour channels are unavailable with halogen or sulfur traces "
-                f"above {gas_blocking_limit_mol_percent:g} mol%",
-                triggers=trace_blockers,
-            )
-        if trace_blockers and "S" in elements:
-            return TraceGasChannelRefusal(
-                species,
-                "sulfur-bearing channels are unavailable with halogen or sulfur "
-                f"traces above {gas_blocking_limit_mol_percent:g} mol%",
-                triggers=trace_blockers,
-            )
         if reaction is not None:
             oxide, _, _ = reaction
             parents = {oxide, _side_parent(species)}
@@ -4715,7 +4702,7 @@ def evaluate_gas(
                 )
         return None
 
-    if requested_channels is not None:
+    if requested_channels is not None and len(requested_channels) == 1:
         selected_refusal = next(
             (
                 refusal
@@ -4730,20 +4717,39 @@ def evaluate_gas(
             None,
         )
         if selected_refusal is not None:
-            if isinstance(selected_refusal, _P2O5AssociatesIncompleteRefusal):
+            if set(selected_refusal.triggers) & {"Cl", "F", "S", "SO3"}:
+                pass  # Missing fugacity is a per-channel omission.
+            elif isinstance(selected_refusal, _P2O5AssociatesIncompleteRefusal):
                 raise ImccP2O5AssociatesIncompleteError(
                     selected_refusal.species, selected_refusal.reason
                 )
-            raise ImccComponentOutsideDomainError(str(selected_refusal))
-    if requested_channels is None or include_ions:
-        retained_reactions = []
-        for gas_name, reaction in reactions:
-            refusal = gas_trace_refusal(gas_name, reaction)
-            if refusal is None:
-                retained_reactions.append((gas_name, reaction))
             else:
-                omitted_channels[gas_name] = refusal
-        reactions = tuple(retained_reactions)
+                raise ImccComponentOutsideDomainError(str(selected_refusal))
+    retained_reactions = []
+    for gas_name, reaction in reactions:
+        refusal = gas_trace_refusal(gas_name, reaction)
+        if refusal is None:
+            retained_reactions.append((gas_name, reaction))
+        else:
+            omitted_channels[gas_name] = refusal
+    reactions = tuple(retained_reactions)
+
+    retained_reactions = []
+    for gas_name, reaction in reactions:
+        parents = {reaction[0], _side_parent(gas_name)} - {"", None}
+        missing = sorted(
+            parent for parent in parents
+            if parent in missing_activity_parents or (parent not in act and (parent in {"Cl2", "F2", "S2"} or (requested_channels is not None and len(requested_channels) > 1)))
+        )
+        if missing:
+            omitted_channels[gas_name] = "missing parent activity: " + ", ".join(missing)
+        else:
+            retained_reactions.append((gas_name, reaction))
+    reactions = tuple(retained_reactions)
+    if requested_channels is None:
+        for gas_name, reaction in _GAS_REACTIONS.items():
+            if reaction[0] in act and (side := _side_parent(gas_name)) in _GAS_PHASE_PARENT_ROWS and side not in act:
+                omitted_channels.setdefault(gas_name, f"missing parent activity: {side}")
 
     for gas_name, (oxide, _n_gas, _n_O2) in reactions:
         if not oxide:
@@ -4793,6 +4799,8 @@ def evaluate_gas(
     liquid_statuses: dict[str, CertificationStatus] = {}
     for gas_name, (oxide, n_gas, n_O2) in reactions:
         flags: list[str] = []
+        if alkali_trace_notice and channel_elements(gas_name) & {"Na", "K"}:
+            flags.append(alkali_trace_notice)
         if gas_name == "O2":
             # O2 is the caller-pinned fO2 value, so this channel evaluates no
             # Gibbs row and must never inherit the O2(g) row's domain flag.
@@ -5159,7 +5167,7 @@ def evaluate_gas(
         }
         if requested_channels is not None:
             requested_neutrals = set(requested_channels) - requested_ions
-            unavailable_neutrals = requested_neutrals - result.keys()
+            unavailable_neutrals = requested_neutrals - result.keys() - omitted_channels.keys()
             if unavailable_neutrals:
                 raise ImccGasSpeciesNotFoundError(
                     f"requested gas channels are unavailable for this gas: "

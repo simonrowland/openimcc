@@ -2843,8 +2843,8 @@ def test_halogen_activity_and_fugacity_powers_and_optional_family(
     assert not set(species) & set(default)
     with pytest.raises(ImccGasSpeciesNotFoundError, match="Br2"):
         evaluate_gas(_quickstart_activities(2000.0), 2000.0, 1.0e-8, gas_pack, gas_species=("NaBr",))
-    with pytest.raises(ImccGasSpeciesNotFoundError, match="Cl2"):
-        evaluate_gas(_quickstart_activities(2000.0), 2000.0, 1.0e-8, gas_pack, gas_species=("NaCl",))
+    missing = evaluate_gas(_quickstart_activities(2000.0), 2000.0, 1.0e-8, gas_pack, gas_species=("NaCl",))
+    assert "Cl2" in missing.omitted_channels["NaCl"]
     zero_na = evaluate_gas(
         {**activities, "Na2O": 0.0}, 2000.0, 1.0e-8, gas_pack,
         parent_oxides=parents, gas_species=("Br", "Br2", "NaBr"),
@@ -3209,17 +3209,12 @@ def test_phosphorus_and_sulfur_channels_are_optional_and_refuse_without_parent(
     )
     assert tuple(requested_p) == ("PO",)
 
-    with pytest.raises(ImccGasSpeciesNotFoundError) as ps_error:
-        evaluate_gas(
-            {**activities, "P2O5": 1.0e-3},
-            2200.0,
-            1.0e-10,
-            gas_pack,
-            parent_oxides=(*IMCC_PARENT_OXIDES, "P2O5"),
-            gas_species=("PS",),
-            allow_extrapolation=True,
-        )
-    assert "PS" in str(ps_error.value)
+    missing = evaluate_gas(
+        {**activities, "P2O5": 1.0e-3}, 2200.0, 1.0e-10, gas_pack,
+        parent_oxides=(*IMCC_PARENT_OXIDES, "P2O5"), gas_species=("PS",),
+        allow_extrapolation=True,
+    )
+    assert "S2" in missing.omitted_channels["PS"]
 
     for species in ("PO", "P2", "S", "S2"):
         with pytest.raises(ImccGasSpeciesNotFoundError):
@@ -3837,20 +3832,9 @@ def test_lunar_low_ti_trace_composition_reports_major_gas_bias_gate(
     # MnO is now supplied by the joint melt solve, while P2O5 remains a trace
     # helper activity and is filled only when its composition is provided.
     assert len(without_composition) == 34
-    assert len(with_composition) == 19
-    assert len(with_composition.omitted_channels) == 26
-    omitted_majors = {
-        flag.major_oxide
-        for refusal in with_composition.omitted_channels.values()
-        for flag in refusal.major_flags
-    }
-    assert omitted_majors == {
-        "Al2O3", "CaO", "FeO", "K2O", "MgO", "MnO", "Na2O", "TiO2",
-    }
-    for species, refusal in with_composition.omitted_channels.items():
-        assert refusal.major_flags
-        assert "exceeds 0.01 dex" in refusal
-        assert any(flag.major_oxide in refusal for flag in refusal.major_flags)
+    assert set(without_composition).issubset(with_composition)
+    assert all(with_composition[name] == without_composition[name] for name in without_composition)
+    assert not any(getattr(refusal, "major_flags", ()) for refusal in with_composition.omitted_channels.values())
 
     # The composition decides channel eligibility; it does not alter the same
     # caller-supplied SiO2 activity or the pinned-fO2 silicon pressures.

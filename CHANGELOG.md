@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retain alkali vapour channels with sulfur and halogen traces; report missing activities or fugacities per channel instead of substituting zero.
+
 - Return major activities and gas pressures above the advisory trace bias cap, retaining conservative mass-balance uncertainty flags.
 
 ### CaSiO3 Hess candidate
