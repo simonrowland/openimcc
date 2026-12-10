@@ -16,6 +16,8 @@
 
 - Record explicitly requested ion channels as omitted when ion opt-in is off, while returning other requested gas channels.
 
+- Continue finite active-complex fits beyond their declared temperature range by default, with extrapolation and uncertainty flags.
+
 ### CaSiO3 Hess candidate
 
 - Added the opt-in `casio3-hess-candidate` profile and pack, based on D066 v4

@@ -857,11 +857,13 @@ def test_refusal_composition_incomplete_negative_value() -> None:
         evaluate(composition, 2500.0, pack)
 
 
-def test_refusal_T_outside_domain() -> None:
+def test_refusal_T_outside_domain_when_extrapolation_is_disabled() -> None:
     pack = load_datapack(DATAPACK_PATH)
     composition = _make_uniform_composition(pack)
     with pytest.raises(ImccTOutsideDatapackDomainError):
-        evaluate(composition, 500.0, pack)
+        evaluate(composition, 500.0, pack, allow_extrapolation=False)
+    with pytest.raises(ImccTOutsideDatapackDomainError, match="not a positive finite"):
+        evaluate(composition, 0.0, pack)
 
 
 def test_refusal_nonconvergence() -> None:
@@ -1406,10 +1408,26 @@ def test_extrapolation_flag() -> None:
         "Na2O": 0.0,
         "K2O": 0.0,
     }
-    # Default: refusal.
-    with pytest.raises(ImccTOutsideDatapackDomainError):
-        evaluate(composition, 1600.0, pack)
-    # Extrapolation flag: evaluate and mark.
-    result = evaluate(composition, 1600.0, pack, allow_extrapolation=True)
+    # The default and explicit continuation preserve the same point values.
+    result = evaluate(composition, 1600.0, pack)
+    explicit = evaluate(composition, 1600.0, pack, allow_extrapolation=True)
     assert result.extrapolated is True
+    for field in ("parent_activity", "parent_gamma", "complex_x", "species_x"):
+        assert getattr(result, field).tobytes() == getattr(explicit, field).tobytes()
+    assert result.D == explicit.D
+    assert "temperature_extrapolation" in result.uncertainty["MgO"].unquantified
     assert isinstance(result.labels, ImccAdapterLabels)
+
+    with pytest.raises(ImccTOutsideDatapackDomainError):
+        evaluate(composition, 1600.0, pack, allow_extrapolation=False)
+
+    in_domain = evaluate(composition, 1800.0, pack)
+    in_domain_opt_out = evaluate(
+        composition, 1800.0, pack, allow_extrapolation=False
+    )
+    assert in_domain.extrapolated is False
+    for field in ("parent_activity", "parent_gamma", "complex_x", "species_x"):
+        assert getattr(in_domain, field).tobytes() == getattr(
+            in_domain_opt_out, field
+        ).tobytes()
+    assert in_domain.D == in_domain_opt_out.D

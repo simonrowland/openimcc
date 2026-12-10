@@ -3763,7 +3763,7 @@ def evaluate(
     basis_type: str = "mol",
     extra_mol: Mapping[str, float] | None = None,
     enable_sp_extension: bool = False,
-    allow_extrapolation: bool = False,
+    allow_extrapolation: bool = True,
     allow_out_of_envelope: bool = False,
     tol: float = 1.0e-12,
     max_iter: int = 100,
@@ -3799,8 +3799,9 @@ def evaluate(
         Explicitly enable S and P2O5 parents in an extension pack.
         The flag alone never widens a plain ``IMCC-SF04`` pack.
     allow_extrapolation:
-        If ``True``, evaluate outside declared T domains and mark the result
-        as extrapolated.
+        If ``True`` (default), evaluate outside declared T domains and mark
+        the result as extrapolated. If ``False``, refuse when an active
+        complex is outside its declared range.
     allow_out_of_envelope:
         If ``True``, permit a full-basis composition outside the validated
         Tier-A composition envelope. Sparse inputs using only a subset of the
@@ -5191,6 +5192,18 @@ def evaluate(
                     (-trace_bias_estimate_dex, trace_bias_estimate_dex, source_id),
                 ),
                 unquantified=tuple(unquantified),
+            )
+    if result.extrapolated:
+        for oxide, uncertainty in activity_uncertainty.items():
+            if uncertainty is None:
+                continue
+            activity_uncertainty[oxide] = uncertainty_record(
+                uncertainty.terms,
+                systematic=uncertainty.systematic,
+                unquantified=(
+                    *uncertainty.unquantified,
+                    "temperature_extrapolation",
+                ),
             )
     data_digests = {"melt": binding_digest}
     if mno_joint_model:

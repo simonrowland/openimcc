@@ -533,7 +533,10 @@ flag, it evaluates the same A + B/T_K fit and sets the result's extrapolated
 flag. A temperature outside the paper-demonstrated interval but inside the
 declared interval is not refused and is not marked `extrapolated`; it carries
 the separate paper-window flag. A row whose required parent is absent is
-inactive and does not impose either domain check.
+inactive and does not impose either domain check. The public `evaluate()`
+adapter enables this continuation by default and records
+`temperature_extrapolation` as unquantified; pass
+`allow_extrapolation=False` to refuse an out-of-range active complex.
 
 ## 7. What load_datapack() validates
 
@@ -680,7 +683,7 @@ checks happen when evaluate() delegates to the kernel:
 | Na2O or K2O is nonzero | The result carries the Hastie 1981 KEMS case-4 bias measured for the loaded pack, or says that bias has not been evaluated for that pack; no coefficient correction is applied. |
 | Effectively binary CaO–SiO2 after wt→mol conversion: (n_CaO + n_SiO2) / sum(n) >= 0.98 and every other parent is below 0.01 of the parent-mole total, with sub-basis x(CaO) = n_CaO / (n_CaO + n_SiO2) in [0.42, 0.70] and T in [1873, 1933] K | The number is kept and no coefficient correction is applied. For the scored D066 v5 identity the result carries one `cao-sio2-activity-bias` notice: `moderate` for x(CaO) in [0.42, 0.56), citing Kume 2000 and Omori–Sanbongi 1961 low silica activity; the new pack raises predicted log10(a(SiO2)) by 0.045–0.410 dex over x(CaO)=0.42–0.56 at 1873–1933 K, and prior D066 v4 residual magnitudes are not inherited as v5 scores. `strong` for x(CaO) in [0.56, 0.70], near Ca2SiO4 with no Ca3SiO5 associate: Stolyarova 1991 Table IIb is about 0.6–1.0 dex low, but that absolute scale conflicts with Table Ib. Prior D066 v4 residuals are not carried as v5 scores; D066 v5 shifts predicted log10(a(SiO2)) non-monotonically by 0.076–0.479 dex, peaking near x(CaO)=0.614. Any other loaded identity inside this gate carries `cao-sio2-activity-bias-unscored` instead and does not inherit those residuals. The x(CaO) and T endpoints written as closed are inclusive; x(CaO)=0.56 is strong. The notice is absent below x(CaO)=0.42, above 0.70, below 1873 K, or above 1933 K, including the unvalidated 1973 K map. A parent at exactly 0.01 of the parent-mole total, or a CaO+SiO2 share below 0.98, is not effectively binary. |
 | T_K is not finite or is not positive | ImccTOutsideDatapackDomainError. |
-| An active row is outside its T_domain_K | ImccTOutsideDatapackDomainError, unless allow_extrapolation=True; then the result is marked extrapolated. |
+| An active row is outside its T_domain_K | `evaluate()` continues the same A + B/T fit by default, marks the result extrapolated, and records unquantified temperature uncertainty; `allow_extrapolation=False` raises ImccTOutsideDatapackDomainError. A nonfinite or nonpositive temperature and a nonconvergent solve remain refusals. |
 | extra_mol has a non-finite amount (nan or ±inf) | ImccCompositionIncompleteError naming the non-finite amount. Checked first, before the S/P extension gate, zero-skip, sign check, and ferric screen, so a non-finite `Fe2O3` or S/P amount is reported as non-finite rather than as another refusal. |
 | extra_mol has negative nonzero moles | ImccCompositionIncompleteError from the sign check, including negative `Fe2O3`. A positive `Fe2O3` extra is the ferric refusal; another positive extra is a component-outside-domain refusal. |
 | tol is not convertible to float | built-in TypeError, because `float(tol)` is called outside the guarded `max_iter` conversion. |

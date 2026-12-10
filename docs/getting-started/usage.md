@@ -30,6 +30,11 @@ print("gas:", gas.unit, {"Na": f"{gas['Na']:.6g}", "K": f"{gas['K']:.6g}"})
 print("Mg domain flag:", gas.domain_flags["Mg"])
 ```
 
+`evaluate()` continues active complex fits outside the default pack's
+1700–3000 K run interval by default. The result sets `extrapolated=True` and
+records unquantified temperature extrapolation in its uncertainty mapping;
+pass `allow_extrapolation=False` to refuse an out-of-range complex.
+
 For time-stepped evaluations, pass `y_init` as the natural logs of the prior
 result's `parent_x_star` values for the positive-mole parents, in datapack
 order. If a depleted parent needs a composition homotopy to converge,
