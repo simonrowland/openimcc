@@ -18,6 +18,8 @@
 
 - Continue finite active-complex fits beyond their declared temperature range by default, with extrapolation and uncertainty flags.
 
+- Continue finite full-basis alkali compositions above the validated envelope by default, with an extrapolation flag and unquantified uncertainty.
+
 ### CaSiO3 Hess candidate
 
 - Added the opt-in `casio3-hess-candidate` profile and pack, based on D066 v4

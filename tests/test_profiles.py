@@ -102,7 +102,7 @@ def test_default_and_published_profiles_use_imcc_parent_basis() -> None:
     "profile_name",
     (None, "sr-candidate", "p2o5-candidate", "cao-aluminate-candidate"),
 )
-def test_full_canonical_basis_high_alkali_refuses_on_every_profile(
+def test_full_canonical_basis_high_alkali_can_be_refused_on_every_profile(
     profile_name: str | None,
 ) -> None:
     composition = {
@@ -112,7 +112,10 @@ def test_full_canonical_basis_high_alkali_refuses_on_every_profile(
     profile = None if profile_name is None else load_profile(profile_name)
 
     with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError) as exc:
-        evaluate(composition, 1873.0, profile=profile)
+        evaluate(
+            composition, 1873.0, profile=profile,
+            allow_out_of_envelope=False,
+        )
 
     assert exc.value.code == "imcc_composition_outside_validated_envelope"
 

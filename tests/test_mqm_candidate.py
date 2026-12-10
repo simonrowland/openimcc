@@ -594,7 +594,10 @@ def test_ca_sio2_candidate_activities_compare_with_exposed_kume_2000_table_1() -
 def test_composition_envelope_refusal_precedes_mqm_scope_refusal() -> None:
     composition = {"MgO": 20.0, "SiO2": 20.0, "Na2O": 60.0}
     with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError):
-        evaluate(composition, 1873.0, profile="mqm-candidate-v2")
+        evaluate(
+            composition, 1873.0, profile="mqm-candidate-v2",
+            allow_out_of_envelope=False,
+        )
 
     with pytest.raises(ImccMQMCandidateOutOfScopeError) as refusal:
         evaluate(

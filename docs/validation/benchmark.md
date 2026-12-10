@@ -301,8 +301,12 @@ it returns
 0.181818–0.181819 at x = 0.55 and 0.333333–0.333334 at x = 0.60, for both
 Na2O and K2O at 1373.15 K and 1573.15 K. So a value beyond the metasilicate is a
 mass-balance artefact, not a thermodynamic prediction. That is why the
-validated envelope stops at X(Me2O) = 0.5. A full eight-oxide composition
-above that limit remains a typed refusal unless `allow_out_of_envelope=True`.
+validated envelope stops at X(Me2O) = 0.5. A finite full eight-oxide
+composition above that limit is continued by `evaluate()` by default and
+marked outside the validated envelope, with unquantified composition
+uncertainty. It remains a typed refusal when `allow_out_of_envelope=False`.
+The returned activities still reflect the mass-balance artefact described
+above and are not validated thermodynamic predictions.
 
 The same missing complexes probably also degrade the model at X = 0.5, which
 is still inside the envelope. There, free Me2O comes only from dissociation

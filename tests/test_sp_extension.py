@@ -287,6 +287,7 @@ def test_extension_parents_do_not_dilute_oxide_envelope(tmp_path: Path) -> None:
             2500.0,
             pack,
             enable_sp_extension=True,
+            allow_out_of_envelope=False,
         )
 
 

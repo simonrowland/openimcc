@@ -753,14 +753,49 @@ def test_sparse_composition_outside_validated_envelope_evaluates() -> None:
     assert default.D == opted_in.D
 
 
-def test_full_basis_composition_outside_validated_envelope_still_refuses() -> None:
+def test_full_basis_composition_outside_validated_envelope_is_flagged() -> None:
     pack = load_datapack(DATAPACK_PATH)
+    # A quarter each as Na2O and K2O, with the remaining half across six
+    # non-alkali oxides, puts every parent on a full-basis X(Me2O)=0.5 feed.
+    inside_composition = {
+        name: (0.25 if name in {"Na2O", "K2O"} else 0.5 / 6.0)
+        for name in pack.parent_oxides
+    }
+    inside_default = evaluate(inside_composition, 2500.0, pack)
+    inside_opt_out = evaluate(
+        inside_composition, 2500.0, pack, allow_out_of_envelope=False
+    )
+    assert inside_default.labels.envelope_status == "inside"
+    for field in ("parent_activity", "parent_gamma", "complex_x", "species_x"):
+        assert getattr(inside_default, field).tobytes() == getattr(
+            inside_opt_out, field
+        ).tobytes()
+    assert inside_default.D == inside_opt_out.D
+
     composition = {
         name: (0.51 if name == "Na2O" else 0.49 / 7.0)
         for name in pack.parent_oxides
     }
+    default = evaluate(composition, 2500.0, pack)
+    opted_in = evaluate(
+        composition, 2500.0, pack, allow_out_of_envelope=True
+    )
+    assert default.labels.envelope_status == "outside_validated"
+    assert any(
+        flag.startswith("composition-envelope-extrapolation:")
+        for flag in default.labels.flags
+    )
+    assert "composition_envelope_extrapolation" in (
+        default.uncertainty["Na2O"].unquantified
+    )
+    for field in ("parent_activity", "parent_gamma", "complex_x", "species_x"):
+        assert getattr(default, field).tobytes() == getattr(opted_in, field).tobytes()
+    assert default.D == opted_in.D
+
     with pytest.raises(ImccCompositionOutsideValidatedEnvelopeError) as exc:
-        evaluate(composition, 2500.0, pack)
+        evaluate(
+            composition, 2500.0, pack, allow_out_of_envelope=False
+        )
     assert exc.value.code == "imcc_composition_outside_validated_envelope"
     assert "X_Me2O=" in str(exc.value)
     assert "bound 0.5" in str(exc.value)

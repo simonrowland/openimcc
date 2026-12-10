@@ -3764,7 +3764,7 @@ def evaluate(
     extra_mol: Mapping[str, float] | None = None,
     enable_sp_extension: bool = False,
     allow_extrapolation: bool = True,
-    allow_out_of_envelope: bool = False,
+    allow_out_of_envelope: bool = True,
     tol: float = 1.0e-12,
     max_iter: int = 100,
     y_init: Sequence[float] | None = None,
@@ -3803,10 +3803,11 @@ def evaluate(
         the result as extrapolated. If ``False``, refuse when an active
         complex is outside its declared range.
     allow_out_of_envelope:
-        If ``True``, permit a full-basis composition outside the validated
-        Tier-A composition envelope. Sparse inputs using only a subset of the
-        canonical eight oxides are evaluated by default; they are marked
-        ``outside_validated`` only when X(Me2O) exceeds 0.5.
+        If ``True`` (default), evaluate a finite full-basis composition
+        outside the validated Tier-A composition envelope, marking it
+        ``outside_validated`` and recording unquantified envelope uncertainty.
+        If ``False``, refuse that composition. Sparse inputs using only a
+        subset of the canonical eight oxides remain evaluated by default.
     tol:
         Positive, dimensionless maximum relative parent-inventory error
         accepted at the kernel's final certificate. For each positive parent,
@@ -4087,8 +4088,8 @@ def evaluate(
     # 1e-5 relative comparison slack; decimal
     # wt% input for a printed X=0.5 can
     # arrive a few ppm above the ideal ratio after conversion. The 1e-5
-    # cutoff accepts the measured 3.947e-6 rounding residual but still
-    # refuses a composition at X=0.50001.
+    # cutoff accepts the measured 3.947e-6 rounding residual while still
+    # marking a composition at X=0.50001 outside the validated envelope.
     alkali_mol = sum(
         float(vector[parent_oxides.index(name)])
         for name in ("Na2O", "K2O")
@@ -4119,10 +4120,10 @@ def evaluate(
         and float(vector[parent_oxides.index(name)]) > 0.0
         for name in parent_oxides
     )
-    # Keep the historical envelope refusal for full-basis analyses, extension
-    # parents, other nondefault parents, trace components, and the nonconvex
-    # MQM candidate. A sparse subset of the ordinary eight-oxide basis can be
-    # solved.
+    # Preserve the opt-out refusal for full-basis analyses, extension parents,
+    # other nondefault parents, trace components, and the nonconvex MQM
+    # candidate. A sparse subset of the ordinary eight-oxide basis can be
+    # solved under either setting.
     sparse_in_basis = (
         present_default_basis_oxides < len(_EXPECTED_PARENT_OXIDES)
         and not has_active_nondefault_parent
@@ -4647,6 +4648,11 @@ def evaluate(
     }
     coverage: Mapping[str, str] = result.labels.coverage
     flags = list(result.labels.flags)
+    if outside_validated_envelope and not sparse_in_basis:
+        flags.append(
+            f"composition-envelope-extrapolation: X_Me2O={x_me2o:.12g} "
+            "exceeds the validated bound 0.5"
+        )
     trace_notice: TraceComponentsOutsideMeltModelNotice | None = None
     trace_activity_flags: list[TraceActivityFlag] = []
     trace_major_flags: list[TraceMajorBiasFlag] = []
@@ -5203,6 +5209,18 @@ def evaluate(
                 unquantified=(
                     *uncertainty.unquantified,
                     "temperature_extrapolation",
+                ),
+            )
+    if outside_validated_envelope and not sparse_in_basis:
+        for oxide, uncertainty in activity_uncertainty.items():
+            if uncertainty is None:
+                continue
+            activity_uncertainty[oxide] = uncertainty_record(
+                uncertainty.terms,
+                systematic=uncertainty.systematic,
+                unquantified=(
+                    *uncertainty.unquantified,
+                    "composition_envelope_extrapolation",
                 ),
             )
     data_digests = {"melt": binding_digest}
