@@ -9,7 +9,6 @@ import pytest
 
 from openimcc import (
     ImccTraceLimitExceededError,
-    ImccTraceMajorBiasError,
     TraceActivityEstimate,
     TraceActivityFlag,
     element_to_parent_oxide,
@@ -524,13 +523,7 @@ def test_per_major_bounds_flag_rows_and_trace_target_returns_estimate() -> None:
         math.log10(1.0 + 4.0 * 0.002 / silica_flag.x_free)
     )
     refused = next(item for item in flags if not item.scoreable)
-    with pytest.raises(ImccTraceMajorBiasError, match="exceeds 0.01 dex") as error:
-        result.activity(refused.major_oxide)
-    assert isinstance(error.value, ImccComponentOutsideDomainError)
-    assert error.value.code == refused.code
-    assert error.value.major_oxide == refused.major_oxide
-    with pytest.raises(AttributeError):
-        error.value.major_oxide = "MgO"
+    assert result.activity(refused.major_oxide) == result.parent_activity[result.parent_oxides.index(refused.major_oxide)]
     assert result.activity("P2O5") == pytest.approx(notice.activities["P2O5"].activity)
 
 
@@ -556,8 +549,7 @@ def test_unverified_monoxide_envelope_uses_strict_bound_and_caps_major_rows() ->
     assert "mn_calibrated_envelope_v3" in str(sodium)
     assert sodium.limiting_cap_dex == 0.01
     assert not sodium.scoreable
-    with pytest.raises(ImccTraceMajorBiasError):
-        dilute.activity("Na2O")
+    assert dilute.activity("Na2O") == dilute.parent_activity[dilute.parent_oxides.index("Na2O")]
 
     concentrated = evaluate(
         _mole_fraction_composition(_MARE_BASALT_WT, "CoO", 0.01),
@@ -572,8 +564,7 @@ def test_unverified_monoxide_envelope_uses_strict_bound_and_caps_major_rows() ->
     assert concentrated_flags
     assert all(not item.scoreable for item in concentrated_flags)
     assert all(item.bias_bound_dex > 0.01 for item in concentrated_flags)
-    with pytest.raises(ImccComponentOutsideDomainError, match="exceeds 0.01 dex"):
-        concentrated.activity("Na2O")
+    assert concentrated.activity("Na2O") == concentrated.parent_activity[concentrated.parent_oxides.index("Na2O")]
 
     amphoteric = evaluate(
         _mole_fraction_composition(_MARE_BASALT_WT, "Cr2O3", 0.001),
@@ -636,16 +627,12 @@ def test_gas_trace_bias_uses_melt_envelope_flags(packaged_gas_pack) -> None:
         return _major_activities(melt), weight_composition
 
     dilute_activities, dilute_composition = evaluate_composition(0.001)
-    with pytest.raises(ImccTraceMajorBiasError) as sodium_refusal:
-        evaluate_gas(
-            dilute_activities,
-            1800.0,
-            1.0e-8,
-            packaged_gas_pack,
-            gas_species="Na",
-            composition_wt_pct=dilute_composition,
-        )
-    assert sodium_refusal.value.major_oxide == "Na2O"
+    sodium_gas = evaluate_gas(
+        dilute_activities, 1800.0, 1.0e-8, packaged_gas_pack,
+        gas_species="Na", composition_wt_pct=dilute_composition,
+    )
+    assert "Na" in sodium_gas
+    assert not sodium_gas.domain_flags["Na"].scoreable
 
     dilute_gas = evaluate_gas(
         dilute_activities,
@@ -668,18 +655,12 @@ def test_gas_trace_bias_uses_melt_envelope_flags(packaged_gas_pack) -> None:
     assert any("±0.76 dex pO2" in flag for flag in magnesium_flag.prior_flags)
 
     concentrated_activities, concentrated_composition = evaluate_composition(0.01)
-    with pytest.raises(ImccTraceMajorBiasError) as refusal:
-        evaluate_gas(
-            concentrated_activities,
-            1800.0,
-            1.0e-8,
-            packaged_gas_pack,
-            gas_species=("Na", "SiO"),
-            composition_wt_pct=concentrated_composition,
-        )
-    assert isinstance(refusal.value, ImccComponentOutsideDomainError)
-    assert refusal.value.code == TraceMajorBiasFlag.code
-    assert refusal.value.major_oxide == "Na2O"
+    gas = evaluate_gas(
+        concentrated_activities, 1800.0, 1.0e-8, packaged_gas_pack,
+        gas_species=("Na", "SiO"), composition_wt_pct=concentrated_composition,
+    )
+    assert set(gas) == {"Na", "SiO"}
+    assert all(not gas.domain_flags[name].scoreable for name in gas)
 
 
 def test_ga_gas_conversion_identity_and_kems_fit_domain(packaged_gas_pack) -> None:

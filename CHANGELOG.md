@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Return major activities and gas pressures above the advisory trace bias cap, retaining conservative mass-balance uncertainty flags.
+
 ### CaSiO3 Hess candidate
 
 - Added the opt-in `casio3-hess-candidate` profile and pack, based on D066 v4

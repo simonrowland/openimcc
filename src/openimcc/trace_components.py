@@ -521,7 +521,7 @@ class TraceActivityFlag(str):
 
 
 class TraceMajorBiasFlag(str):
-    """Typed per-major bound and row-scoring decision."""
+    """Conservative mass-balance bound; scoreable is advisory, not an output gate."""
 
     code = "trace_major_activity_bound"
 
@@ -538,7 +538,7 @@ class TraceMajorBiasFlag(str):
         additional_major_flags: tuple["TraceMajorBiasFlag", ...] = (),
         envelope_flags: tuple[tuple[str, float, str, str], ...] = (),
     ):
-        disposition = "scoreable" if scoreable else "refused"
+        disposition = "within advisory cap" if scoreable else "above advisory cap"
         envelope_domains = {
             MN_CALIBRATED_ENVELOPE_ID: {
                 "temperature_range_K": ENVELOPE_T_RANGE_K,
@@ -560,7 +560,7 @@ class TraceMajorBiasFlag(str):
         )
         message = "; ".join((
             f"trace_major_activity_bound: {major_oxide} x_free={x_free:.12g} "
-            f"bias_bound_dex={bias_bound_dex:.12g} row={disposition}",
+            f"conservative mass-balance bias_bound_dex={bias_bound_dex:.12g} ({disposition})",
             *envelope_text,
             *prior_flags,
         ))

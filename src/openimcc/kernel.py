@@ -1040,27 +1040,9 @@ class ImccResult:
             ) from None
 
     def activity(self, name: str) -> float:
-        """Return one modeled parent or registered trace activity by name."""
+        """Return a raw activity; systematic bounds remain in labels.notices."""
         notices = getattr(self.labels, "notices", ())
         if name in self.parent_oxides:
-            for notice in notices:
-                if (
-                    getattr(notice, "major_oxide", None) == name
-                    and not getattr(notice, "scoreable", True)
-                ):
-                    bound = float(
-                        getattr(
-                            notice,
-                            "limiting_bound_dex",
-                            getattr(notice, "bias_bound_dex", math.inf),
-                        )
-                    )
-                    cap = float(getattr(notice, "limiting_cap_dex", 0.01))
-                    raise ImccTraceMajorBiasError(
-                        f"{name} row refused: trace-component bias bound "
-                        f"{bound:.12g} dex exceeds {cap:g} dex",
-                        name,
-                    )
             return float(self.parent_activity[self._parent_index(name)])
         for notice in notices:
             if getattr(notice, "oxide", None) == name and hasattr(

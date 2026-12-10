@@ -55,7 +55,6 @@ from openimcc.kernel import (
     ImccComponentOutsideDomainError,
     ImccCompositionIncompleteError,
     ImccRefusal,
-    ImccTraceMajorBiasError,
     _canonical_published_serialization,
 )
 from openimcc.liquid_reference import (
@@ -4714,24 +4713,6 @@ def evaluate_gas(
                     parent_refusal.reason,
                     triggers=parent_refusal.triggers,
                 )
-            refused = tuple(
-                major_bias_flags[parent]
-                for parent in parents
-                if parent in major_bias_flags
-                and not major_bias_flags[parent].scoreable
-            )
-            if refused:
-                bound_reasons = "; ".join(
-                    f"{flag.major_oxide} bound {flag.bias_bound_dex:.6g} dex "
-                    f"exceeds {flag.limiting_cap_dex:.6g} dex"
-                    for flag in refused
-                )
-                return TraceGasChannelRefusal(
-                    species,
-                    "major gas row exceeds the trace bias limit: "
-                    + bound_reasons,
-                    major_flags=refused,
-                )
         return None
 
     if requested_channels is not None:
@@ -4749,14 +4730,6 @@ def evaluate_gas(
             None,
         )
         if selected_refusal is not None:
-            if selected_refusal.major_flags:
-                major_oxide = min(
-                    flag.major_oxide
-                    for flag in selected_refusal.major_flags
-                )
-                raise ImccTraceMajorBiasError(
-                    str(selected_refusal), major_oxide
-                )
             if isinstance(selected_refusal, _P2O5AssociatesIncompleteRefusal):
                 raise ImccP2O5AssociatesIncompleteError(
                     selected_refusal.species, selected_refusal.reason

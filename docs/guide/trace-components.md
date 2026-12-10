@@ -7,8 +7,8 @@ It solves the eight majors after renormalizing over those majors. A typed
 the total, and a per-major `bias_bound_dex`. Each row uses the strict
 mass-balance bound `b = log10(1 + Σ((1 + ν) x_trace) / x_free)`, where `x_free`
 is the solved free-major fraction and `ν` is the registered maximum binding
-stoichiometry. The bound is capped at 0.01 dex; rows above the cap refuse that
-major's `activity()` request while preserving the other rows.
+stoichiometry. The conservative mass-balance bound is reported even above 0.01 dex;
+activities remain available and scoring eligibility is the caller's decision.
 
 The MnO and Cr₂O₃ class calibration grids span 1400–2200 K and ΔIW −6 to +4.
 The grids apply to helper-based activity estimates. The D066 `evaluate()` path
@@ -36,11 +36,8 @@ refused unless the caller supplies the corresponding gas-standard activity.
 Elemental S uses the sulfur helper to supply a(S2)=f(S2)/p° on the JANAF
 1-bar gas standard. Above 0.1 mol% halogen or sulfur, Na/K vapor channels and
 sulfur-bearing channels are also refused with typed channel notices.
-When `composition_wt_pct` includes registered traces, gas channels that use a
-major oxide with a strict trace `bias_bound_dex` above 0.01 are also omitted.
-Each omission names the affected major, its bound, and the 0.01 dex cap. This
-is a deliberate validity gate for trace-bearing compositions; it does not
-change the caller-supplied major activities or the retained silicon channels.
+When `composition_wt_pct` includes registered traces, gas channels retain
+the conservative bounds of their major parents in their domain flags.
 Nonzero or invalid composition keys outside the melt basis and registered
 trace set are refused with the melt evaluator's typed error; known traces
 above their caps use its trace-limit error. Finite numeric zero-valued
