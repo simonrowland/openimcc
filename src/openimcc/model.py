@@ -272,7 +272,12 @@ _SCORED_PACK_IDENTITIES = MappingProxyType(
         (
             "IMCC-SF04-D066",
             "0879f5a8e94dfd844ed5cfcd900677b496a89e717a85f320b3e0b374ebcdc3b0",
-        ): MappingProxyType({"alkali-bias": "−1.18 to −1.24 dex"}),
+        ): MappingProxyType(
+            {
+                "alkali-bias": "−1.18 to −1.24 dex",
+                "melt-composition-envelope": None,
+            }
+        ),
         _SCORED_D066_V5_IDENTITY: MappingProxyType(
             {
                 "alkali-bias": "−1.17 to −1.22 dex",
@@ -280,7 +285,6 @@ _SCORED_PACK_IDENTITIES = MappingProxyType(
                 "cao-sio2-activity-bias": None,
                 "cao-tio2-activity-bias": None,
                 "multicomponent-activity-pattern": None,
-                "melt-composition-envelope": None,
                 "anorthite-row-sensitivity": None,
                 "silicate-vapour-product-low-near-liquidus": None,
                 "low-temperature-uncertain": None,
@@ -1003,14 +1007,16 @@ def _multicomponent_activity_pattern_notice(
     return _coded_melt_notice("multicomponent-activity-pattern", score, message)
 
 
-# Family rules use normalized parent-oxide mole fractions; an active nontrace
-# oxide is strictly above x=0.01. At x(SiO2)<0.40, CMAS has 35 direct-activity
-# rows with RMSE 0.860 dex inside versus 62 rows / 0.545 dex outside; matched-
-# peer values are 35 / 0.533 versus 52 / 0.578. Binary MgO-SiO2 has 10 / 0.959
-# inside versus 62 / 0.295 outside; matched-peer values are 10 / 0.734 versus
-# 62 / 0.851. For the binary, x(SiO2)<0.40 implies x(MgO)>0.60, so
-# MgO/SiO2>0.60/0.40=1.5 (dimensionless; equality at the boundary), or
-# x(SiO2)<0.40 <=> MgO/SiO2>1.5.
+# Family rules use normalized parent-oxide mole fractions; every parent above
+# x=0.01 participates in family identity. Separate trace inputs are omitted,
+# but MnO joined to the parent vector counts. At x(SiO2)<0.40, CMAS has 35
+# direct-activity rows / RMSE 0.860 dex inside versus 62 / 0.545 outside;
+# matched-peer values are 35 / 0.533 inside versus 52 / 0.578 outside. Binary
+# MgO-SiO2 has 10 / 0.959 inside versus 62 / 0.295 outside; matched-peer
+# values are 10 / 0.734 versus 62 / 0.851. In a pure binary,
+# x(MgO)+x(SiO2)=1, hence x(SiO2)<0.40 iff MgO/SiO2>1.5. The gate allows
+# other oxides at or below 0.01, so the ratio is descriptive, not a trigger,
+# outside the pure binary.
 # CMAS+TiO2 has no scored direct-activity rows and receives a coverage notice.
 _MELT_COMPOSITION_ENVELOPE_MIN_MOLE_FRACTION = 0.01
 _MELT_COMPOSITION_ENVELOPE_SILICA_MAX = 0.40
@@ -1022,7 +1028,6 @@ _MELT_COMPOSITION_ENVELOPE_CMAS_OXIDES = frozenset(
 def _melt_composition_envelope_notice(
     parent_oxides: Sequence[str],
     parent_mole_fractions: np.ndarray,
-    trace_oxides: Sequence[str],
     temperature_K: float,
     model_id: str,
     binding_digest: str,
@@ -1033,12 +1038,10 @@ def _melt_composition_envelope_notice(
         name: float(parent_mole_fractions[index])
         for index, name in enumerate(parent_oxides)
     }
-    trace_oxide_names = frozenset(trace_oxides)
     active_oxides = frozenset(
         name
         for name, fraction in fractions.items()
-        if name not in trace_oxide_names
-        and fraction > _MELT_COMPOSITION_ENVELOPE_MIN_MOLE_FRACTION
+        if fraction > _MELT_COMPOSITION_ENVELOPE_MIN_MOLE_FRACTION
     )
     silica = fractions.get("SiO2", 0.0)
     cmas_oxides = _MELT_COMPOSITION_ENVELOPE_CMAS_OXIDES
@@ -1083,13 +1086,13 @@ def _melt_composition_envelope_notice(
         f"x(Al2O3)={descriptors['x_Al2O3']:.6g}, "
         f"x(TiO2)={descriptors['x_TiO2']:.6g}, T={temperature_K:.6g} K"
     )
-    if rule == "silica-poor-cmas":
+    if rule == "silica-poor-cmas" and score == "scored":
         rationale = (
             "Direct-activity RMSE was 0.860 dex over 35 rows inside and "
             "0.545 dex over 62 rows outside; matched-peer RMSE was 0.533 "
             "dex over 35 inside and 0.578 dex over 52 outside."
         )
-    elif rule == "silica-poor-mgo-silicate":
+    elif rule == "silica-poor-mgo-silicate" and score == "scored":
         ratio = descriptors["x_MgO"] / silica
         descriptors["MgO_to_SiO2"] = ratio
         descriptor_text += f", MgO/SiO2={ratio:.6g}"
@@ -1100,20 +1103,34 @@ def _melt_composition_envelope_notice(
             "0.851 dex over 62 outside, so peer errors remain substantial "
             "on both sides."
         )
+    elif rule == "silica-poor-cmas":
+        rationale = (
+            "Low-silica CMAS activity evidence was measured on D066 v4; "
+            "this pack has not been scored."
+        )
+    elif rule == "silica-poor-mgo-silicate":
+        ratio = descriptors["x_MgO"] / silica
+        descriptors["MgO_to_SiO2"] = ratio
+        descriptor_text += f", MgO/SiO2={ratio:.6g}"
+        rationale = (
+            "Lower-confidence candidate: binary activity evidence was "
+            "measured on D066 v4; this pack has not been scored."
+        )
     else:
         rationale = (
             "Coverage only: this family has no scored direct-activity "
             "evidence."
         )
-    status = (
-        "scored on this pack"
-        if score == "scored"
-        else "unscored for this pack"
-    )
-    message = (
-        f"melt-composition-envelope: {rule} ({status}); {descriptor_text}. "
-        f"{rationale}"
-    )
+    if score == "scored":
+        message = (
+            f"melt-composition-envelope: {rule} (scored); "
+            f"{descriptor_text}. {rationale}"
+        )
+    else:
+        message = (
+            f"melt-composition-envelope-unscored: {rule}; "
+            f"{descriptor_text}. {rationale}"
+        )
     return _coded_melt_notice(
         "melt-composition-envelope", score, message, metadata=descriptors
     )
@@ -5027,7 +5044,6 @@ def evaluate(
     melt_composition_envelope_notice = _melt_composition_envelope_notice(
         parent_oxides,
         result.parent_x,
-        tuple(trace_moles),
         T_K,
         model_id,
         binding_digest,

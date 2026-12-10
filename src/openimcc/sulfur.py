@@ -48,6 +48,10 @@ _MELT_NOTICE_FORWARD_CODES = {
     ("multicomponent-activity-pattern", "unscored"): (
         "multicomponent-activity-pattern-unscored"
     ),
+    ("melt-composition-envelope", "scored"): "melt-composition-envelope",
+    ("melt-composition-envelope", "unscored"): (
+        "melt-composition-envelope-unscored"
+    ),
     ("anorthite-row-sensitivity", "scored"): (
         "anorthite-row-sensitivity"
     ),

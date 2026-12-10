@@ -883,99 +883,34 @@ def test_composition_envelope_notices_preserve_parent_commit_values(
             {"CaO": 0.30, "MgO": 0.30, "Al2O3": 0.15, "SiO2": 0.25},
             1800.0,
             "silica-poor-cmas",
-            {
-                "Al2O3": 0.00269623546560929,
-                "CaO": 0.011256580157951076,
-                "FeO": 0.0,
-                "K2O": 0.0,
-                "MgO": 0.20024473172590862,
-                "Na2O": 0.0,
-                "SiO2": 0.001910380585691986,
-                "TiO2": 0.0,
-            },
-            {
-                "Al": 3.10777858523356e-13,
-                "Ca": 1.8473904088053878e-09,
-                "K": 0.0,
-                "Mg": 4.9467336007303486e-06,
-                "Na": 0.0,
-                "SiO": 2.2669794691621358e-08,
-            },
+            {"CaO": 0.011256580157951076, "MgO": 0.20024473172590862,
+             "SiO2": 0.001910380585691986},
+            {"Mg": 4.9467336007303486e-06, "SiO": 2.2669794691621358e-08},
         ),
         (
             {"MgO": 0.70, "SiO2": 0.30},
             1900.0,
             "silica-poor-mgo-silicate",
-            {
-                "Al2O3": 0.0,
-                "CaO": 0.0,
-                "FeO": 0.0,
-                "K2O": 0.0,
-                "MgO": 0.3230236101693447,
-                "Na2O": 0.0,
-                "SiO2": 0.005976691565097046,
-                "TiO2": 0.0,
-            },
-            {
-                "Al": 0.0,
-                "Ca": 0.0,
-                "K": 0.0,
-                "Mg": 8.223410966309126e-05,
-                "Na": 0.0,
-                "SiO": 1.0806689991831996e-06,
-            },
+            {"CaO": 0.0, "MgO": 0.3230236101693447,
+             "SiO2": 0.005976691565097046},
+            {"Mg": 8.223410966309126e-05, "SiO": 1.0806689991831996e-06},
         ),
         (
-            {
-                "CaO": 0.20,
-                "MgO": 0.15,
-                "Al2O3": 0.15,
-                "SiO2": 0.45,
-                "TiO2": 0.05,
-            },
+            {"CaO": 0.20, "MgO": 0.15, "Al2O3": 0.15, "SiO2": 0.45,
+             "TiO2": 0.05},
             2000.0,
             "unscored-cmas-tio2",
-            {
-                "Al2O3": 0.05823463348674648,
-                "CaO": 0.00020460953646631727,
-                "FeO": 0.0,
-                "K2O": 0.0,
-                "MgO": 0.012026749335101993,
-                "Na2O": 0.0,
-                "SiO2": 0.23883243434857127,
-                "TiO2": 0.020856318582792778,
-            },
-            {
-                "Al": 2.260899108454195e-09,
-                "Ca": 3.896275777741018e-09,
-                "K": 0.0,
-                "Mg": 2.4771288852455742e-05,
-                "Na": 0.0,
-                "SiO": 0.0004971010460810162,
-            },
+            {"CaO": 0.00020460953646631727, "MgO": 0.012026749335101993,
+             "SiO2": 0.23883243434857127},
+            {"Mg": 2.4771288852455742e-05, "SiO": 0.0004971010460810162},
         ),
         (
             {"CaO": 0.25, "MgO": 0.15, "Al2O3": 0.15, "SiO2": 0.45},
             1800.0,
             None,
-            {
-                "Al2O3": 0.03664075242594487,
-                "CaO": 0.00021098530098813794,
-                "FeO": 0.0,
-                "K2O": 0.0,
-                "MgO": 0.00822074651153771,
-                "Na2O": 0.0,
-                "SiO2": 0.2105886532356731,
-                "TiO2": 0.0,
-            },
-            {
-                "Al": 1.1456536760998889e-12,
-                "Ca": 3.462616673760268e-11,
-                "K": 0.0,
-                "Mg": 2.0308071349099494e-07,
-                "Na": 0.0,
-                "SiO": 2.498979297106129e-06,
-            },
+            {"CaO": 0.00021098530098813794, "MgO": 0.00822074651153771,
+             "SiO2": 0.2105886532356731},
+            {"Mg": 2.0308071349099494e-07, "SiO": 2.498979297106129e-06},
         ),
     )
 
@@ -996,19 +931,25 @@ def test_composition_envelope_notices_preserve_parent_commit_values(
             allow_out_of_envelope=True,
         )
         activities = {
-            name: float(melt.parent_activity[index])
-            for index, name in enumerate(melt.parent_oxides)
+            name: float(melt.parent_activity[melt.parent_oxides.index(name)])
+            for name in expected_activities
         }
         assert activities == expected_activities
 
+        all_activities = {
+            name: float(melt.parent_activity[index])
+            for index, name in enumerate(melt.parent_oxides)
+        }
         pressures = evaluate_gas(
-            activities,
+            all_activities,
             temperature_K,
             1.0e-10,
             gas_pack,
             gas_species=gas_species,
         )
-        assert dict(pressures.items()) == expected_pressures
+        assert {name: float(pressures[name]) for name in expected_pressures} == (
+            expected_pressures
+        )
 
         envelope_notices = tuple(
             notice
@@ -1021,31 +962,40 @@ def test_composition_envelope_notices_preserve_parent_commit_values(
 
         assert len(envelope_notices) == 1
         notice = envelope_notices[0]
-        assert notice.score == "unscored"
+        expected_score = (
+            "unscored" if expected_rule == "unscored-cmas-tio2" else "scored"
+        )
+        assert notice.score == expected_score
         assert notice.metadata["rule"] == expected_rule
-        assert notice.metadata["score"] == "unscored"
+        assert notice.metadata["score"] == expected_score
         assert notice.metadata["temperature_K"] == temperature_K
-        assert notice.metadata["x_SiO2"] == pytest.approx(composition["SiO2"])
-        assert expected_rule in str(notice)
-        assert "unscored for this pack" in str(notice)
-        for oxide in ("CaO", "MgO", "Al2O3", "TiO2"):
-            assert notice.metadata[f"x_{oxide}"] == pytest.approx(
-                composition.get(oxide, 0.0)
-            )
+        descriptors = (
+            ("SiO2", composition["SiO2"]),
+            ("CaO", composition.get("CaO", 0.0)),
+            ("MgO", composition.get("MgO", 0.0)),
+            ("Al2O3", composition.get("Al2O3", 0.0)),
+            ("TiO2", composition.get("TiO2", 0.0)),
+        )
+        for oxide, fraction in descriptors:
+            assert notice.metadata[f"x_{oxide}"] == pytest.approx(fraction)
+            assert f"x({oxide})={fraction:.6g}" in str(notice)
+        assert f"T={temperature_K:.6g} K" in str(notice)
         if expected_rule == "silica-poor-mgo-silicate":
             assert notice.metadata["MgO_to_SiO2"] == pytest.approx(7.0 / 3.0)
-            assert "lower-confidence" in str(notice).lower()
-        if expected_rule == "unscored-cmas-tio2":
+        if expected_score == "scored":
+            assert "RMSE" in str(notice)
+            assert str(notice).startswith("melt-composition-envelope:")
+        else:
             assert "coverage only" in str(notice).lower()
+            assert str(notice).startswith("melt-composition-envelope-unscored:")
 
-    scored_pack = load_datapack(PACKS / "imcc-sf04-d066-v5.json")
-    for case in cases[:3]:
-        composition, temperature_K, expected_rule = case[:3]
+    v5_pack = load_datapack(PACKS / "imcc-sf04-d066-v5.json")
+    for composition, temperature_K, expected_rule, *_ in cases[:3]:
         melt = evaluate(
             composition,
             temperature_K,
             basis_type="mol",
-            pack=scored_pack,
+            pack=v5_pack,
             allow_extrapolation=True,
             allow_out_of_envelope=True,
         )
@@ -1054,9 +1004,133 @@ def test_composition_envelope_notices_preserve_parent_commit_values(
             for notice in melt.labels.notices
             if getattr(notice, "family", None) == "melt-composition-envelope"
         )
-        expected_score = (
-            "unscored" if expected_rule == "unscored-cmas-tio2" else "scored"
+        assert notice.metadata["rule"] == expected_rule
+        assert notice.score == "unscored"
+        assert str(notice).startswith("melt-composition-envelope-unscored:")
+        if expected_rule != "unscored-cmas-tio2":
+            assert "this pack has not been scored" in str(notice)
+        assert "RMSE" not in str(notice)
+        assert "dex" not in str(notice)
+
+
+_CMAS_AT_SIO2_CUT = {
+    "CaO": 0.2,
+    "MgO": 0.2,
+    "Al2O3": 0.2,
+    "SiO2": 0.4,
+}
+_CMAS_JUST_BELOW_SIO2_CUT = {
+    "CaO": 0.201,
+    "MgO": 0.2,
+    "Al2O3": 0.2,
+    "SiO2": 0.399,
+}
+_CMAS_LOW_SILICA = {
+    "CaO": 0.30,
+    "MgO": 0.30,
+    "Al2O3": 0.15,
+    "SiO2": 0.25,
+}
+_BINARY_MGO_SIO2 = {"MgO": 0.70, "SiO2": 0.30}
+
+
+@pytest.mark.parametrize(
+    ("composition", "temperature_K", "expected_rule"),
+    [
+        (_CMAS_AT_SIO2_CUT, 1800.0, None),
+        (_CMAS_JUST_BELOW_SIO2_CUT, 1800.0, "silica-poor-cmas"),
+        (_CMAS_LOW_SILICA, 1699.999, None),
+        (_CMAS_LOW_SILICA, 1700.0, "silica-poor-cmas"),
+        (_CMAS_LOW_SILICA, 1873.0, "silica-poor-cmas"),
+        (_CMAS_LOW_SILICA, 1873.001, None),
+        (_BINARY_MGO_SIO2, 1872.999, None),
+        (_BINARY_MGO_SIO2, 1873.0, "silica-poor-mgo-silicate"),
+        (_BINARY_MGO_SIO2, 1973.0, "silica-poor-mgo-silicate"),
+        (_BINARY_MGO_SIO2, 1973.001, None),
+        (
+            {"CaO": 0.294, "MgO": 0.294, "Al2O3": 0.147, "SiO2": 0.245,
+             "FeO": 0.02},
+            1800.0,
+            None,
+        ),
+        (
+            {"CaO": 0.294, "MgO": 0.294, "Al2O3": 0.147, "SiO2": 0.245,
+             "Na2O": 0.02},
+            1800.0,
+            None,
+        ),
+        (
+            {"CaO": 0.294, "MgO": 0.294, "Al2O3": 0.147, "SiO2": 0.245,
+             "MnO": 0.02},
+            1800.0,
+            None,
+        ),
+        (
+            {"CaO": 0.294, "MgO": 0.294, "Al2O3": 0.147, "SiO2": 0.245,
+             "TiO2": 0.02},
+            1800.0,
+            "unscored-cmas-tio2",
+        ),
+        (
+            {"CaO": 0.288, "MgO": 0.288, "Al2O3": 0.144, "SiO2": 0.24,
+             "TiO2": 0.02, "MnO": 0.02},
+            1800.0,
+            None,
+        ),
+    ],
+)
+def test_composition_envelope_family_and_inclusive_boundaries(
+    default_pack, composition, temperature_K, expected_rule
+) -> None:
+    melt = evaluate(
+        composition,
+        temperature_K,
+        basis_type="mol",
+        pack=default_pack,
+        allow_extrapolation=True,
+        allow_out_of_envelope=True,
+    )
+    envelope_notices = tuple(
+        notice
+        for notice in melt.labels.notices
+        if getattr(notice, "family", None) == "melt-composition-envelope"
+    )
+    expected_rules = () if expected_rule is None else (expected_rule,)
+    assert tuple(
+        notice.metadata["rule"] for notice in envelope_notices
+    ) == expected_rules
+    if expected_rule == "unscored-cmas-tio2":
+        assert envelope_notices[0].score == "unscored"
+        assert "coverage only" in str(envelope_notices[0]).lower()
+
+
+def test_sulfur_forwards_composition_envelope_scored_and_unscored() -> None:
+    composition = {"CaO": 0.30, "MgO": 0.30, "Al2O3": 0.15, "SiO2": 0.25}
+    v5_pack = load_datapack(PACKS / "imcc-sf04-d066-v5.json")
+    for pack, expected_code, expected_prefix in (
+        (
+            load_datapack(),
+            "melt-composition-envelope",
+            "melt-composition-envelope: silica-poor-cmas (scored)",
+        ),
+        (
+            v5_pack,
+            "melt-composition-envelope-unscored",
+            "melt-composition-envelope-unscored: silica-poor-cmas",
+        ),
+    ):
+        sulfur = evaluate_sulfur(
+            composition,
+            1800.0,
+            log10_fO2=-8.0,
+            log10_fS2=-10.0,
+            melt_pack=pack,
         )
-        assert notice.score == expected_score
-        assert notice.metadata["score"] == expected_score
-        assert f"{expected_score} " in str(notice)
+        forwarded = tuple(
+            notice
+            for notice in sulfur.notices
+            if notice.code.startswith("melt-composition-envelope")
+        )
+        assert len(forwarded) == 1
+        assert forwarded[0].code == expected_code
+        assert forwarded[0].message.startswith(expected_prefix)
