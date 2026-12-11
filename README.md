@@ -125,11 +125,14 @@ Output:
 p(Na) = 0.000266815 bar; p(K) = 6.99669e-06 bar
 ```
 
-**A refusal as data.** 1600 K is below the default run domain, so the CLI
-returns a typed JSON refusal with exit status 2.
+**A refusal as data.** 1600 K is below the fitted 1700-3000 K range of the
+default pack. By default the solve continues and marks the result
+`extrapolated`; that does not turn the fitted range into an accuracy claim.
+With `--no-extrapolation` the CLI instead returns a typed JSON refusal with
+exit status 2.
 
 ```bash
-openimcc solve --temperature 1600 --basis-type mol --oxide SiO2=0.6 --oxide MgO=0.4 --json
+openimcc solve --temperature 1600 --basis-type mol --oxide SiO2=0.6 --oxide MgO=0.4 --no-extrapolation --json
 ```
 
 Output (exit status 2):
@@ -138,9 +141,6 @@ Output (exit status 2):
   "code": "imcc_T_outside_datapack_domain",
   "status": "refused",
 ```
-
-`--allow-extrapolation` returns a result marked as extrapolated; it does not
-turn the run limit into an accuracy claim.
 
 <details>
 <summary>CLI exit codes</summary>
