@@ -492,14 +492,11 @@ exit codes:
   1  usage error -- the invocation was wrong
   2  typed refusal -- the model declined, with a machine-readable code
 
-  A refusal is a RESULT, not a crash: out-of-domain temperature, a full-basis
-  composition outside the validated envelope and a malformed datapack each
-  carry their own code. Use --json to read it as
-  {"status": "refused", "code": ...}. Sparse subsets of the canonical
-  eight-oxide basis are evaluated by default; they are flagged outside the
-  envelope only when the alkali fraction X(Me2O) exceeds 0.5.
-  --allow-extrapolation and --allow-out-of-envelope turn their corresponding
-  refusals into flagged answers.
+  A refusal is a RESULT, not a crash: --no-extrapolation, --no-out-of-envelope
+  and a malformed datapack each have their own code. Use --json to read it as
+  {"status": "refused", "code": ...}. Finite temperature and composition
+  continuations are enabled by default and carry flags; sparse subsets of the
+  canonical eight-oxide basis are also evaluated by default.
 
 examples:
   openimcc describe
@@ -664,15 +661,36 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="enable S and P2O5 parents (IMCC-SF04-EXT packs only)",
     )
-    solve.add_argument(
+    extrapolation = solve.add_mutually_exclusive_group()
+    extrapolation.add_argument(
         "--allow-extrapolation",
+        dest="allow_extrapolation",
         action="store_true",
-        help="evaluate outside declared T domains and mark the result",
+        help="evaluate outside declared T domains and mark the result (default)",
     )
-    solve.add_argument(
+    extrapolation.add_argument(
+        "--no-extrapolation",
+        dest="allow_extrapolation",
+        action="store_false",
+        help="refuse when an active complex fit is outside its declared T domain",
+    )
+    envelope = solve.add_mutually_exclusive_group()
+    envelope.add_argument(
         "--allow-out-of-envelope",
+        dest="allow_out_of_envelope",
         action="store_true",
-        help="evaluate outside the validated composition envelope and mark it",
+        help=(
+            "evaluate outside the validated composition envelope and mark it "
+            "(default)"
+        ),
+    )
+    envelope.add_argument(
+        "--no-out-of-envelope",
+        dest="allow_out_of_envelope",
+        action="store_false",
+        help=(
+            "refuse full-basis compositions outside the validated envelope"
+        ),
     )
     solve.add_argument(
         "--tol", type=float, default=1.0e-12,
@@ -682,7 +700,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-iter", type=int, default=100,
         help="iteration cap before the solve is declared non-convergent (default: 100)",
     )
-    solve.set_defaults(func=_cmd_solve)
+    solve.set_defaults(
+        func=_cmd_solve,
+        allow_extrapolation=True,
+        allow_out_of_envelope=True,
+    )
     return parser
 
 

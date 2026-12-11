@@ -446,3 +446,29 @@ def test_sf04_point_values_match_pre_uncertainty_binary_results() -> None:
             values.extend((float(gas["Na"]).hex(), float(gas["SiO"]).hex()))
             actual = hashlib.sha256("\n".join(values).encode()).hexdigest()
             assert actual == expected_sha256[(has_traces, temperature)]
+
+
+def test_lunar_mn_evidence_extrapolation_has_its_own_uncertainty_token() -> None:
+    lunar_feed = {
+        "SiO2": 45.8,
+        "TiO2": 1.54,
+        "Al2O3": 13.9,
+        "MgO": 9.26,
+        "CaO": 11.3,
+        "Na2O": 0.41,
+        "K2O": 0.103,
+        "Cr2O3": 0.36,
+        "MnO": 0.206,
+        "P2O5": 0.103,
+        "FeO": 17.0,
+    }
+    result = evaluate(lunar_feed, 2400.0, basis_type="wt")
+
+    assert result.extrapolated
+    records = [record for record in result.uncertainty.values() if record is not None]
+    assert records
+    assert all("temperature_extrapolation" not in record.unquantified for record in records)
+    assert all(
+        "mn_evidence_window_extrapolation" in record.unquantified
+        for record in records
+    )

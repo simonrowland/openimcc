@@ -92,6 +92,24 @@ def test_trace_fractions_reject_negative_major_before_normalizing() -> None:
         trace_fractions_from_wt({"SiO2": -10.0, "NiO": 1.0})
 
 
+def test_trace_activity_above_one_is_flagged_as_law_breakdown() -> None:
+    estimate = TraceActivityEstimate(
+        "X2O3", 1.25, 0.01, "synthetic_trace_activity"
+    )
+
+    assert estimate.activity == 1.25
+    assert "activity_exceeds_pure_liquid_standard" in estimate.violated_axes
+    assert any(
+        limitation.startswith("activity_exceeds_pure_liquid_standard:")
+        for limitation in estimate.limitations
+    )
+    assert estimate.uncertainty is not None
+    assert "law_breakdown" in estimate.uncertainty.unquantified
+    assert "activity_exceeds_pure_liquid_standard:" in str(
+        TraceActivityFlag(estimate)
+    )
+
+
 @pytest.mark.parametrize("value", [True, np.bool_(True)])
 def test_trace_fractions_reject_boolean_major_weight(value: object) -> None:
     with pytest.raises(ImccCompositionIncompleteError, match="SiO2"):
@@ -2333,7 +2351,7 @@ def test_chromium_redox_refusal_fallback_flags_above_source_range(
         trace_components, "_redox_trace_result", refuse_associates
     )
     result = evaluate(
-        _weight_composition({"Cr2O3": 0.006}),
+        _weight_composition({"Cr2O3": 0.034}),
         1700.0,
         basis_type="wt",
         allow_extrapolation=True,
@@ -2345,11 +2363,18 @@ def test_chromium_redox_refusal_fallback_flags_above_source_range(
     )
 
     assert estimate.activity is not None
+    assert estimate.activity == pytest.approx(4.18, rel=0.01)
     assert estimate.code == "published_gamma_x_assumption"
     assert estimate.x_source is not None and estimate.x_source > 0.01
     assert "x_CrO1.5_outside_source_range" in estimate.violated_axes
+    assert "activity_exceeds_pure_liquid_standard" in estimate.violated_axes
+    assert any(
+        limitation.startswith("activity_exceeds_pure_liquid_standard:")
+        for limitation in estimate.limitations
+    )
     assert estimate.uncertainty is not None
     assert "trace_activity_extrapolation" in estimate.uncertainty.unquantified
+    assert "law_breakdown" in estimate.uncertainty.unquantified
     assert result.activity("Cr2O3") == pytest.approx(estimate.activity)
     assert isinstance(notice, TraceActivityFlag)
     assert "x_CrO1.5_outside_source_range" in notice

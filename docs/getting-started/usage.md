@@ -31,9 +31,10 @@ print("Mg domain flag:", gas.domain_flags["Mg"])
 ```
 
 `evaluate()` continues active complex fits outside the default pack's
-1700–3000 K run interval by default. The result sets `extrapolated=True` and
-records unquantified temperature extrapolation in its uncertainty mapping;
-pass `allow_extrapolation=False` to refuse an out-of-range complex.
+1700–3000 K run interval by default. An out-of-range fit sets
+`extrapolated=True` and records `temperature_extrapolation` in the affected
+uncertainty records; pass `allow_extrapolation=False` to refuse it. A separate
+Mn evidence-window continuation uses `mn_evidence_window_extrapolation`.
 
 For time-stepped evaluations, pass `y_init` as the natural logs of the prior
 result's `parent_x_star` values for the positive-mole parents, in datapack
@@ -324,16 +325,19 @@ pressure-model evaluation count. The inert-cell caveat above still applies.
 | `1` | usage error — you called it wrong |
 | `2` | **typed refusal** — the model declined, with a machine-readable code |
 
-A refusal is a *result*, not a crash. Out-of-domain temperature, a full-basis
-composition outside the validated envelope, and a malformed pack each produce
-a distinct code on exit 2. Sparse high-alkali inputs made only from a subset
-of the canonical oxide basis are evaluated by default and marked outside the
-envelope. Pass `--allow-extrapolation` or `--allow-out-of-envelope` to turn the
-corresponding refusal into an answer, and the answer is **flagged** — never
-silently extrapolated.
+A refusal is a *result*, not a crash. Finite temperature and composition
+continuations are enabled by default and returned with flags. Use
+`--no-extrapolation` to refuse when an active complex fit is outside its
+declared temperature range, or `--no-out-of-envelope` to refuse a full-basis
+composition outside the validated envelope. A malformed pack still returns a
+typed refusal. Sparse inputs made only from a subset of the canonical oxide
+basis are evaluated by default and marked outside the envelope when their
+alkali fraction exceeds the validated bound.
 
-`ImccTraceLimitExceededError` identifies rejected trace inputs with
-`components`, `fractions` (mole fractions over the complete mixture),
-`per_component_limit`, `total_limit`, and `full_component_exempt`. It keeps
-the `ImccComponentOutsideDomainError` base class and uses the
-`imcc_trace_limit_exceeded` code. Trace bias bounds are advisory; the legacy `ImccTraceMajorBiasError` remains available for compatibility but is no longer raised by the activity accessor.
+`ImccTraceLimitExceededError` remains available for compatibility, including
+its `components`, `fractions` (mole fractions over the complete mixture),
+`per_component_limit`, `total_limit`, `full_component_exempt`, base class, and
+`imcc_trace_limit_exceeded` code, but is never raised. Finite registered trace
+loads return with calibration flags and uncertainty records. Trace bias bounds
+are advisory; the legacy `ImccTraceMajorBiasError` also remains available for
+compatibility but is no longer raised by the activity accessor.

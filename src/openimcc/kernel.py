@@ -1058,6 +1058,48 @@ class ImccResult:
                     uncertainty[name] = uncertainty_record(
                         unquantified=tuple(unquantified)
                     )
+        else:
+            uncertainty = dict(uncertainty)
+
+        above_standard = tuple(
+            (name, float(activity))
+            for name, activity in zip(
+                self.parent_oxides, self.parent_activity, strict=True
+            )
+            # Ignore roundoff at the unit-activity boundary; larger values
+            # indicate a dilute-law breakdown or phase saturation.
+            if float(activity) > 1.0 + 1.0e-12
+        )
+        if above_standard:
+            for name, _activity in above_standard:
+                record = uncertainty.get(name)
+                if record is None:
+                    uncertainty[name] = uncertainty_record(
+                        unquantified=("law_breakdown",)
+                    )
+                    reasons.pop(name, None)
+                elif "law_breakdown" not in record.unquantified:
+                    uncertainty[name] = uncertainty_record(
+                        record.terms,
+                        systematic=record.systematic,
+                        unquantified=(*record.unquantified, "law_breakdown"),
+                    )
+
+            flags = list(getattr(self.labels, "flags", ()))
+            for name, activity in above_standard:
+                flag = (
+                    "activity_exceeds_pure_liquid_standard: "
+                    f"{name} activity={activity:.12g}; dilute law invalid or "
+                    "phase saturated"
+                )
+                if flag not in flags:
+                    flags.append(flag)
+            object.__setattr__(
+                self,
+                "labels",
+                replace(self.labels, flags=tuple(flags)),
+            )
+
         object.__setattr__(self, "uncertainty", MappingProxyType(dict(uncertainty)))
         object.__setattr__(self, "uncertainty_reasons", MappingProxyType(reasons))
 

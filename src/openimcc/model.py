@@ -1222,7 +1222,11 @@ class ImccSPComponentRequiresExtensionError(ImccComponentOutsideDomainError):
 
 
 class ImccTraceLimitExceededError(ImccComponentOutsideDomainError):
-    """Raised when unmodelled trace components exceed their input limits."""
+    """Compatibility-only exception; finite registered trace loads never raise it.
+
+    The type, attributes, and refusal code remain available for callers that
+    imported them before trace loads changed to flagged estimates.
+    """
 
     code = "imcc_trace_limit_exceeded"
 
@@ -4551,6 +4555,8 @@ def evaluate(
                 cold_error.diagnostics["recovery_attempts"] = recovery_attempts
             raise cold_error from None
 
+    complex_temperature_extrapolated = bool(result.extrapolated)
+    mn_evidence_extrapolated = False
     if mno_joint_model:
         temperature = float(T_K)
         outside_mno_evidence = any(
@@ -4568,6 +4574,7 @@ def evaluate(
             )
         )
         if outside_mno_evidence:
+            mn_evidence_extrapolated = True
             result = replace(result, extrapolated=True)
 
     active_excess_terms = tuple(term for term in excess_gibbs_terms if term.active)
@@ -5199,7 +5206,7 @@ def evaluate(
                 ),
                 unquantified=tuple(unquantified),
             )
-    if result.extrapolated:
+    if complex_temperature_extrapolated:
         for oxide, uncertainty in activity_uncertainty.items():
             if uncertainty is None:
                 continue
@@ -5209,6 +5216,20 @@ def evaluate(
                 unquantified=(
                     *uncertainty.unquantified,
                     "temperature_extrapolation",
+                ),
+            )
+    if mn_evidence_extrapolated:
+        # The Mn rows share this mass-action solve, so their evidence window
+        # affects every returned parent activity in the coupled result.
+        for oxide, uncertainty in activity_uncertainty.items():
+            if uncertainty is None:
+                continue
+            activity_uncertainty[oxide] = uncertainty_record(
+                uncertainty.terms,
+                systematic=uncertainty.systematic,
+                unquantified=(
+                    *uncertainty.unquantified,
+                    "mn_evidence_window_extrapolation",
                 ),
             )
     if outside_validated_envelope and not sparse_in_basis:

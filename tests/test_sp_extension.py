@@ -12,12 +12,10 @@ import pytest
 
 from openimcc._constants import R_J_MOL_K
 from openimcc import (
-    ImccComponentOutsideDomainError,
     ImccCompositionOutsideValidatedEnvelopeError,
     ImccDatapack,
     ImccMalformedDatapackError,
     ImccSPComponentRequiresExtensionError,
-    ImccTraceLimitExceededError,
     evaluate,
     load_datapack,
 )
@@ -204,7 +202,7 @@ def test_extension_row_unrepresentable_temperature_endpoint_is_malformed(
 
 
 @pytest.mark.parametrize("component", ["S", "P2O5"])
-def test_plain_pack_accepts_trace_sp_but_refuses_over_limit(component: str) -> None:
+def test_plain_pack_flags_trace_sp_above_dilute_limit(component: str) -> None:
     pack = load_datapack(BASE_DATAPACK)
     result = evaluate(
         {"SiO2": 0.99, component: 0.01},
@@ -217,13 +215,15 @@ def test_plain_pack_accepts_trace_sp_but_refuses_over_limit(component: str) -> N
         for notice in result.labels.notices
     )
 
-    with pytest.raises(ImccTraceLimitExceededError) as exc:
-        evaluate({"SiO2": 0.98, component: 0.02}, 1800.0, pack)
-    assert isinstance(exc.value, ImccComponentOutsideDomainError)
-    assert exc.value.code == "imcc_trace_limit_exceeded"
-    assert exc.value.components == (component,)
-    assert exc.value.fractions[component] == 0.02
-    assert component in str(exc.value)
+    over_limit = evaluate({"SiO2": 0.98, component: 0.02}, 1800.0, pack)
+    assert any(
+        "trace-bias class envelope extrapolated beyond its calibrated x" in flag
+        for flag in over_limit.labels.flags
+    )
+    assert over_limit.uncertainty["SiO2"] is not None
+    assert "trace_bias_class_envelope_extrapolation" in (
+        over_limit.uncertainty["SiO2"].unquantified
+    )
 
 
 def test_extension_requires_explicit_flag(tmp_path: Path) -> None:

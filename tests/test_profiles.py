@@ -11,7 +11,6 @@ import pytest
 from openimcc import (
     ImccCompositionOutsideValidatedEnvelopeError,
     ImccLiquidStandardMismatchError,
-    ImccTraceLimitExceededError,
     PackStandardNotice,
     ProfileConflictError,
     ProfileRedoxUnavailableError,
@@ -27,6 +26,7 @@ from openimcc.gas import (
     evaluate_gas_saturation,
     gas_boiling_temperature,
 )
+from openimcc.redox import RedoxNoLiveCoupleError
 
 
 _BASALT = {
@@ -365,14 +365,31 @@ def test_sr_candidate_gas_composition_matches_candidate_melt_activities(
 
 
 @pytest.mark.parametrize("profile", (None, "openimcc"))
-def test_default_profile_keeps_sro_trace_limit(profile: str | None) -> None:
-    with pytest.raises(ImccTraceLimitExceededError):
+def test_fe_free_sro_composition_keeps_redox_refusal(profile: str | None) -> None:
+    with pytest.raises(RedoxNoLiveCoupleError):
         evaluate(
             {"SrO": 50.0, "Al2O3": 50.0},
             2000.0,
             profile=profile,
             basis_type="wt",
         )
+
+
+@pytest.mark.parametrize("profile", (None, "openimcc"))
+def test_fe_bearing_five_wt_pct_sro_returns_flagged_activity(
+    profile: str | None,
+) -> None:
+    composition = {**_BASALT, "SiO2": _BASALT["SiO2"] - 5.0, "SrO": 5.0}
+    result = evaluate(composition, 2000.0, profile=profile, basis_type="wt")
+
+    estimate = result.trace_activities()["SrO"]
+    assert estimate.activity is not None
+    assert "trace_fraction_outside_dilute_calibration" in estimate.violated_axes
+    assert estimate.uncertainty is not None
+    assert any(
+        isinstance(notice, str) and "SrO activity=" in notice
+        for notice in result.labels.notices
+    )
 
 
 def test_openimcc_profile_matches_readme_quickstart_values_bit_for_bit(

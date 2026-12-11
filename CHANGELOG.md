@@ -16,9 +16,9 @@
 
 - Record explicitly requested ion channels as omitted when ion opt-in is off, while returning other requested gas channels.
 
-- Continue finite active-complex fits beyond their declared temperature range by default, with extrapolation and uncertainty flags.
+- Flip the library and CLI defaults to return finite temperature and full-basis composition continuations with flags; default receipts record `allow_extrapolation=True` and `allow_out_of_envelope=True`.
 
-- Continue finite full-basis alkali compositions above the validated envelope by default, with an extrapolation flag and unquantified uncertainty.
+- Retain returned trace and parent activities above the pure-liquid standard with an explicit flag and unquantified `law_breakdown` uncertainty.
 
 ### CaSiO3 Hess candidate
 

@@ -11,6 +11,7 @@ Rung-1 gates for the IMCC-SF04 melt-equilibrium kernel.
 
 from __future__ import annotations
 
+from dataclasses import replace
 import warnings
 
 import numpy as np
@@ -447,6 +448,23 @@ def test_refusal_T_outside_domain() -> None:
     res = solve_imcc_sf04(parent, 900.0, pack, allow_extrapolation=True)
     assert res.extrapolated is True
     assert_solve_ok(res, pack)
+
+
+def test_parent_activity_above_one_is_flagged_without_changing_value() -> None:
+    pack = make_ab_datapack()
+    result = solve_imcc_sf04(np.array([0.5, 0.5]), 1800.0, pack)
+    activities = result.parent_activity.copy()
+    activities[0] = 1.25
+
+    flagged = replace(result, parent_activity=activities)
+
+    assert flagged.activity("A") == 1.25
+    assert any(
+        flag.startswith("activity_exceeds_pure_liquid_standard: A")
+        for flag in flagged.labels.flags
+    )
+    assert flagged.uncertainty["A"] is not None
+    assert "law_breakdown" in flagged.uncertainty["A"].unquantified
 
 
 def test_refusal_composition_incomplete() -> None:

@@ -708,3 +708,8 @@ systematic interval; a selected ATcT SiO row uses its recorded enthalpy sigma.
 For unmodelled melt traces, each positive major activity also carries a
 class-weighted systematic estimate. Its trace-temperature extrapolation and
 uncalibrated-class contributions are named in the record.
+
+Returned trace or parent activities above 1 relative to the pure-liquid
+standard carry an `activity_exceeds_pure_liquid_standard` flag and the
+unquantified `law_breakdown` token. The computed activity is retained; the
+flag reports that the dilute law is invalid or the phase may be saturated.

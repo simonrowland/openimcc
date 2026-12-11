@@ -37,8 +37,8 @@ BASALT = [
     "--oxide", "K2O=0.1",
 ]
 
-# The published pack declares [1700, 3000] K. 900 K is far outside it and no
-# --allow-extrapolation is passed, so the model must refuse rather than answer.
+# The published pack declares [1700, 3000] K. 900 K is far outside it and is
+# returned with an extrapolation flag unless --no-extrapolation is passed.
 T_IN_DOMAIN = "1800"
 T_OUT_OF_DOMAIN = "900"
 
@@ -105,6 +105,8 @@ def test_solve_in_domain_exits_ok_and_emits_activities(capsys):
     assert payload["receipt"]["data_digests"]["melt"] == (
         payload["labels"]["identity"]["binding_digest"]
     )
+    assert payload["receipt"]["request"]["options"]["allow_extrapolation"] is True
+    assert payload["receipt"]["request"]["options"]["allow_out_of_envelope"] is True
 
 
 def test_solve_and_describe_use_the_packaged_default(capsys):
@@ -143,13 +145,20 @@ def test_profile_flag_and_explicit_pack_refuse_as_mutually_exclusive(capsys):
     assert payload["code"] == "profile_pack_conflict"
 
 
-def test_out_of_domain_is_a_typed_refusal_not_a_crash(capsys):
-    """Exit 2 with a machine-readable code. A refusal is a RESULT."""
-    assert cli.main(_solve_argv(T_OUT_OF_DOMAIN, "--json")) == cli.EXIT_REFUSED
+def test_out_of_domain_is_returned_by_default_with_a_flag(capsys):
+    assert cli.main(_solve_argv(T_OUT_OF_DOMAIN, "--json")) == cli.EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "ok"
+    assert payload["extrapolated"] is True
+
+
+def test_no_extrapolation_flag_retains_typed_refusal(capsys):
+    assert cli.main(
+        _solve_argv(T_OUT_OF_DOMAIN, "--no-extrapolation", "--json")
+    ) == cli.EXIT_REFUSED
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "refused"
     assert payload["code"] == "imcc_T_outside_datapack_domain"
-    assert "900" in payload["reason"]
 
 
 def test_directory_pack_path_exits_as_typed_refusal(tmp_path: Path, capsys) -> None:
@@ -167,12 +176,12 @@ def test_out_of_domain_refusal_returns_code_with_closed_stdout(monkeypatch):
     monkeypatch.setenv("PYTHON_COLORS", "0")
     monkeypatch.setattr(cli.sys, "stdout", closed_stdout)
 
-    assert cli.main(_solve_argv(T_OUT_OF_DOMAIN, "--json")) == cli.EXIT_REFUSED
+    assert cli.main(
+        _solve_argv(T_OUT_OF_DOMAIN, "--no-extrapolation", "--json")
+    ) == cli.EXIT_REFUSED
 
 
-def test_extrapolation_flag_turns_the_refusal_into_a_flagged_answer(capsys):
-    """The same point answers when extrapolation is explicitly allowed, and the
-    answer carries the flag. Silent extrapolation would be the real defect."""
+def test_allow_extrapolation_flag_is_accepted(capsys):
     assert cli.main(_solve_argv(T_OUT_OF_DOMAIN, "--allow-extrapolation", "--json")) == cli.EXIT_OK
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "ok"
@@ -433,9 +442,15 @@ def test_core_modules_do_not_import_the_optional_extras(module):
 
 # --- exit-code contract: argparse must not squat on the refusal code ---------
 
-# An alkali fraction above the pack's 0.5 bound; refused unless explicitly
-# allowed. See tests/test_imcc_adapter.py::test_allow_out_of_envelope_labels_result.
+# An alkali fraction above the pack's 0.5 bound; returned with a flag unless
+# --no-out-of-envelope is passed.
 _OUT_OF_ENVELOPE = ["--oxide", "Na2O=70.0", "--oxide", "SiO2=30.0"]
+_FULL_OUT_OF_ENVELOPE = [
+    "--oxide", "Na2O=70.0", "--oxide", "SiO2=10.0",
+    "--oxide", "Al2O3=5.0", "--oxide", "CaO=5.0",
+    "--oxide", "MgO=4.0", "--oxide", "FeO=3.0",
+    "--oxide", "TiO2=2.0", "--oxide", "K2O=1.0",
+]
 
 
 @pytest.mark.parametrize(
@@ -486,6 +501,16 @@ def test_sparse_out_of_envelope_answers_by_default_with_the_flag_visible(capsys)
 
     assert cli.main(argv) == cli.EXIT_OK
     assert "OUTSIDE VALIDATED COMPOSITION ENVELOPE" in capsys.readouterr().out
+
+
+def test_no_out_of_envelope_flag_retains_typed_refusal(capsys):
+    argv = ["solve", "--pack", str(PACK), "--temperature", T_IN_DOMAIN,
+            "--basis-type", "wt", *_FULL_OUT_OF_ENVELOPE,
+            "--no-out-of-envelope", "--json"]
+    assert cli.main(argv) == cli.EXIT_REFUSED
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "refused"
+    assert payload["code"] == "imcc_composition_outside_validated_envelope"
 
 
 def test_the_backslide_scanner_is_not_bypassable_by_nesting(tmp_path):

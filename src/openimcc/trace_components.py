@@ -427,7 +427,47 @@ class TraceActivityEstimate:
     uncertainty_reason: str | None = None
 
     def __post_init__(self) -> None:
+        activity_exceeds_standard = (
+            self.activity is not None
+            # Ignore roundoff at a=1; larger values indicate a dilute-law
+            # breakdown or phase saturation against the pure-liquid standard.
+            and self.activity > 1.0 + 1.0e-12
+        )
+        if activity_exceeds_standard:
+            object.__setattr__(
+                self,
+                "violated_axes",
+                tuple(dict.fromkeys((
+                    *self.violated_axes,
+                    "activity_exceeds_pure_liquid_standard",
+                ))),
+            )
+            object.__setattr__(
+                self,
+                "limitations",
+                tuple(dict.fromkeys((
+                    *self.limitations,
+                    "activity_exceeds_pure_liquid_standard: dilute law invalid "
+                    "or phase saturated",
+                ))),
+            )
         if self.uncertainty is not None:
+            if (
+                activity_exceeds_standard
+                and "law_breakdown" not in self.uncertainty.unquantified
+            ):
+                object.__setattr__(
+                    self,
+                    "uncertainty",
+                    uncertainty_record(
+                        self.uncertainty.terms,
+                        systematic=self.uncertainty.systematic,
+                        unquantified=(
+                            *self.uncertainty.unquantified,
+                            "law_breakdown",
+                        ),
+                    ),
+                )
             return
         if self.activity is None or self.activity == 0.0:
             object.__setattr__(self, "uncertainty", None)
@@ -447,6 +487,8 @@ class TraceActivityEstimate:
             unquantified.append("gamma_evidence")
         if self.violated_axes or "out_of_domain" in self.code:
             unquantified.append("trace_activity_extrapolation")
+        if activity_exceeds_standard:
+            unquantified.append("law_breakdown")
         object.__setattr__(
             self,
             "uncertainty",
