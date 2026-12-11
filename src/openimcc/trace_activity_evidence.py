@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from importlib.resources import files
+from itertools import product
 import json
 import math
 from numbers import Real
@@ -28,6 +29,17 @@ _REQUIRED_FIELDS = {
     "evidence_class",
     "citation",
 }
+# Table II/III report each X term to 0.01 × 10^-2, so their summed absolute
+# rounding allowance is 2 × 0.00005. Appendix oxide wt% values are rounded to
+# 0.01 wt%; propagate ±0.005 wt% on each oxide through the Cr half-formula x.
+_CR_MOLE_FRACTION_TERM_HALF_DIGIT = 0.00005
+_OXIDE_WEIGHT_PERCENT_HALF_DIGIT = 0.005
+_OXIDE_MOLAR_MASS_G_PER_MOL = {
+    "SiO2": 60.0843,
+    "Al2O3": 101.9613,
+    "CaO": 56.0774,
+    "Cr2O3": 151.9904,
+}
 
 
 def _finite_number(value: Any) -> bool:
@@ -50,6 +62,105 @@ def _validate_value(value: Any, field: str, record: dict[str, Any]) -> None:
     ):
         return
     raise ValueError(f"{record.get('evidence_id')}: {field} must be a finite number, interval, or explained null")
+
+
+def _cr_mole_fraction_from_oxide_amounts(
+    evidence_id: str, oxide_amounts: dict[str, float], basis: str
+) -> float:
+    oxide_moles: dict[str, float] = {}
+    for oxide, amount in oxide_amounts.items():
+        if oxide not in _OXIDE_MOLAR_MASS_G_PER_MOL:
+            raise ValueError(f"{evidence_id}: unsupported oxide for chromium mole-fraction check: {oxide}")
+        if not _finite_number(amount) or amount < 0:
+            raise ValueError(f"{evidence_id}: {oxide} composition must be a finite non-negative number")
+        if basis == "wt_pct":
+            oxide_moles[oxide] = amount / _OXIDE_MOLAR_MASS_G_PER_MOL[oxide]
+        elif basis == "mol":
+            oxide_moles[oxide] = float(amount)
+        else:
+            raise ValueError(f"{evidence_id}: chromium mole-fraction check needs wt_pct or mol composition")
+
+    half_formula_moles = sum(
+        moles * (2 if oxide in {"Al2O3", "Cr2O3"} else 1)
+        for oxide, moles in oxide_moles.items()
+    )
+    if half_formula_moles <= 0:
+        raise ValueError(f"{evidence_id}: oxide composition has no positive mole total")
+    return 2 * oxide_moles["Cr2O3"] / half_formula_moles
+
+
+def _validate_cr_mole_fraction_consistency(evidence_id: str, record: dict[str, Any]) -> None:
+    composition = record["composition"]
+    oxide_composition = composition.get("oxide_composition")
+    reported_cr3 = composition.get("reported_mole_fraction_CrO1.5")
+    corrected_cr3 = composition.get("corrected_mole_fraction_CrO1.5")
+    reported_cr2 = composition.get("reported_mole_fraction_CrO")
+    if reported_cr3 is None and corrected_cr3 is None and reported_cr2 is None:
+        return
+    if not isinstance(oxide_composition, dict) or "Cr2O3" not in oxide_composition:
+        return
+    if reported_cr3 is None or reported_cr2 is None:
+        raise ValueError(
+            f"{evidence_id}: total chromium composition with a reported mole fraction "
+            "needs both CrO and CrO1.5 fractions to account for the valence split"
+        )
+    if not _finite_number(reported_cr3) or not _finite_number(reported_cr2):
+        raise ValueError(f"{evidence_id}: reported chromium mole fractions must be finite numbers")
+    if corrected_cr3 is not None and (
+        not _finite_number(corrected_cr3)
+        or not isinstance(composition.get("correction_basis"), str)
+        or not composition["correction_basis"]
+    ):
+        raise ValueError(f"{evidence_id}: corrected CrO1.5 fraction needs a finite value and correction_basis")
+    checked_cr3 = corrected_cr3 if corrected_cr3 is not None else reported_cr3
+    if reported_cr3 < 0 or checked_cr3 < 0 or reported_cr2 < 0 or checked_cr3 + reported_cr2 > 1:
+        raise ValueError(f"{evidence_id}: reported chromium mole fractions must sum to at most one")
+
+    basis = composition.get("basis")
+    # The source reports total Cr as Cr2O3 equivalent, then splits it between
+    # CrO and CrO1.5. In the half-formula basis, Cr is 2*n(Cr2O3) and Al is
+    # 2*n(Al2O3), so x(Cr) = 2*n(Cr2O3)/sum(n_i). Wt% divided by g/mol gives
+    # moles; the resulting ratio is dimensionless and should equal x(CrO)+x(CrO1.5).
+    composition_cr = _cr_mole_fraction_from_oxide_amounts(evidence_id, oxide_composition, basis)
+    reported_cr = reported_cr2 + checked_cr3
+
+    # Evaluate all corners of the ±0.005 wt% input box. With only the oxides
+    # used here this gives the propagated worst-case change in composition x.
+    rounding_tolerance = 2 * _CR_MOLE_FRACTION_TERM_HALF_DIGIT
+    if basis == "wt_pct":
+        oxide_names = tuple(oxide_composition)
+        wt_rounding_changes = (
+            abs(
+                _cr_mole_fraction_from_oxide_amounts(
+                    evidence_id,
+                    {
+                        oxide: amount + sign * _OXIDE_WEIGHT_PERCENT_HALF_DIGIT
+                        for oxide, amount, sign in zip(oxide_names, oxide_composition.values(), signs)
+                    },
+                    basis,
+                )
+                - composition_cr
+            )
+            for signs in product((-1, 1), repeat=len(oxide_names))
+        )
+        rounding_tolerance += max(wt_rounding_changes)
+
+    row_allowance = composition.get("cr_mole_fraction_absolute_allowance", 0.0)
+    if not _finite_number(row_allowance) or row_allowance < 0:
+        raise ValueError(f"{evidence_id}: Cr mole-fraction allowance must be finite and non-negative")
+    source_note = record.get("source_consistency_note")
+    if row_allowance and (not isinstance(source_note, str) or not source_note.strip()):
+        raise ValueError(f"{evidence_id}: source-specific Cr allowance needs a source_consistency_note")
+
+    absolute_error = abs(composition_cr - reported_cr)
+    if absolute_error > rounding_tolerance + row_allowance:
+        relative_error = absolute_error / reported_cr if reported_cr else math.inf
+        raise ValueError(
+            f"{evidence_id}: composition-derived total Cr mole fraction {composition_cr:.6g} "
+            f"disagrees with reported CrO + CrO1.5 fraction {reported_cr:.6g} "
+            f"by {relative_error:.1%} (absolute tolerance "
+            f"{rounding_tolerance + row_allowance:.6g})"
+        )
 
 
 def validate_trace_activity_evidence(document: Any) -> None:
@@ -95,6 +206,8 @@ def validate_trace_activity_evidence(document: Any) -> None:
                 raise ValueError(f"{evidence_id}: missing composition needs a reason")
         elif not isinstance(oxide_composition, dict) or not oxide_composition:
             raise ValueError(f"{evidence_id}: oxide_composition must be a non-empty object or null")
+        else:
+            _validate_cr_mole_fraction_consistency(evidence_id, record)
 
         _validate_value(record["value"], "value", record)
         if record["temperature_K"] is not None and not _finite_number(record["temperature_K"]):

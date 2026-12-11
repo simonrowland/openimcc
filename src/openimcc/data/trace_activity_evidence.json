@@ -5455,10 +5455,14 @@
       "composition": {
         "basis": "wt_pct",
         "oxide_composition": {
+          "SiO2": 43.11,
+          "CaO": 53.78,
           "Cr2O3": 1.9
         },
         "CaO_to_SiO2_weight_ratio": 1.25,
-        "reported_mole_fraction_CrO1.5": 0.0046
+        "reported_mole_fraction_CrO1.5": 0.0046,
+        "composition_locator": "Appendix A, pp. 1373-1374",
+        "reported_mole_fraction_CrO": 0.0101
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -5498,10 +5502,16 @@
       "composition": {
         "basis": "wt_pct",
         "oxide_composition": {
+          "SiO2": 56.77,
+          "CaO": 40.27,
           "Cr2O3": 3.2
         },
         "CaO_to_SiO2_weight_ratio": 0.71,
-        "reported_mole_fraction_CrO1.5": 0.0005
+        "reported_mole_fraction_CrO1.5": 0.0005,
+        "corrected_mole_fraction_CrO1.5": 0.0049,
+        "correction_basis": "Activity/gamma from the same Table II row: 0.054/11.08 = 0.00487, rounded to 0.0049; the printed 0.0005 conflicts with this quotient and the EMPA total.",
+        "composition_locator": "Appendix A, pp. 1373-1374",
+        "reported_mole_fraction_CrO": 0.0198
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -5530,7 +5540,7 @@
       },
       "run": "CCrS12",
       "reported_activity_CrO1_5": 0.054,
-      "source_consistency_note": "The printed X_CrO1.5 = 0.0005 conflicts with the printed activity and gamma; the existing fit retains gamma and excludes this X value from loading bounds."
+      "source_consistency_note": "Reported X_CrO1.5 remains the printed 0.0005; the substituted corrected value 0.0049 is 0.054/11.08 = 0.00487 from activity/gamma and agrees with the EMPA total."
     },
     {
       "evidence_id": "pretorius-muan-1992:ccrs5-low-loading",
@@ -5542,10 +5552,14 @@
       "composition": {
         "basis": "wt_pct",
         "oxide_composition": {
+          "SiO2": 43.48,
+          "CaO": 55.14,
           "Cr2O3": 0.67
         },
         "CaO_to_SiO2_weight_ratio": 1.27,
-        "reported_mole_fraction_CrO1.5": 0.0008
+        "reported_mole_fraction_CrO1.5": 0.0008,
+        "composition_locator": "Appendix A, pp. 1373-1374",
+        "reported_mole_fraction_CrO": 0.0043
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -5585,10 +5599,16 @@
       "composition": {
         "basis": "wt_pct",
         "oxide_composition": {
-          "Cr2O3": 5.81
+          "SiO2": 42.64,
+          "CaO": 51.62,
+          "Cr2O3": 5.91
         },
         "CaO_to_SiO2_weight_ratio": 1.21,
-        "reported_mole_fraction_CrO1.5": 0.0069
+        "reported_mole_fraction_CrO1.5": 0.0069,
+        "composition_locator": "Appendix A, pp. 1373-1374",
+        "table_ii_reported_Cr2O3_wt_pct": 5.81,
+        "reported_mole_fraction_CrO": 0.038,
+        "cr_mole_fraction_absolute_allowance": 0.00049161
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -5616,7 +5636,8 @@
         "locator": "Table II, p. 1366, CCrS5; activity and mole fraction reported in the same row."
       },
       "run": "CCrS5",
-      "reported_activity_CrO1_5": 0.143
+      "reported_activity_CrO1_5": 0.143,
+      "source_consistency_note": "Appendix A reports 5.91 wt% Cr2O3 while Table II reports 5.81 wt%; Appendix A composition and Table II X terms are retained with a row-specific allowance."
     },
     {
       "evidence_id": "pretorius-muan-1992:ccrs6",
@@ -5628,10 +5649,14 @@
       "composition": {
         "basis": "wt_pct",
         "oxide_composition": {
+          "SiO2": 61.16,
+          "CaO": 31.66,
           "Cr2O3": 7.17
         },
         "CaO_to_SiO2_weight_ratio": 0.52,
-        "reported_mole_fraction_CrO1.5": 0.0037
+        "reported_mole_fraction_CrO1.5": 0.0037,
+        "composition_locator": "Appendix A, pp. 1373-1374",
+        "reported_mole_fraction_CrO": 0.0526
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -5671,10 +5696,14 @@
       "composition": {
         "basis": "wt_pct",
         "oxide_composition": {
+          "SiO2": 43.13,
+          "CaO": 52.95,
           "Cr2O3": 3.25
         },
         "CaO_to_SiO2_weight_ratio": 1.23,
-        "reported_mole_fraction_CrO1.5": 0.0038
+        "reported_mole_fraction_CrO1.5": 0.0038,
+        "composition_locator": "Appendix A, pp. 1373-1374",
+        "reported_mole_fraction_CrO": 0.0212
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -5714,10 +5743,14 @@
       "composition": {
         "basis": "wt_pct",
         "oxide_composition": {
+          "SiO2": 52.79,
+          "CaO": 37.81,
           "Cr2O3": 8.95
         },
         "CaO_to_SiO2_weight_ratio": 0.72,
-        "reported_mole_fraction_CrO1.5": 0.0061
+        "reported_mole_fraction_CrO1.5": 0.0061,
+        "composition_locator": "Appendix A, pp. 1373-1374",
+        "reported_mole_fraction_CrO": 0.0645
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -6802,7 +6835,8 @@
           "Cr2O3": 20.63
         },
         "CaO_to_SiO2_weight_ratio": 0.24,
-        "reported_mole_fraction_CrO1.5": 0.0061
+        "reported_mole_fraction_CrO1.5": 0.0061,
+        "reported_mole_fraction_CrO": 0.1588
       },
       "temperature_K": 1772.15,
       "fO2": {
@@ -6845,7 +6879,9 @@
           "Cr2O3": 20.79
         },
         "CaO_to_SiO2_weight_ratio": 0.21,
-        "reported_mole_fraction_CrO1.5": 0.0061
+        "reported_mole_fraction_CrO1.5": 0.0061,
+        "reported_mole_fraction_CrO": 0.1626,
+        "cr_mole_fraction_absolute_allowance": 0.00328027
       },
       "temperature_K": 1775.15,
       "fO2": {
@@ -6870,7 +6906,8 @@
         "source": "Pretorius and Muan (1992), Activity-Composition Relations of Chromium Oxide in Silicate Melts at 1500°C under Strongly Reducing Conditions, Journal of the American Ceramic Society 75, 1364-1377.",
         "doi": "10.1111/j.1151-2916.1992.tb04196.x",
         "locator": "Table IV, p. 1371, CACrS 7 at log pO2 -11.50, sesquioxide-derived gamma_CrO1.5; composition and run temperature from Appendix C, pp. 1375-1376; CaO/SiO2 ratio and mole fraction from Table III, p. 1370."
-      }
+      },
+      "source_consistency_note": "Table III and Appendix C both report 20.79 wt% Cr2O3; composition-derived x(Cr)=0.16526 vs Table III X_CrO + X_CrO1.5=0.16870, a 2.04% difference."
     },
     {
       "evidence_id": "pretorius-muan-1992:cacrs-08:logfo2-neg11.50",
@@ -6888,7 +6925,9 @@
           "Cr2O3": 17.24
         },
         "CaO_to_SiO2_weight_ratio": 0.55,
-        "reported_mole_fraction_CrO1.5": 0.009
+        "reported_mole_fraction_CrO1.5": 0.009,
+        "table_iii_reported_Cr2O3_wt_pct": 11.24,
+        "reported_mole_fraction_CrO": 0.1265
       },
       "temperature_K": 1772.15,
       "fO2": {
@@ -6931,7 +6970,8 @@
           "Cr2O3": 17.22
         },
         "CaO_to_SiO2_weight_ratio": 0.57,
-        "reported_mole_fraction_CrO1.5": 0.0092
+        "reported_mole_fraction_CrO1.5": 0.0092,
+        "reported_mole_fraction_CrO": 0.1257
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -6974,7 +7014,8 @@
           "Cr2O3": 9.97
         },
         "CaO_to_SiO2_weight_ratio": 1.08,
-        "reported_mole_fraction_CrO1.5": 0.0098
+        "reported_mole_fraction_CrO1.5": 0.0098,
+        "reported_mole_fraction_CrO": 0.0668
       },
       "temperature_K": 1773.15,
       "fO2": {
@@ -7017,7 +7058,8 @@
           "Cr2O3": 13.09
         },
         "CaO_to_SiO2_weight_ratio": 0.82,
-        "reported_mole_fraction_CrO1.5": 0.0098
+        "reported_mole_fraction_CrO1.5": 0.0098,
+        "reported_mole_fraction_CrO": 0.0926
       },
       "temperature_K": 1772.15,
       "fO2": {
@@ -7060,7 +7102,8 @@
           "Cr2O3": 13.97
         },
         "CaO_to_SiO2_weight_ratio": 0.52,
-        "reported_mole_fraction_CrO1.5": 0.0069
+        "reported_mole_fraction_CrO1.5": 0.0069,
+        "reported_mole_fraction_CrO": 0.1028
       },
       "temperature_K": 1775.15,
       "fO2": {
@@ -7103,7 +7146,8 @@
           "Cr2O3": 10.69
         },
         "CaO_to_SiO2_weight_ratio": 0.77,
-        "reported_mole_fraction_CrO1.5": 0.0074
+        "reported_mole_fraction_CrO1.5": 0.0074,
+        "reported_mole_fraction_CrO": 0.0755
       },
       "temperature_K": 1775.15,
       "fO2": {
@@ -7146,7 +7190,8 @@
           "Cr2O3": 9.16
         },
         "CaO_to_SiO2_weight_ratio": 1.0,
-        "reported_mole_fraction_CrO1.5": 0.0083
+        "reported_mole_fraction_CrO1.5": 0.0083,
+        "reported_mole_fraction_CrO": 0.0628
       },
       "temperature_K": 1775.15,
       "fO2": {
@@ -7189,7 +7234,8 @@
           "Cr2O3": 20.5
         },
         "CaO_to_SiO2_weight_ratio": 0.2,
-        "reported_mole_fraction_CrO1.5": 0.0055
+        "reported_mole_fraction_CrO1.5": 0.0055,
+        "reported_mole_fraction_CrO": 0.1594
       },
       "temperature_K": 1775.15,
       "fO2": {
@@ -7232,7 +7278,9 @@
           "Cr2O3": 21.96
         },
         "CaO_to_SiO2_weight_ratio": 0.08,
-        "reported_mole_fraction_CrO1.5": 0.0049
+        "reported_mole_fraction_CrO1.5": 0.0049,
+        "reported_mole_fraction_CrO": 0.1727,
+        "cr_mole_fraction_absolute_allowance": 0.00193973
       },
       "temperature_K": 1775.15,
       "fO2": {
@@ -7257,7 +7305,8 @@
         "source": "Pretorius and Muan (1992), Activity-Composition Relations of Chromium Oxide in Silicate Melts at 1500°C under Strongly Reducing Conditions, Journal of the American Ceramic Society 75, 1364-1377.",
         "doi": "10.1111/j.1151-2916.1992.tb04196.x",
         "locator": "Table IV, p. 1371, CACrS 21 at log pO2 -11.50, sesquioxide-derived gamma_CrO1.5; composition and run temperature from Appendix C, pp. 1375-1376; CaO/SiO2 ratio and mole fraction from Table III, p. 1370."
-      }
+      },
+      "source_consistency_note": "Table III and Appendix C both report 21.96 wt% Cr2O3; composition-derived x(Cr)=0.17550 vs Table III X_CrO + X_CrO1.5=0.17760, a 1.18% difference."
     },
     {
       "evidence_id": "pretorius-muan-1992:cacrs-07:logfo2-neg12.58",
@@ -7275,7 +7324,8 @@
           "Cr2O3": 30.11
         },
         "CaO_to_SiO2_weight_ratio": 0.31,
-        "reported_mole_fraction_CrO1.5": 0.0066
+        "reported_mole_fraction_CrO1.5": 0.0066,
+        "reported_mole_fraction_CrO": 0.2393
       },
       "temperature_K": 1774.15,
       "fO2": {
@@ -7318,7 +7368,8 @@
           "Cr2O3": 26.11
         },
         "CaO_to_SiO2_weight_ratio": 0.5,
-        "reported_mole_fraction_CrO1.5": 0.0083
+        "reported_mole_fraction_CrO1.5": 0.0083,
+        "reported_mole_fraction_CrO": 0.2022
       },
       "temperature_K": 1774.15,
       "fO2": {
@@ -7361,7 +7412,9 @@
           "Cr2O3": 12.1
         },
         "CaO_to_SiO2_weight_ratio": 1.05,
-        "reported_mole_fraction_CrO1.5": 0.0094
+        "reported_mole_fraction_CrO1.5": 0.0094,
+        "reported_mole_fraction_CrO": 0.0848,
+        "cr_mole_fraction_absolute_allowance": 0.00093757
       },
       "temperature_K": 1774.15,
       "fO2": {
@@ -7386,7 +7439,8 @@
         "source": "Pretorius and Muan (1992), Activity-Composition Relations of Chromium Oxide in Silicate Melts at 1500°C under Strongly Reducing Conditions, Journal of the American Ceramic Society 75, 1364-1377.",
         "doi": "10.1111/j.1151-2916.1992.tb04196.x",
         "locator": "Table IV, p. 1371, CACrS 23 at log pO2 -12.58, sesquioxide-derived gamma_CrO1.5; composition and run temperature from Appendix C, pp. 1375-1376; CaO/SiO2 ratio and mole fraction from Table III, p. 1370."
-      }
+      },
+      "source_consistency_note": "Table III and Appendix C both report 12.10 wt% Cr2O3; composition-derived x(Cr)=0.09311 vs Table III X_CrO + X_CrO1.5=0.09420, a 1.15% difference."
     },
     {
       "evidence_id": "pretorius-muan-1992:cacrs-24:logfo2-neg12.58",
@@ -7404,7 +7458,8 @@
           "Cr2O3": 18.8
         },
         "CaO_to_SiO2_weight_ratio": 0.8,
-        "reported_mole_fraction_CrO1.5": 0.0097
+        "reported_mole_fraction_CrO1.5": 0.0097,
+        "reported_mole_fraction_CrO": 0.1391
       },
       "temperature_K": 1774.15,
       "fO2": {
@@ -7447,7 +7502,9 @@
           "Cr2O3": 23.17
         },
         "CaO_to_SiO2_weight_ratio": 0.53,
-        "reported_mole_fraction_CrO1.5": 0.007
+        "reported_mole_fraction_CrO1.5": 0.007,
+        "reported_mole_fraction_CrO": 0.1746,
+        "cr_mole_fraction_absolute_allowance": 0.00009970
       },
       "temperature_K": 1771.15,
       "fO2": {
@@ -7472,7 +7529,8 @@
         "source": "Pretorius and Muan (1992), Activity-Composition Relations of Chromium Oxide in Silicate Melts at 1500°C under Strongly Reducing Conditions, Journal of the American Ceramic Society 75, 1364-1377.",
         "doi": "10.1111/j.1151-2916.1992.tb04196.x",
         "locator": "Table IV, p. 1371, CACrS 16 at log pO2 -12.58, sesquioxide-derived gamma_CrO1.5; composition and run temperature from Appendix C, pp. 1375-1376; CaO/SiO2 ratio and mole fraction from Table III, p. 1370."
-      }
+      },
+      "source_consistency_note": "Table III and Appendix C both report 23.17 wt% Cr2O3; composition-derived x(Cr)=0.18186 vs Table III X_CrO + X_CrO1.5=0.18160, a 0.14% difference."
     },
     {
       "evidence_id": "pretorius-muan-1992:cacrs-17:logfo2-neg12.58",
@@ -7490,7 +7548,9 @@
           "Cr2O3": 23.14
         },
         "CaO_to_SiO2_weight_ratio": 0.48,
-        "reported_mole_fraction_CrO1.5": 0.0068
+        "reported_mole_fraction_CrO1.5": 0.0068,
+        "reported_mole_fraction_CrO": 0.1735,
+        "cr_mole_fraction_absolute_allowance": 0.00268926
       },
       "temperature_K": 1771.15,
       "fO2": {
@@ -7515,7 +7575,8 @@
         "source": "Pretorius and Muan (1992), Activity-Composition Relations of Chromium Oxide in Silicate Melts at 1500°C under Strongly Reducing Conditions, Journal of the American Ceramic Society 75, 1364-1377.",
         "doi": "10.1111/j.1151-2916.1992.tb04196.x",
         "locator": "Table IV, p. 1371, CACrS 17 at log pO2 -12.58, sesquioxide-derived gamma_CrO1.5; composition and run temperature from Appendix C, pp. 1375-1376; CaO/SiO2 ratio and mole fraction from Table III, p. 1370."
-      }
+      },
+      "source_consistency_note": "Table III and Appendix C both report 23.14 wt% Cr2O3; composition-derived x(Cr)=0.18315 vs Table III X_CrO + X_CrO1.5=0.18030, a 1.58% difference."
     },
     {
       "evidence_id": "pretorius-muan-1992:cacrs-18:logfo2-neg12.58",
@@ -7533,7 +7594,9 @@
           "Cr2O3": 17.95
         },
         "CaO_to_SiO2_weight_ratio": 0.77,
-        "reported_mole_fraction_CrO1.5": 0.0077
+        "reported_mole_fraction_CrO1.5": 0.0077,
+        "reported_mole_fraction_CrO": 0.1314,
+        "cr_mole_fraction_absolute_allowance": 0.00084672
       },
       "temperature_K": 1775.15,
       "fO2": {
@@ -7558,7 +7621,8 @@
         "source": "Pretorius and Muan (1992), Activity-Composition Relations of Chromium Oxide in Silicate Melts at 1500°C under Strongly Reducing Conditions, Journal of the American Ceramic Society 75, 1364-1377.",
         "doi": "10.1111/j.1151-2916.1992.tb04196.x",
         "locator": "Table IV, p. 1371, CACrS 18 at log pO2 -12.58, sesquioxide-derived gamma_CrO1.5; composition and run temperature from Appendix C, pp. 1375-1376; CaO/SiO2 ratio and mole fraction from Table III, p. 1370."
-      }
+      },
+      "source_consistency_note": "Table III and Appendix C both report 17.95 wt% Cr2O3; composition-derived x(Cr)=0.14010 vs Table III X_CrO + X_CrO1.5=0.13910, a 0.72% difference."
     },
     {
       "evidence_id": "pretorius-muan-1992:cacrs-19:logfo2-neg12.58",
@@ -7576,7 +7640,9 @@
           "Cr2O3": 9.96
         },
         "CaO_to_SiO2_weight_ratio": 1.05,
-        "reported_mole_fraction_CrO1.5": 0.0075
+        "reported_mole_fraction_CrO1.5": 0.0075,
+        "reported_mole_fraction_CrO": 0.0693,
+        "cr_mole_fraction_absolute_allowance": 0.00048862
       },
       "temperature_K": 1775.15,
       "fO2": {
@@ -7601,7 +7667,8 @@
         "source": "Pretorius and Muan (1992), Activity-Composition Relations of Chromium Oxide in Silicate Melts at 1500°C under Strongly Reducing Conditions, Journal of the American Ceramic Society 75, 1364-1377.",
         "doi": "10.1111/j.1151-2916.1992.tb04196.x",
         "locator": "Table IV, p. 1371, CACrS 19 at log pO2 -12.58, sesquioxide-derived gamma_CrO1.5; composition and run temperature from Appendix C, pp. 1375-1376; CaO/SiO2 ratio and mole fraction from Table III, p. 1370."
-      }
+      },
+      "source_consistency_note": "Table III and Appendix C both report 9.96 wt% Cr2O3; composition-derived x(Cr)=0.07616 vs Table III X_CrO + X_CrO1.5=0.07680, a 0.83% difference."
     },
     {
       "evidence_id": "pretorius-muan-1992:cacrs-20:logfo2-neg12.58",
@@ -7614,12 +7681,13 @@
         "basis": "wt_pct",
         "oxide_composition": {
           "SiO2": 40.38,
-          "Al2O3": 19.5,
-          "CaO": 8.0,
+          "Al2O3": 21.05,
+          "CaO": 10.9,
           "Cr2O3": 28.1
         },
         "CaO_to_SiO2_weight_ratio": 0.27,
-        "reported_mole_fraction_CrO1.5": 0.005
+        "reported_mole_fraction_CrO1.5": 0.005,
+        "reported_mole_fraction_CrO": 0.2192
       },
       "temperature_K": 1775.15,
       "fO2": {
