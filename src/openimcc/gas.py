@@ -31,6 +31,7 @@ from numbers import Number
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, TYPE_CHECKING, Callable, Iterable, Literal, Mapping, NamedTuple, Sequence
+from weakref import WeakValueDictionary
 
 import numpy as np
 from scipy.optimize import brentq
@@ -1720,7 +1721,7 @@ def _immutable_gas_frame_type():
             return _ImmutableGasFrame
 
         def __setattr__(self, key, value):
-            if key == "_locked":
+            if key in {"_locked", "_intervals"}:
                 if _gas_table_is_locked(self):
                     raise TypeError("immutable gas table")
                 object.__setattr__(self, key, value)
@@ -1798,10 +1799,61 @@ def _freeze_gas_table_blocks(table: "pd.DataFrame") -> None:
         values.flags.writeable = False
 
 
-def _lock_gas_table(table: "pd.DataFrame") -> "pd.DataFrame":
-    """Return a deep copy that cannot diverge from the digest of its cells."""
+@dataclass(frozen=True)
+class _GasRow(MappingABC[str, Any]):
+    name: str
+    cells: Mapping[str, Any]
+    validity: dict[str, Any] | None
+
+    def __getitem__(self, key: str) -> Any:
+        return self.cells[key]
+
+    def __iter__(self):
+        return iter(self.cells)
+
+    def __len__(self) -> int:
+        return len(self.cells)
+
+
+class _GasIntervals(dict[str, tuple[np.ndarray, np.ndarray, tuple[_GasRow, ...]]]):
+    """Per-species bounds and corresponding rows in input order."""
+
+
+# DataFrames are unhashable. Locked frames keep their index alive, and only
+# identical canonical tables share it. The public digest normalizes signed
+# zero and row order, so use exact binary64 bytes and ordered text instead.
+_INTERVALS_BY_CONTENT: WeakValueDictionary[tuple, _GasIntervals] = WeakValueDictionary()
+
+
+def _gas_intervals(table: pd.DataFrame, phase: str) -> _GasIntervals:
+    key = (phase, tuple(table.index), tuple(
+        (column, tuple(values) if values.dtype == object else values.to_numpy(copy=False).tobytes())
+        for column, values in table.items()
+    ))
+    cached = _INTERVALS_BY_CONTENT.get(key)
+    if cached is not None:
+        return cached
+    groups: dict[str, list[_GasRow]] = {}
+    for species, row in table.iterrows():
+        validity = _source_validity_for_row(species, row, phase=phase)
+        groups.setdefault(species, []).append(_GasRow(
+            species, MappingProxyType(row.to_dict()), validity,
+        ))
+    intervals = _GasIntervals()
+    for species, rows in groups.items():
+        starts = np.array([row["T_min"] for row in rows])
+        ends = np.array([row["T_max"] for row in rows])
+        starts.flags.writeable = ends.flags.writeable = False
+        intervals[species] = starts, ends, tuple(rows)
+    _INTERVALS_BY_CONTENT[key] = intervals
+    return intervals
+
+
+def _lock_gas_table(table: pd.DataFrame, intervals: _GasIntervals) -> pd.DataFrame:
+    """Return a deep copy that cannot diverge from its digest or interval index."""
     frame = _immutable_gas_frame_type()(table).copy(deep=True)
     _freeze_gas_table_blocks(frame)
+    frame._intervals = intervals
     frame._locked = True
     return frame
 
@@ -1864,10 +1916,8 @@ class ImccGasDatapack:
             _CONDENSATE_NUMERIC_COLUMNS,
             _CONDENSATE_TEXT_COLUMNS,
         )
-        for species, row in gas_df.iterrows():
-            _source_validity_for_row(str(species), row, phase="g")
-        for species, row in oxide_df.iterrows():
-            _source_validity_for_row(str(species), row, phase="l")
+        gas_intervals = _gas_intervals(gas_df, "g")
+        oxide_intervals = _gas_intervals(oxide_df, "l")
         candidate_notices = {
             **_high_temperature_candidate_notice_records(
                 gas_df, "JANAF gas", self.gas_path, phase="g"
@@ -1876,8 +1926,8 @@ class ImccGasDatapack:
                 oxide_df, "condensate", self.oxide_path, phase="l"
             ),
         }
-        gas_df = _lock_gas_table(gas_df)
-        oxide_df = _lock_gas_table(oxide_df)
+        gas_df = _lock_gas_table(gas_df, gas_intervals)
+        oxide_df = _lock_gas_table(oxide_df, oxide_intervals)
         object.__setattr__(
             self,
             "_high_temperature_candidate_notices",
@@ -2195,7 +2245,7 @@ def _lamor_enthalpy(T: float, row: Mapping[str, Any] | pd.Series) -> float:
 
 
 def _outside_interval_flag(
-    row_name: str, T: float, row: pd.Series, *, label: str = "G(T)"
+    row_name: str, T: float, row: pd.Series | _GasRow, *, label: str = "G(T)"
 ) -> str | None:
     low = float(row["T_min"])
     high = float(row["T_max"])
@@ -2269,7 +2319,7 @@ _PACKAGED_REDOX_FEO_FIT = object()
 def _source_model_flag(
     row_name: str,
     T: float,
-    row: pd.Series,
+    row: pd.Series | _GasRow,
     *,
     phase: str,
     candidate_notices: Mapping[
@@ -2451,7 +2501,7 @@ def _source_model_flag(
 def _continuation_info(
     row_name: str,
     T: float,
-    row: pd.Series,
+    row: pd.Series | _GasRow,
     *,
     phase: str,
     candidate_notices: Mapping[
@@ -2509,7 +2559,7 @@ def _liquid_reference_flags(
     T: float,
     source_flags: list[str],
     *,
-    selected_row: pd.Series,
+    selected_row: pd.Series | _GasRow,
     channel: str,
     composition_wt_pct: Mapping[str, float] | None,
     statuses: dict[str, CertificationStatus],
@@ -2562,8 +2612,10 @@ def _liquid_reference_flags(
 
 
 def _source_validity_for_row(
-    row_name: str, row: pd.Series, *, phase: str
+    row_name: str, row: pd.Series | _GasRow, *, phase: str
 ) -> dict[str, Any] | None:
+    if isinstance(row, _GasRow):
+        return row.validity
     required = (*_SOURCE_VALIDITY_TEXT_COLUMNS, *_SOURCE_VALIDITY_NUMERIC_COLUMNS)
     if any(column not in row.index for column in required):
         raise ImccGasValidityMetadataError(
@@ -2720,7 +2772,7 @@ def _derived_source_supercooled_liquid_markers(
 
 
 def _supercooled_liquid_from_solid_flag(
-    row_name: str, T: float, row: pd.Series
+    row_name: str, T: float, row: pd.Series | _GasRow
 ) -> str | None:
     """Flag a constructed liquid below its measured or selected fusion point."""
     validity = _source_validity_for_row(row_name, row, phase="l")
@@ -2827,7 +2879,7 @@ def _condensate_source_table_id(
 
 def _nearest_interval_row(
     df: pd.DataFrame, species: str, T: float, allow_extrapolation: bool = False
-) -> pd.Series:
+) -> pd.Series | _GasRow:
     """Select one thermodynamic interval for ``species`` at temperature ``T``.
 
     Selection inside this function: among rows with ``T_min <= T``, take the
@@ -2848,13 +2900,23 @@ def _nearest_interval_row(
     current ``JANAF-vapor-data-full.csv`` those shared breakpoints include
     AlO 2000 K, AlO2 1000 K, K 1800 K, Mg 2200 K, O2 2000 K, and SiO 1100 K.
     """
-    rows = df.loc[df.index == species]
-    if rows.empty:
+    # Only validated, locked tables own an index. Mutable frames used by
+    # table builders must reflect edits immediately.
+    intervals = df.__dict__.get("_intervals")
+    if intervals is None:
+        rows = df.loc[df.index == species]
+        missing = rows.empty
+    else:
+        missing = species not in intervals
+    if missing:
         raise ImccGasSpeciesNotFoundError(
             f"no JANAF G(T) row for gas species {species!r}"
         )
-    t_mins = rows["T_min"].to_numpy(copy=False)
-    t_maxs = rows["T_max"].to_numpy(copy=False)
+    if intervals is None:
+        t_mins = rows["T_min"].to_numpy(copy=False)
+        t_maxs = rows["T_max"].to_numpy(copy=False)
+    else:
+        t_mins, t_maxs, rows = intervals[species]
     # Largest T_min that is <= T; below every T_min, the lowest interval.
     # Masking with -inf rather than multiplying by the boolean mask keeps a
     # valid row whose T_min is 0 from losing to an invalid row (0 * False == 0).
@@ -2863,8 +2925,8 @@ def _nearest_interval_row(
         idx = int(np.argmax(np.where(valid, t_mins, -np.inf)))
     else:
         idx = int(np.argmin(t_mins))
-    selected = rows.iloc[idx]
-    if not allow_extrapolation and (T < selected["T_min"] or T > selected["T_max"]):
+    selected = rows.iloc[idx] if intervals is None else rows[idx]
+    if not allow_extrapolation and (T < t_mins[idx] or T > t_maxs[idx]):
         raise ImccGasTemperatureOutsideDomainError(
             f"T={T} K outside declared G(T) interval for {species!r} "
             f"[{selected['T_min']}, {selected['T_max']}] K",
@@ -2879,7 +2941,7 @@ def _nearest_interval_row(
 
 def _oxide_row_for_T(
     df: pd.DataFrame, oxide: str, T: float, allow_extrapolation: bool = False
-) -> pd.Series:
+) -> pd.Series | _GasRow:
     """Select the condensate interval closest to T, refusing extrapolation by default."""
     if oxide not in df.index:
         raise ImccGasSpeciesNotFoundError(
@@ -3836,7 +3898,7 @@ _EXTERNAL_DATAPACK_CLASS = "external_datapack"
 
 
 def _pressure_row_signature(
-    row: pd.Series, columns: tuple[str, ...]
+    row: pd.Series | _GasRow, columns: tuple[str, ...]
 ) -> tuple[object, ...]:
     """Species, interval start, Gibbs coefficients, and Ref.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Gas table lookups are faster, outputs unchanged.
+
 - Make trace-bearing melt and gas outputs independent of `PYTHONHASHSEED`.
   Fixed summation order may change earlier results by one ULP; one was seen in
   a trace uncertainty bound.

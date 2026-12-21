@@ -1097,6 +1097,18 @@ def test_stored_gas_tables_refuse_edits_that_would_diverge_from_their_digest(
     )
     assert replaced.gas_table_digest != digest
     assert gas_pack.gas_table_digest == digest
+    original = _nearest_interval_row(gas_pack.gas_df, "SiO(g)", 1800.0)
+    assert _nearest_interval_row(editable, "SiO(g)", 1800.0)["A"] == original["A"] + 1
+    assert _nearest_interval_row(replaced.gas_df, "SiO(g)", 1800.0)["A"] == original["A"] + 1
+    assert _nearest_interval_row(gas_pack.gas_df, "SiO(g)", 1800.0) is original
+
+
+def test_cached_interval_selection_matches_unlocked_table(gas_pack: ImccGasDatapack) -> None:
+    editable = gas_pack.gas_df.copy()
+    for temperature in (float("nan"), 200.0, 1999.999, 2000.0, 2000.001, 10000.0):
+        expected = _nearest_interval_row(editable, "O2(g)", temperature, True)
+        actual = _nearest_interval_row(gas_pack.gas_df, "O2(g)", temperature, True)
+        assert dict(actual) == expected.to_dict()
 
 
 def test_rejected_gas_pack_reinitialization_preserves_table_identity(
