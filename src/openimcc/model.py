@@ -3966,7 +3966,7 @@ def evaluate(
             )
         trace_amounts_raw = {
             name: _amount_as_float(composition[name], f"composition value for {name}")
-            for name in unknown
+            for name in sorted(unknown)
             if trace_component_rule(name) is not None
         }
         if any(amount < 0.0 for amount in trace_amounts_raw.values()):

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Make trace-bearing melt and gas outputs independent of `PYTHONHASHSEED`.
+  Fixed summation order may change earlier results by one ULP; one was seen in
+  a trace uncertainty bound.
+
 - Expose pack-declared parent liquid standards and Gibbs offsets to JANAF in
   `openimcc.liquid_reference`, including a typed result for K2O and MnO without JANAF liquids.
 

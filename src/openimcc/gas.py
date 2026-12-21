@@ -4930,19 +4930,25 @@ def evaluate_gas(
             mixed = _MIXED_GAS_REACTION_SIDE_PARENTS.get(species)
             if mixed is not None:
                 parents.add(mixed[0])
-            parent_refusal = next(
-                (
-                    trace_parent_refusals[parent]
-                    for parent in parents
-                    if parent in trace_parent_refusals
-                ),
-                None,
+            parent_refusals = tuple(
+                (parent, trace_parent_refusals[parent])
+                for parent in sorted(
+                    parents, key=lambda parent: "" if parent is None else parent
+                )
+                if parent in trace_parent_refusals
             )
-            if parent_refusal is not None:
+            if parent_refusals:
                 return TraceGasChannelRefusal(
                     species,
-                    parent_refusal.reason,
-                    triggers=parent_refusal.triggers,
+                    "; ".join(sorted(
+                        f"{parent}: {refusal.reason}"
+                        for parent, refusal in parent_refusals
+                    )),
+                    triggers=tuple(sorted({
+                        trigger
+                        for _parent, refusal in parent_refusals
+                        for trigger in refusal.triggers
+                    })),
                 )
         return None
 
@@ -5464,10 +5470,24 @@ def evaluate_gas(
         mixed_parent = _MIXED_GAS_REACTION_SIDE_PARENTS.get(gas_name)
         if mixed_parent is not None:
             major_parents.add(mixed_parent[0])
-        for major_parent in major_parents:
+        for major_parent in sorted(
+            major_parents, key=lambda parent: "" if parent is None else parent
+        ):
             major_flag = major_bias_flags.get(major_parent)
             if major_flag is not None:
                 channel_major_flags.append(major_flag)
+        # Report every biased reaction parent. Sort by its conservative
+        # contribution to log10 pressure (|reaction coefficient| times that
+        # parent's bias bound, matching uncertainty propagation), then oxide
+        # name. The first flag is the primary when callers need one value;
+        # each flag keeps its own parent-specific, unscaled bound.
+        channel_major_flags.sort(
+            key=lambda item: (
+                -abs(activity_coefficients.get(item.major_oxide, 1.0))
+                * item.bias_bound_dex,
+                item.major_oxide,
+            )
+        )
         if channel_estimates:
             domain_flags[gas_name] = TraceActivityFlag(
                 channel_estimates,
@@ -5499,6 +5519,9 @@ def evaluate_gas(
                     for major_flag in channel_major_flags
                     for prior_flag in major_flag.prior_flags
                 )
+                parent_flag_text = tuple(
+                    str(major_flag) for major_flag in channel_major_flags[1:]
+                )
                 domain_flags[gas_name] = TraceMajorBiasFlag(
                     first_major_flag.major_oxide,
                     first_major_flag.x_free,
@@ -5508,6 +5531,7 @@ def evaluate_gas(
                     limiting_cap_dex=first_major_flag.limiting_cap_dex,
                     prior_flags=tuple(dict.fromkeys((
                         *melt_prior_flags,
+                        *parent_flag_text,
                         *flags,
                     ))),
                     additional_major_flags=tuple(channel_major_flags[1:]),

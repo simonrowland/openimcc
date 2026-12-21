@@ -135,6 +135,14 @@ These run in a default call on the eight melt parents.
 Si2O2 and AlSiO are included in the default gas table. Their sources and
 temperature ranges are in the [Oxide-molecule gas channels](gas-saturation.md#oxide-molecule-gas-channels).
 
+When a gas reaction has more than one melt-oxide parent, its trace major-bias
+flag reports each biased parent and that parent's `bias_bound_dex`, in
+descending order of `abs(reaction coefficient) * bias_bound_dex`; oxide name
+breaks ties. This is the same coefficient scaling used to propagate parent
+systematic intervals into the gas uncertainty record. The first flag is the
+primary value when a caller needs one; its bound remains the selected parent's
+own bound, and the other parent flags remain available as additional flags.
+
 ### Trace-oxide parents
 
 <details>
