@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Expose pack-declared parent liquid standards and Gibbs offsets to JANAF in
+  `openimcc.liquid_reference`, including a typed result for K2O and MnO without JANAF liquids.
+
 - Return configured phosphorus gas pressures with an incomplete-associates notice; PS still requires S2 fugacity.
 
 - Retain alkali vapour channels with sulfur and halogen traces; report missing activities or fugacities per channel instead of substituting zero.

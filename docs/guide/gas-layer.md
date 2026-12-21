@@ -67,6 +67,53 @@ Two rules apply to every channel:
   activity from metal-silicate partitioning. Those studies' coefficients are
   not runtime inputs.
 
+## Converting parent activities to JANAF
+
+`evaluate()` solves the melt pack's mass-action equations. Its parent
+activities inherit the standards of the fitted constants. The default
+`evaluate_gas()` uses those same standards for SiO2 and Na2O. Their
+condensate rows retain JANAF provenance labels in `Ref`.
+`species_thermo().source_row_id` reports that label. To identify the
+coefficient source, use the rows' `table_id` fields, which name the RBT84
+fits. Pass the original activities to
+the default gas calculation.
+
+For the default profile each cell gives **declared minus JANAF in J/mol**
+and the corresponding **addition to log10 activity in dex**, rounded.
+
+| Parent | Declared standard | JANAF | 1673.15 K | 1873.15 K | 2073.15 K |
+|---|---|---|---:|---:|---:|
+| SiO2 | SiO2-RBT84-CANDIDATE | O-038 | 128.41 / 0.004009 | 23.64 / 0.000659 | 11.35 / 0.000286 |
+| Na2O | Na2O-RBT84-CANDIDATE | Na-013 | 90.75 / 0.002833 | 281.30 / 0.007844 | 554.17 / 0.013962 |
+| FeO | DG46-MASSON65 | Fe-019 | 9438.64 / 0.294662 | 7246.33 / 0.202067 | 5054.02 / 0.127338 |
+| MgO | Mg-009 | Mg-009 | 0 / 0 | 0 / 0 | 0 / 0 |
+| CaO | Ca-028 | Ca-028 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Al2O3 | Al-100 | Al-100 | 0 / 0 | 0 / 0 | 0 / 0 |
+| TiO2 | O-044 | O-044 | 0 / 0 | 0 / 0 | 0 / 0 |
+| K2O | K-012 (liquid from crystal) | none | — | — | — |
+| MnO | MnO-liquid-construction | none | — | — | — |
+
+A scorer should call `openimcc.liquid_reference.parent_liquid_standard(parent, profile)`
+with the evaluation profile. Check `standard_id` against accepted standards,
+retain the pack's `source_citations`, and require `condensate_table_digest`
+to match the gas result or the pinned profile condensate digest. Skip a
+mismatch. Call `parent_liquid_standard_offset(parent, T_K, profile)` at the
+measurement temperature. Skip `NoJANAFLiquidReference` and reject a
+`janaf_table_id` different from the measurement reference. For a match, add
+`value_J_per_mol / (8.31446261815324 * T_K * ln(10))` to log10 activity.
+
+K2O and MnO have no JANAF liquid reference. For default K2O the result
+identifies `liquid_from_solid` as the construction method and K-012 as the
+crystal source.
+
+An `identity` offset is exactly zero. FeO always uses the legacy authority
+label, even for the published profile's zero Fe-019 offset. `anchored`
+means inside the inclusive authority window and `extrapolated` means outside.
+Na2O's window reflects calculated corroboration. Apply the scorer's evidence
+policy before accepting extrapolation. Missing temperature coverage raises
+`ImccGasTemperatureOutsideDomainError` when a comparison requires a row
+outside its domain.
+
 ## Channels
 
 ### Major-oxide parents
@@ -75,7 +122,7 @@ These run in a default call on the eight melt parents.
 
 | Parent | Gas species | Parent row notes |
 |---|---|---|
-| Na2O | Na, Na2, NaO, Na2O | Na2O(l) fitted from JANAF liquid tables |
+| Na2O | Na, Na2, NaO, Na2O | Na2O(l) on the RBT84 standard |
 | K2O | K, K2, KO, K2O | K2O(l) is a flagged liquid-from-solid estimate (see [Parent rows](#parent-rows-and-packaged-tables)) |
 | SiO2 | Si, SiO, SiO2, Si2, Si3, Si2O2 | SiO2(l), continued down to 1000 K |
 | Al2O3 | Al, AlO, AlO2, Al2O, Al2O2, Al2, AlSiO (also needs SiO2) | Al2O3(l), continued down to 1000 K |
@@ -158,9 +205,9 @@ oxygen-balance solver is not used to set it.
 Halogen data: elemental rows use JANAF gas functions on the 1-bar standard
 state. Halide rows use the cited JANAF or NASA Glenn compilation, and
 mixed-compilation channels carry a computed parent-scale inconsistency band.
-NaI and (NaI)2 use NASA Glenn gas functions paired with JANAF Na2O(l), I2(g)
-and O2(g). Li, Rb and Cs halides need the existing liquid oxide parent; no new
-oxide parents are added.
+NaI and (NaI)2 use NASA Glenn gas functions paired with RBT84 Na2O(l)
+and JANAF I2(g) and O2(g). The Na2O(l) row retains Na-013 in `Ref` for
+provenance. Li, Rb and Cs halides use the existing liquid oxide parents.
 
 Out of scope: Cl−, F− and Br− dissolution or capacity models, and the H/C/N
 species HO2, H2O2, C(g), carbonates, N2O and NO3.
@@ -456,7 +503,8 @@ a neighbouring checkout.
 |---|---|
 | Gas Shomate rows | Deterministic fits to vendored NIST-JANAF 4th-edition records and NASA Glenn CEA coefficient cards |
 | Condensate rows | Source-attributed Lamoreaux/Hildenbrand, JANAF and NASA coefficients |
-| TiO2, Cr2O3, V2O3, NbO2, Na2O, Li2O, PbO, Cu2O, B2O3 (l) | Fitted from JANAF liquid tables by the same generator |
+| SiO2, Na2O (l) | RBT84 coefficients with JANAF provenance labels retained in `Ref` |
+| TiO2, Cr2O3, V2O3, NbO2, Li2O, PbO, Cu2O, B2O3 (l) | Fitted from JANAF liquid tables by the same generator |
 | Rb2O, Cs2O, SnO, Ga2O3, GeO2, In2O3 (l) | NASA CEA liquid cards |
 | K2O(l) | Flagged liquid-from-solid estimate from the JANAF K-012 crystal, because the [NIST-JANAF potassium index](https://janaf.nist.gov/tables/K-index.html) lists K2O(cr), not K2O(l); provenance records its fusion inputs and uncertainty band |
 

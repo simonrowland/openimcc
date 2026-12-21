@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
@@ -23,6 +24,14 @@ from openimcc import (
     liquid_reference_authority,
     liquid_reference_records,
 )
+from openimcc.gas import ImccGasTemperatureOutsideDomainError
+from openimcc.liquid_reference import (
+    NoJANAFLiquidReference,
+    parent_liquid_standard,
+    parent_liquid_standard_offset,
+)
+from openimcc.profiles import load_profile
+from openimcc.standards import pack_liquid_standards
 
 
 def test_every_liquid_reference_evidence_has_a_doi_or_locator() -> None:
@@ -692,3 +701,56 @@ def test_citation_text_with_doi_has_structured_doi() -> None:
         citation = f"{evidence.author} ({evidence.year}): {evidence.basis}"
         if "doi" in citation.lower():
             assert evidence.doi, citation
+
+
+@pytest.mark.parametrize("temperature", [1673.15, 1873.15, 2073.15])
+def test_parent_offsets_match_feo_and_identity_rows(temperature):
+    for profile in ("openimcc", "published"):
+        old = feo_liquid_standard_offset(temperature, profile)
+        offset = parent_liquid_standard_offset("FeO", temperature, profile)
+        assert offset.janaf_table_id == "Fe-019"
+        assert offset.value_J_per_mol == old.value_J_per_mol
+        assert offset.authority == old.authority
+    for parent in ("MgO", "CaO", "Al2O3", "TiO2"):
+        offset = parent_liquid_standard_offset(parent, temperature)
+        assert offset.janaf_table_id == parent_liquid_standard(parent).standard_id
+        assert offset.value_J_per_mol == 0.0
+        assert offset.authority == "identity"
+
+
+def test_k2o_crystal_is_not_a_janaf_liquid_reference():
+    result = parent_liquid_standard_offset("K2O", 1673.15)
+    assert isinstance(result, NoJANAFLiquidReference)
+    assert result.parent == "K2O"
+    assert result.construction_method == "liquid_from_solid"
+    assert result.crystal_table_id == "K-012"
+
+
+def test_parent_offsets_use_declared_curves_and_positive_sign():
+    for parent, reference, expected in (
+        ("SiO2", "O-038", 128.407394), ("Na2O", "Na-013", 90.752166)
+    ):
+        offset = parent_liquid_standard_offset(parent, 1673.15)
+        assert offset.janaf_table_id == reference
+        assert offset.value_J_per_mol == pytest.approx(expected)
+        assert parent_liquid_standard_offset(parent, 1673.15, "published").authority == "identity"
+    with pytest.raises(ImccGasTemperatureOutsideDomainError):
+        parent_liquid_standard_offset("MgO", 500.0)
+
+
+def test_parent_standard_reads_redox_and_embedded_melt_declarations():
+    profile = load_profile("openimcc")
+    mno = parent_liquid_standard("MnO", profile)
+    assert mno.standard_id == "MnO-liquid-construction"
+    assert mno.source_citations == (pack_liquid_standards(profile.redox_pack).standard_citations["MnO"],)
+    assert mno.condensate_table_digest == profile.gas_datapack.condensate_table_digest
+    assert parent_liquid_standard_offset("MnO", 1673.15) == NoJANAFLiquidReference("MnO")
+
+    original = pack_liquid_standards(profile.melt_pack)
+    pack = {"liquid_standards": {
+        "standards": dict(original.standards, SiO2="changed"),
+        "standard_citations": dict(original.standard_citations, SiO2="new citation"),
+    }}
+    changed = parent_liquid_standard("SiO2", replace(profile, melt_pack=pack))
+    assert changed.standard_id == "changed"
+    assert changed.source_citations == ("new citation",)

@@ -435,3 +435,113 @@ def feo_liquid_standard_offset(
     if not math.isfinite(value):
         raise ValueError(f"FeO(l) Gibbs offset is not finite at T={T_K!r} K")
     return FeOLiquidStandardOffset(value_J_per_mol=float(value), authority=authority)
+
+
+@dataclass(frozen=True)
+class ParentLiquidStandard:
+    """Pack declaration with its verbatim citation and profile table digest."""
+
+    standard_id: str
+    source_citations: tuple[str, ...]
+    certified_T_K: tuple[float, float] | None
+    condensate_table_digest: str
+
+
+@dataclass(frozen=True)
+class ParentLiquidStandardOffset:
+    """Declared minus JANAF Gibbs energy per mole of parent oxide."""
+
+    value_J_per_mol: float
+    authority: Literal["identity", "anchored", "extrapolated"]
+    janaf_table_id: str
+
+
+@dataclass(frozen=True)
+class NoJANAFLiquidReference:
+    """No JANAF liquid comparison exists for this parent."""
+
+    parent: str
+    construction_method: str | None = None
+    crystal_table_id: str | None = None
+
+
+_JANAF_LIQUID = {
+    "SiO2": "O-038", "Na2O": "Na-013", "FeO": "Fe-019", "MgO": "Mg-009",
+    "CaO": "Ca-028", "Al2O3": "Al-100", "TiO2": "O-044",
+    "SrO": "O-014",
+}
+
+
+def parent_liquid_standard(
+    parent: str, profile: str | Profile | None = None
+) -> ParentLiquidStandard:
+    """Read the pack-wide parent standard, including redox MnO."""
+    from openimcc.standards import pack_liquid_standards
+
+    selected = _resolve_feo_profile(profile)
+    pack = selected.redox_pack if parent == "MnO" else selected.melt_pack
+    declaration = pack_liquid_standards(pack)
+    standard_id = declaration.standards[parent]
+    citation = declaration.standard_citations.get(parent)
+    record = _BY_SPECIES.get(f"{parent}(l)")
+    window = record.certified_T_K if record and standard_id in record.source_ids else None
+    digest = selected.gas_datapack.condensate_table_digest
+    if not isinstance(digest, str):
+        raise ValueError("selected profile has no condensate-table digest")
+    return ParentLiquidStandard(standard_id, (citation,) if citation else (), window, digest)
+
+
+@lru_cache(maxsize=1)
+def _janaf_liquids():
+    from openimcc.gas import _packaged_database_path, load_gas_datapack
+
+    return load_gas_datapack(
+        gas_path=_packaged_database_path("gas-shomate-default-v2.csv"),
+        oxide_path=_packaged_database_path("condensate-feo-janaf-legacy.csv"),
+    )
+
+
+def parent_liquid_standard_offset(
+    parent: str, T_K: float, profile: str | Profile | None = None
+) -> ParentLiquidStandardOffset | NoJANAFLiquidReference:
+    """Return the additive Gibbs correction from the pack standard to JANAF."""
+    from openimcc.gas import ImccGasTemperatureOutsideDomainError, species_thermo
+
+    selected = _resolve_feo_profile(profile)
+    standard = parent_liquid_standard(parent, selected)
+    # K-012 names K2O(cr). The liquid fit uses that crystal plus fusion
+    # inputs, so the shared ID cannot establish a liquid identity.
+    if parent == "K2O" and standard.standard_id == "K-012":
+        return NoJANAFLiquidReference(parent, "liquid_from_solid", standard.standard_id)
+    reference = _JANAF_LIQUID.get(parent)
+    if reference is None:
+        return NoJANAFLiquidReference(parent)
+
+    if parent == "FeO":
+        # FeO retains its window-based label even for a zero Fe-019 offset.
+        offset = feo_liquid_standard_offset(T_K, selected)
+        return ParentLiquidStandardOffset(offset.value_J_per_mol, offset.authority, reference)
+
+    # The legacy table retains both original JANAF Si and Na liquids.
+    # The default rows' Ref labels survive refitting, but table_id identifies
+    # the actual RBT84 curves. Use the default fits for unchanged JANAF IDs.
+    default = _load_named_feo_profile("openimcc").gas_datapack
+    janaf = _janaf_liquids() if parent in ("SiO2", "Na2O") else default
+    baseline = species_thermo(parent, "l", T_K, datapack=janaf)
+    if standard.standard_id == reference:
+        return ParentLiquidStandardOffset(0.0, "identity", reference)
+
+    record = _BY_SPECIES.get(f"{parent}(l)")
+    if not record or standard.standard_id not in record.source_ids:
+        raise ImccGasTemperatureOutsideDomainError(
+            f"No shipped {parent}(l) row for {standard.standard_id} at {T_K} K"
+        )
+    # Equal chemical potentials give ln a_B = ln a_A + (G°_A − G°_B)/(RT).
+    # Both G values use the same formula unit, so elemental terms cancel.
+    # J/mol divided by RT (J/mol) is dimensionless. Higher G°_A raises a_B.
+    declared = species_thermo(parent, "l", T_K, datapack=default)
+    return ParentLiquidStandardOffset(
+        declared.G_J_mol - baseline.G_J_mol,
+        "anchored" if _contains(standard.certified_T_K, T_K) else "extrapolated",
+        reference,
+    )
