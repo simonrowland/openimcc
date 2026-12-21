@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Trace redox calculations are faster, outputs unchanged.
+
 - Gas table lookups are faster, outputs unchanged.
 
 - Make trace-bearing melt and gas outputs independent of `PYTHONHASHSEED`.

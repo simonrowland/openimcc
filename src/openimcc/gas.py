@@ -84,7 +84,8 @@ from openimcc.trace_components import (
     TraceMajorBiasFlag,
     _single_cation_oxide_counts,
     ParentLiquidStandardOffset,
-    resolve_trace_activity,
+    _TraceRedoxMemo,
+    _resolve_trace_activity,
     supported_trace_oxides,
     trace_component_rule,
     trace_fractions_from_wt,
@@ -4608,8 +4609,9 @@ def evaluate_gas(
                 trace_melt_pack = trace_profile.melt_pack
                 if trace_profile.redox_pack_path is not None:
                     trace_redox_pack = trace_profile.redox_pack
+            memo = _TraceRedoxMemo(default_packs=profile is None)
             for oxide, x_trace in trace_fractions.items():
-                estimate = resolve_trace_activity(
+                estimate, _, _ = _resolve_trace_activity(
                     oxide,
                     x_trace,
                     composition_moles,
@@ -4617,6 +4619,7 @@ def evaluate_gas(
                     fO2_bar=p_O2,
                     melt_pack=trace_melt_pack,
                     loaded_redox_pack=trace_redox_pack,
+                    memo=memo,
                 )
                 trace_rule = trace_component_rule(oxide)
                 carrier = trace_rule.gas_parent_oxide

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from functools import partial
+from dataclasses import dataclass, field
+from functools import lru_cache, partial
 import math
 import re
+import struct
 from types import MappingProxyType
 from typing import Any, Literal
 
@@ -958,6 +959,14 @@ def resolve_trace_activity(
     return estimate
 
 
+@dataclass
+class _TraceRedoxMemo:
+    """One trace loop fixes composition, temperature, oxygen and both packs."""
+
+    default_packs: bool
+    solution: tuple[Any, Any] | None = None
+
+
 def _resolve_trace_activity(
     oxide: str,
     x: float,
@@ -968,6 +977,7 @@ def _resolve_trace_activity(
     total_pressure_bar: float | None = None,
     melt_pack: Any | None = None,
     loaded_redox_pack: Any | None = None,
+    memo: _TraceRedoxMemo | None = None,
 ) -> tuple[TraceActivityEstimate, Any | None, Any | None]:
     rule = _TRACE_COMPONENT_RULES[oxide]
     redox_result: Any | None = None
@@ -981,6 +991,7 @@ def _resolve_trace_activity(
                 fO2_bar=fO2_bar,
                 melt_pack=melt_pack,
                 loaded_redox_pack=loaded_redox_pack,
+                memo=memo,
             )
         except ImccRefusal as refusal:
             from openimcc.redox_pack import RedoxInputError
@@ -1542,6 +1553,32 @@ def _activity_fragment_result(
     return None
 
 
+@dataclass(frozen=True)
+class _TraceSolve:
+    inventory: tuple[tuple[str, bytes], ...]
+    temperature: bytes
+    mode: Literal["closed", "imposed"]
+    imposed: bytes | None
+    melt_digest: str
+    redox_digest: str
+    melt_pack: Any = field(compare=False)
+    redox_pack: Any = field(compare=False)
+
+
+@lru_cache(maxsize=16)
+def _cached_trace_solve(key: _TraceSolve) -> tuple[Any, Any]:
+    from openimcc.redox import _evaluate_redox_with_packs
+
+    return _evaluate_redox_with_packs(
+        {name: struct.unpack("!d", value)[0] for name, value in key.inventory},
+        struct.unpack("!d", key.temperature)[0],
+        key.mode,
+        lambda_imposed=None if key.imposed is None else struct.unpack("!d", key.imposed)[0],
+        melt_pack=key.melt_pack,
+        loaded_redox_pack=key.redox_pack,
+    )
+
+
 def _redox_trace_result(
     oxide: str,
     composition_moles: Mapping[str, float],
@@ -1550,14 +1587,70 @@ def _redox_trace_result(
     fO2_bar: float | None,
     melt_pack: Any | None = None,
     loaded_redox_pack: Any | None = None,
+    memo: _TraceRedoxMemo | None = None,
 ) -> tuple[Any, Any]:
+    from openimcc.redox import _evaluate_redox_with_packs
+    from openimcc.redox_pack import RedoxInputError
+
+    # Only the internal loops share state. They read the result and discard
+    # the mutable liquid arrays. Standalone callers get a fresh solution.
+    if memo is None:
+        memo = _TraceRedoxMemo(default_packs=False)
+    if memo.solution is None:
+        inventory, selected_melt_pack, redox_pack = _trace_redox_inputs(
+            composition_moles, melt_pack, loaded_redox_pack
+        )
+        if fO2_bar is None:
+            mode = "closed"
+            lambda_imposed = None
+        else:
+            if not math.isfinite(fO2_bar) or fO2_bar <= 0.0:
+                raise ValueError("fO2_bar must be finite and positive")
+            mode = "imposed"
+            lambda_imposed = math.log(fO2_bar)
+        # Closed Fe-free inputs always refuse. Keep their original solver
+        # traceback and let each oxide apply its own fallback to a fresh error.
+        if (
+            memo.default_packs
+            and selected_melt_pack.binding_digest is not None
+            and (mode == "imposed" or inventory.get("Fe", 0.0) > 0.0)
+        ):
+            memo.solution = _cached_trace_solve(_TraceSolve(
+                tuple((k, struct.pack("!d", v)) for k, v in sorted(inventory.items())),
+                struct.pack("!d", T_K),
+                mode,
+                None if lambda_imposed is None else struct.pack("!d", lambda_imposed),
+                selected_melt_pack.binding_digest,
+                redox_pack.canonical_digest,
+                selected_melt_pack,
+                redox_pack,
+            ))
+        else:
+            memo.solution = _evaluate_redox_with_packs(
+                inventory,
+                T_K,
+                mode,
+                lambda_imposed=lambda_imposed,
+                melt_pack=selected_melt_pack,
+                loaded_redox_pack=redox_pack,
+            )
+    result, state = memo.solution
+    if oxide not in result.parent_activity:
+        raise RedoxInputError(f"selected redox pack does not model {oxide}")
+    return result, state
+
+
+def _trace_redox_inputs(
+    composition_moles: Mapping[str, float],
+    melt_pack: Any | None,
+    loaded_redox_pack: Any | None,
+) -> tuple[dict[str, float], Any, Any]:
     from openimcc.model import (
         ImccLoadedDatapack,
         ImccUnprovenDatapackError,
         load_datapack,
     )
-    from openimcc.redox import _evaluate_redox_with_packs
-    from openimcc.redox_pack import RedoxInputError, load_redox_pack
+    from openimcc.redox_pack import load_redox_pack
 
     selected_melt_pack = load_datapack() if melt_pack is None else melt_pack
     if not isinstance(selected_melt_pack, ImccLoadedDatapack):
@@ -1581,22 +1674,4 @@ def _redox_trace_result(
             continue
         for element, count in atoms.items():
             inventory[element] = inventory.get(element, 0.0) + amount * float(count)
-    if fO2_bar is None:
-        mode = "closed"
-        lambda_imposed = None
-    else:
-        if not math.isfinite(fO2_bar) or fO2_bar <= 0.0:
-            raise ValueError("fO2_bar must be finite and positive")
-        mode = "imposed"
-        lambda_imposed = math.log(fO2_bar)
-    result, state = _evaluate_redox_with_packs(
-        inventory,
-        T_K,
-        mode,
-        lambda_imposed=lambda_imposed,
-        melt_pack=selected_melt_pack,
-        loaded_redox_pack=redox_pack,
-    )
-    if oxide not in result.parent_activity:
-        raise RedoxInputError(f"selected redox pack does not model {oxide}")
-    return result, state
+    return inventory, selected_melt_pack, redox_pack

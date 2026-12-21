@@ -85,6 +85,7 @@ from openimcc.trace_components import (
     TraceComponentsOutsideMeltModelNotice,
     TraceMajorBiasFlag,
     _single_cation_oxide_counts,
+    _TraceRedoxMemo,
     _resolve_trace_activity,
     trace_component_rule,
     trace_activity_bias_estimate,
@@ -3843,6 +3844,7 @@ def evaluate(
     ImccResult
         Kernel result with the adapter's label block installed.
     """
+    default_packs = pack is None and profile is None
     requested_basis = basis
     profile_name = None
     selected_profile = None
@@ -4699,6 +4701,7 @@ def evaluate(
             if not (mno_joint_model and name == "MnO")
         })
         trace_activity_estimates = {}
+        memo = _TraceRedoxMemo(default_packs)
         for oxide, x_trace in trace_fractions.items():
             if mno_joint_model and oxide == "MnO":
                 continue
@@ -4709,6 +4712,7 @@ def evaluate(
                 float(T_K),
                 melt_pack=pack,
                 loaded_redox_pack=trace_redox_pack,
+                memo=memo,
             )
             trace_activity_estimates[oxide] = estimate
         if trace_fraction_outside_dilute_calibration:

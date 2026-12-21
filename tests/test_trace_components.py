@@ -2579,3 +2579,87 @@ def test_mole_fraction_helper_uses_registered_formula_masses() -> None:
     assert moles["P2O5"] == pytest.approx(
         composition["P2O5"] / MOLAR_MASS_G_MOL["P2O5"]
     )
+
+
+def test_redox_traces_share_only_matching_solves(monkeypatch, packaged_gas_pack) -> None:
+    import openimcc.redox as redox
+
+    modes = []
+    solve = redox._evaluate_redox_with_packs
+
+    def counted(inventory, temperature, mode, **kwargs):
+        modes.append(mode)
+        return solve(inventory, temperature, mode, **kwargs)
+
+    monkeypatch.setattr(redox, "_evaluate_redox_with_packs", counted)
+    trace_components._cached_trace_solve.cache_clear()
+    composition = {**_MARE_BASALT_WT, "Cr2O3": 0.1, "Yb2O3": 0.0005}
+    melt = evaluate(composition, 1873.0, basis_type="wt")
+    assert modes == ["closed"]
+    activities = {name: melt.activity(name) for name in IMCC_PARENT_OXIDES}
+    for oxygen in (1e-9, 1e-9, 1e-8):
+        evaluate_gas(
+            activities, 1873.0, oxygen, datapack=packaged_gas_pack,
+            composition_wt_pct=composition,
+        )
+    assert modes == ["closed", "imposed", "imposed"]
+
+
+def test_warm_redox_trace_outputs_match_cold_bits(packaged_gas_pack) -> None:
+    composition = {**_MARE_BASALT_WT, "Cr2O3": 0.1, "Yb2O3": 0.0005}
+    cache = trace_components._cached_trace_solve
+
+    def outputs():
+        melt = evaluate(composition, 1873.0, basis_type="wt")
+        gas = evaluate_gas(
+            {name: melt.activity(name) for name in IMCC_PARENT_OXIDES},
+            1873.0, 1e-9, datapack=packaged_gas_pack, composition_wt_pct=composition,
+        )
+        return (
+            {k: v.activity.hex() for k, v in melt.trace_activities().items()},
+            {k: float(v).hex() for k, v in gas.items()},
+        )
+
+    cache.cache_clear()
+    cold = outputs()
+    assert cold[0].keys() == {"Cr2O3", "Yb2O3"}
+    assert cold[1]
+    before = cache.cache_info()
+    assert outputs() == cold
+    after = cache.cache_info()
+    assert after.hits == before.hits + 3
+    assert after.misses == before.misses
+
+
+def test_trace_redox_cache_requires_exact_temperature_and_default_packs() -> None:
+    composition = {**_MARE_BASALT_WT, "Cr2O3": 0.1, "Yb2O3": 0.0005}
+    cache = trace_components._cached_trace_solve
+    cache.cache_clear()
+    evaluate(composition, 1873.0, basis_type="wt")
+    evaluate(composition, math.nextafter(1873.0, math.inf), basis_type="wt")
+    before = cache.cache_info()
+    assert before.misses == before.currsize == 2
+    evaluate(composition, 1873.0, pack=load_datapack(), basis_type="wt")
+    evaluate(composition, 1873.0, profile="openimcc", basis_type="wt")
+    assert cache.cache_info() == before
+
+
+def test_fe_free_trace_refusal_preserves_solver_traceback() -> None:
+    composition = {
+        "SiO2": 45.0, "MgO": 12.0, "Al2O3": 15.0, "CaO": 10.0,
+        "Cr2O3": 0.1, "Yb2O3": 0.0005,
+    }
+    with pytest.raises(RedoxInputError) as caught:
+        evaluate(composition, 1873.0, basis_type="wt")
+    assert str(caught.value) == (
+        "Fe-free inventory with an oxygen-changing redox reaction for Cr "
+        "requires an imposed oxygen fugacity"
+    )
+    assert caught.value.code == "redox_invalid_input"
+    assert vars(caught.value) == {}
+    assert [frame.name for frame in caught.traceback[1:]] == [
+        "evaluate", "_resolve_trace_activity", "_redox_trace_result",
+        "_evaluate_redox_with_packs",
+    ]
+    # Chromium used its gamma fallback. The propagated error belongs to Yb.
+    assert caught.traceback[-2].frame.f_locals["oxide"] == "Yb2O3"
