@@ -3977,6 +3977,15 @@ def _certify_active_root(
             relative_tolerance=True,
         )
     except ImccNonconvergenceError as exc:
+        # Prefer the strict refinement above to preserve existing results.
+        # Nonnegative complexes imply a <= a + nu@g <= D*X*(1 + tol_rel)
+        # for a certified inventory. All factors are dimensionless. A free
+        # parent can attain equality and exp(log(D*X)) can round high.
+        # Use the MQM guard for division and multiplication roundoff only.
+        # The inventory test still rejects any relative error above tol_rel.
+        limit = bound_rhs * (1.0 + tol_rel + 8.0 * np.finfo(float).eps)
+        if certified(relative_error, activity <= limit, D):
+            return solution, False
         refuse(relative_error, activity, bound_rhs, bound_ok, cause=exc)
 
     refined_y, refined_g, refined_D = refined[:3]
@@ -4346,7 +4355,7 @@ def _solve_imcc_sf04_with_seed(
         Internal continuation option to retry an absolute-tolerance stall
         with parent-scaled residuals. Public solves leave this disabled.
     relative_log_x_recovery:
-        Internal last-resort option to solve once with parent-scaled residuals
+        Internal last-resort option to solve with parent-scaled residuals
         from the ideal-fraction start. The public adapter enables this only
         after its existing recovery stages fail.
     confirm_full_liquid_tpd:
@@ -4710,8 +4719,7 @@ def _solve_imcc_sf04_with_seed(
             temperature_K=T,
         )
     else:
-        # Solve the established reduced log-space system. Keeping this block
-        # unchanged preserves ideal and analytical_parent candidate outputs.
+        # Keep the established least-squares starts for reproducibility.
         solve_y_init = y_init
         solve_tol = tol
         relative_tolerance = False
@@ -4735,39 +4743,48 @@ def _solve_imcc_sf04_with_seed(
                 relative_tolerance=relative_tolerance,
             )
         except ImccNonconvergenceError as absolute_error:
-            if relative_log_x_recovery or not relative_recovery:
-                raise
-            failed_y = np.asarray(
-                absolute_error.diagnostics.get("final_y", ()), dtype=float
-            )
-            if (
-                failed_y.ndim != 1
-                or failed_y.size != x_active.size
-                or not np.all(np.isfinite(failed_y))
-            ):
-                raise
-            _failed_f, _failed_g, failed_D, _failed_J = _active_residual(
-                failed_y, x_active, nu_active, lnK_active, S_active
-            )
-            if not math.isfinite(failed_D) or failed_D <= 0.0:
-                raise
-            # The relative solver measures f_i/X_i, while the certificate measures
-            # f_i/(D*X_i). Scaling by min(D, 1) targets tol_rel without loosening
-            # the public tolerance when the current iterate has D > 1.
-            relative_solve_tol = float(tol) * min(failed_D, 1.0)
-            try:
-                solution = _solve_active(
-                    x_active,
-                    nu_active,
-                    lnK_active,
-                    S_active,
-                    relative_solve_tol,
-                    max_iter,
-                    y_init=failed_y,
-                    relative_tolerance=True,
+            if relative_log_x_recovery:
+                # Least squares can stall away from a root or just above its
+                # tighter internal cutoff. Follow the association branch with
+                # the existing damped Newton solver at the caller's tolerance.
+                solution = solve_active_warm(
+                    x_active, nu_active, lnK_active, S_active, tol, max_iter,
+                    parent_names=active_parent_names,
+                )[:-1]
+            else:
+                if not relative_recovery:
+                    raise
+                failed_y = np.asarray(
+                    absolute_error.diagnostics.get("final_y", ()), dtype=float
                 )
-            except ImccNonconvergenceError:
-                raise absolute_error from None
+                if (
+                    failed_y.ndim != 1
+                    or failed_y.size != x_active.size
+                    or not np.all(np.isfinite(failed_y))
+                ):
+                    raise
+                _failed_f, _failed_g, failed_D, _failed_J = _active_residual(
+                    failed_y, x_active, nu_active, lnK_active, S_active
+                )
+                if not math.isfinite(failed_D) or failed_D <= 0.0:
+                    raise
+                # The relative solver measures f_i/X_i, while the certificate measures
+                # f_i/(D*X_i). Scaling by min(D, 1) targets tol_rel without loosening
+                # the public tolerance when the current iterate has D > 1.
+                relative_solve_tol = float(tol) * min(failed_D, 1.0)
+                try:
+                    solution = _solve_active(
+                        x_active,
+                        nu_active,
+                        lnK_active,
+                        S_active,
+                        relative_solve_tol,
+                        max_iter,
+                        y_init=failed_y,
+                        relative_tolerance=True,
+                    )
+                except ImccNonconvergenceError:
+                    raise absolute_error from None
         if relative_log_x_recovery:
             solution = (*solution[:7], "relative-log-x", solution[8])
         # Keep the original accepted iterate available as a continuation start.

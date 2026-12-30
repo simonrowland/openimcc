@@ -4529,7 +4529,7 @@ def evaluate(
         if not recovered:
             # Earlier composition and temperature continuation stages preserve
             # their warm-started roots. If those all stall on a trace balance,
-            # solve once from log(x) with parent-scaled residuals; the kernel's
+            # solve from log(x) with parent-scaled residuals; the kernel's
             # certificate still decides whether the candidate is returned.
             try:
                 result, _continuation_y = _solve_imcc_sf04_with_seed(

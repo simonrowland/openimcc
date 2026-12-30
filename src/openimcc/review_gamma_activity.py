@@ -1029,7 +1029,16 @@ def _gamma_for_row(
                 row_id, "ln_gamma_overflow", f"ln gamma could not be summed: {exc}"
             ) from exc
         _checked_finite(ln_gamma, row_id, "ln_gamma")
-        gamma = _checked_exp(ln_gamma, row_id, "gamma")
+        try:
+            gamma = _checked_exp(ln_gamma, row_id, "gamma")
+        except ReviewGammaActivityRefusal as exc:
+            if row_id != "Ce2O3-Chen-2020-CMAS-1873K" or not law_input_violations:
+                raise
+            raise _numeric_refusal(
+                row_id, "gamma_overflow",
+                f"Chen Eq. (3) gives ln(gamma)={ln_gamma:.6g}, too large to "
+                f"exponentiate. {law_input_violations[0][1]} (1873 K CMAS).",
+            ) from exc
         ln_gamma_rms = float(law["ln_gamma_rms_closure"])
         _checked_finite(ln_gamma_rms, row_id, "ln_gamma_rms")
         gamma_range = (

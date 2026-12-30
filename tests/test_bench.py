@@ -15,6 +15,7 @@ from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import yaml
 
 import pytest
@@ -23,6 +24,7 @@ from openimcc._constants import R_PUBLISHED_GAS_J_MOL_K
 from openimcc import (
     ImccCompositionOutsideValidatedEnvelopeError,
     ImccMalformedDatapackError,
+    ImccNonconvergenceError,
     ImccRefusal,
     evaluate,
     load_datapack,
@@ -447,9 +449,38 @@ def _three_point_fixture(path: Path) -> Path:
     )
 
 
-def test_run_bench_ok_out_of_domain_and_refused(tmp_path: Path) -> None:
-    fixture = _three_point_fixture(tmp_path / "bench.yaml")
-    report = run_bench(fixture, DATAPACK_PATH)
+@pytest.fixture
+def nonconverging_bench(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    def fail_cold_retry(composition, temperature, pack, **kwargs):
+        if temperature == 500.0 and kwargs["allow_extrapolation"]:
+            raise ImccNonconvergenceError("synthetic solve did not converge", {})
+        return evaluate(composition, temperature, pack, **kwargs)
+
+    monkeypatch.setattr("openimcc.bench.evaluate", fail_cold_retry)
+    return _three_point_fixture(tmp_path / "bench.yaml")
+
+
+def test_cold_cmas_extrapolation_matches_temperature_walk() -> None:
+    pack = load_datapack(DATAPACK_PATH)
+    cold = evaluate(_CMAS_WT, 500.0, pack, basis_type="wt")
+    assert cold.extrapolated
+    assert any("temperature-domain-extension" in str(n) for n in cold.labels.notices)
+    active = cold.parent_x > 0.0
+    inventory = cold.parent_x_star + pack.kernel_datapack.nu @ cold.complex_x
+    relative_error = inventory[active] / (cold.D * cold.parent_x[active]) - 1.0
+    assert np.max(np.abs(relative_error)) <= 1.0e-12
+
+    seed = None
+    for temperature in range(1800, 499, -50):
+        warm = evaluate(_CMAS_WT, temperature, pack, basis_type="wt", y_init=seed)
+        seed = np.log(warm.parent_x_star[active])
+    np.testing.assert_allclose(
+        cold.parent_activity, warm.parent_activity, rtol=1.0e-10, atol=0.0
+    )
+
+
+def test_run_bench_ok_out_of_domain_and_refused(nonconverging_bench: Path) -> None:
+    report = run_bench(nonconverging_bench, DATAPACK_PATH)
 
     by_id = {row.point_id: row for row in report.points}
     assert set(by_id) == {"ok_sio2_1800", "ood_t500", "refused_held"}
@@ -474,9 +505,10 @@ def test_run_bench_ok_out_of_domain_and_refused(tmp_path: Path) -> None:
     assert "held from scoring" in refused.reason
 
 
-def test_refused_point_is_counted_and_excluded_from_rmse(tmp_path: Path) -> None:
-    fixture = _three_point_fixture(tmp_path / "bench.yaml")
-    report = run_bench(fixture, DATAPACK_PATH)
+def test_refused_point_is_counted_and_excluded_from_rmse(
+    nonconverging_bench: Path,
+) -> None:
+    report = run_bench(nonconverging_bench, DATAPACK_PATH)
 
     assert report.n == 3
     assert report.n_ok == 1
@@ -932,9 +964,8 @@ def test_filters_and_limit(tmp_path: Path) -> None:
     assert by_species.n == 3
 
 
-def test_text_and_json_render(tmp_path: Path) -> None:
-    fixture = _three_point_fixture(tmp_path / "bench.yaml")
-    report = run_bench(fixture, DATAPACK_PATH)
+def test_text_and_json_render(nonconverging_bench: Path) -> None:
+    report = run_bench(nonconverging_bench, DATAPACK_PATH)
     text = render_report(report)
     assert "N=3" in text
     assert "N_ok=1" in text
@@ -945,7 +976,7 @@ def test_text_and_json_render(tmp_path: Path) -> None:
 
     stdout = io.StringIO()
     rc = main(
-        [str(fixture), str(DATAPACK_PATH), "--json"],
+        [str(nonconverging_bench), str(DATAPACK_PATH), "--json"],
         out=stdout,
     )
     assert rc == 0

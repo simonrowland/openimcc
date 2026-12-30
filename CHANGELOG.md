@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Recover melt activities when several oxides approach zero together, including
+  melts with MnO. Some cold extrapolations that previously failed now return
+  values flagged as extrapolated. Preserve trace results when only rounding blocks
+  certification. Ce2O3 overflow messages now show how far the silica ratio lies
+  outside the measured range.
+
 - Keep the inner melt balance tolerance at float64 precision when a vanishing
   oxide makes the closed oxygen root approach an endpoint.
 - A closed Fe-free melt can now return its main activities even when a trace

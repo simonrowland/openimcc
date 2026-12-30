@@ -466,3 +466,59 @@ def test_polish_linear_solve_failure_uses_continuation(
     assert result.parent_activity[result.parent_oxides.index("FeO")] == pytest.approx(
         1.5838876114056108e-12, rel=2.0e-5, abs=0.0
     )
+
+
+@pytest.mark.parametrize("oxide", load_datapack().parent_oxides)
+def test_depletion_approaches_absent_parent(oxide: str) -> None:
+    amounts = dict.fromkeys(load_datapack().parent_oxides, 0.7)
+    amounts[oxide] = 0.0
+    absent = evaluate(amounts, 2000.0)
+    assert absent.activity(oxide) == 0.0
+    others = absent.parent_x > 0.0
+    previous = float("inf")
+    for exponent in range(9, 26):
+        amounts[oxide] = 10.0 ** -exponent
+        result = evaluate(amounts, 2000.0)
+        assert 0.0 < result.activity(oxide) < previous
+        previous = result.activity(oxide)
+    np.testing.assert_allclose(
+        result.parent_activity[others], absent.parent_activity[others],
+        rtol=1.0e-10, atol=0.0,
+    )
+
+
+def test_free_parent_roundoff_still_requires_inventory_balance() -> None:
+    x = np.array([1.0, 1.0e-25])
+    nu = np.empty((2, 0))
+    empty = np.empty(0)
+    # No refinement budget. Only a certified input can be returned.
+    y = np.log(x)
+    y[1] = np.nextafter(y[1], np.inf)
+    assert np.exp(y[1]) > x[1]
+    solution = (y, empty, 1.0, 0, 0.0, 0.0, 0.0, "direct", 0)
+    accepted, refined = kernel._certify_active_root(
+        x, nu, empty, empty, 1.0e-12, 0, solution
+    )
+    assert accepted is solution and not refined
+    y[1] += np.log(2.0)
+    with pytest.raises(kernel.ImccNonconvergenceError, match="inventory error"):
+        kernel._certify_active_root(x, nu, empty, empty, 1.0e-12, 0, solution)
+
+
+@pytest.mark.parametrize(
+    "major, manganese, temperature",
+    [(4.0, 0.0, 1750.0), (3.0, 0.03, 1600.0), (4.0, 0.03, 1600.0)],
+)
+def test_simultaneous_depletion_with_and_without_manganese(
+    major: float, manganese: float, temperature: float,
+) -> None:
+    amounts = {
+        "SiO2": 1.0e-24, "TiO2": 0.2, "Al2O3": major, "MgO": major,
+        "CaO": 3.0, "Na2O": 1.0e-25, "K2O": 0.003, "FeO": 1.0e-24,
+    }
+    if manganese:
+        amounts["MnO"] = manganese
+    result = evaluate(amounts, temperature)
+    assert result.convergence.residual_inf <= 1.0e-12
+    for oxide in amounts:
+        assert result.activity(oxide) > 0.0

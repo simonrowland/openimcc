@@ -1886,6 +1886,8 @@ def test_ce_nonfinite_gamma_law_still_refuses_without_aborting() -> None:
     assert refusal.value.code == "review_gamma_numeric_failure"
     assert refusal.value.row_id == "Ce2O3-Chen-2020-CMAS-1873K"
     assert refusal.value.violated_axes == ("gamma_overflow",)
+    assert "Chen Eq. (3)" in refusal.value.reason
+    assert "outside the source-window range" in refusal.value.reason
 
     ce_rule = trace_component_rule("Ce2O3")
     assert ce_rule is not None
