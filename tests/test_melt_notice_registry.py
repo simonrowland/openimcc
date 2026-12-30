@@ -873,6 +873,7 @@ def test_sulfur_keeps_closure_and_temperature_notices_on_melt_result() -> None:
     assert not any(notice.code == "feo-hess-candidate" for notice in fe_sulfur.notices)
 
 
+@pytest.mark.bit_exact
 def test_composition_envelope_notices_preserve_parent_commit_values(
     default_pack,
 ) -> None:

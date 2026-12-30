@@ -24,7 +24,8 @@
 # gate proves numpy and scipy are sufficient, not that a particular build is
 # frozen.
 #
-# Usage:  scripts/ci-local.sh [--quick] [--fast]
+# Usage:  scripts/ci-local.sh [--quick] [--fast] | --floor
+#           --floor   Python 3.12 minimum dependencies, excluding exact output pins
 #           --quick   current interpreter only; skip the version matrix
 #           --fast    exclude tests marked slow
 set -uo pipefail
@@ -32,11 +33,13 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 QUICK=0
 FAST=0
+FLOOR=0
 for ARG in "$@"; do
     case "$ARG" in
+        --floor) FLOOR=1 ;;
         --quick) QUICK=1 ;;
         --fast) FAST=1 ;;
-        *) printf 'Usage: scripts/ci-local.sh [--quick] [--fast]\n' >&2; exit 2 ;;
+        *) printf 'Usage: scripts/ci-local.sh [--quick] [--fast] | --floor\n' >&2; exit 2 ;;
     esac
 done
 
@@ -79,7 +82,22 @@ fi
 # --------------------------------------------------------------------------
 head "test matrix"
 RAN=0
-if [ "$QUICK" = "1" ]; then
+CONSTRAINTS=requirements-test.txt
+if (( FLOOR )); then
+    VERSIONS=(3.12)
+    CONSTRAINTS="$TMPROOT/floor.txt"
+    {
+        grep -Ev '^(numpy|scipy|pandas)==' requirements-test.txt
+        python3 - <<'PYTHON'
+import tomllib
+
+with open("pyproject.toml", "rb") as stream:
+    project = tomllib.load(stream)["project"]
+for requirement in project["dependencies"] + project["optional-dependencies"]["gas"]:
+    print(requirement.replace(">=", "=="))
+PYTHON
+    } > "$CONSTRAINTS" || exit 1
+elif [ "$QUICK" = "1" ]; then
     VERSIONS=("$(python3 -c 'import sys;print(f"{sys.version_info.major}.{sys.version_info.minor}")')")
 else
     VERSIONS=(3.12 3.13 3.14)
@@ -92,12 +110,12 @@ for V in "${VERSIONS[@]}"; do
         VPY="$VENV/bin/python"
         # -c pins the dev extra to requirements-test.txt. The core-only gate
         # below does not use that constraint.
-        uv pip install --python "$VPY" -q -c requirements-test.txt -e ".[dev]" >/dev/null 2>&1 || { fail "install on $V"; continue; }
+        uv pip install --python "$VPY" -q -c "$CONSTRAINTS" -e ".[dev]" >/dev/null 2>&1 || { fail "install on $V"; continue; }
     else
         command -v "python$V" >/dev/null 2>&1 || { skip "tests on $V" "no python$V and no uv"; continue; }
         "python$V" -m venv "$VENV" >/dev/null 2>&1 || { skip "tests on $V" "venv creation failed"; continue; }
         VPY="$VENV/bin/python"
-        "$VPY" -m pip install -q -c requirements-test.txt -e ".[dev]" >/dev/null 2>&1 || { fail "install on $V"; continue; }
+        "$VPY" -m pip install -q -c "$CONSTRAINTS" -e ".[dev]" >/dev/null 2>&1 || { fail "install on $V"; continue; }
     fi
     # Gate on pytest's exit status, not on the summary text alone: a run that
     # ends "1 passed, 1 error" still matches '^[0-9]+ passed'. Exit 0 is the
@@ -108,7 +126,15 @@ for V in "${VERSIONS[@]}"; do
     TEST_TIMEOUT=2400
     [ "$FAST" -eq 1 ] && TEST_TIMEOUT=900
     PYTEST_ARGS=(-q -W error -rfEs "--timeout=$TEST_TIMEOUT")
-    [ "$FAST" -eq 1 ] && PYTEST_ARGS+=(-m "not slow")
+    if (( FLOOR )); then
+        PYTEST_ARGS+=(-m "not bit_exact")
+        # xdist omits deselections from its summary.
+        if (( WORKERS > 1 )); then
+            "$VPY" -m pytest tests/ --collect-only -q -m "not bit_exact" | tail -1 || exit 1
+        fi
+    elif (( FAST )); then
+        PYTEST_ARGS+=(-m "not slow")
+    fi
     (( WORKERS > 1 )) && PYTEST_ARGS+=(-n "$WORKERS" --dist loadfile)
     LOG="$TMPROOT/pytest-$V.log"
     if "$VPY" -m pytest tests/ "${PYTEST_ARGS[@]}" 2>&1 | tee "$LOG"; then

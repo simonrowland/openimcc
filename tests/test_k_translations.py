@@ -616,6 +616,7 @@ def test_default_v4_changes_non_k_composition_from_frozen_d066_v1() -> None:
     )
 
 
+@pytest.mark.bit_exact
 def test_published_melt_and_lam_gas_pair_reproduces_its_k_pressure_pin(
     sf04_gas_pack,
 ) -> None:

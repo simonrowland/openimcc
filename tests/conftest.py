@@ -23,6 +23,15 @@ def pytest_configure(config: pytest.Config) -> None:
         os.environ[LEGACY_ENV] = selected
 
 
+@pytest.fixture(params=[
+    pytest.param(False, id="accuracy"),
+    pytest.param(True, id="pins", marks=pytest.mark.bit_exact),
+])
+def check_fit_pins(request: pytest.FixtureRequest) -> bool:
+    """Separate generated coefficient and residual pins from accuracy checks."""
+    return request.param
+
+
 @pytest.fixture(scope="session")
 def packaged_gas_pack():
     """Load the packaged gas and condensate tables once for read-only tests."""

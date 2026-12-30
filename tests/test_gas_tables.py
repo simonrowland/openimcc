@@ -3647,6 +3647,7 @@ def test_constructed_parent_fit_nodes_are_only_self_fit_checks() -> None:
 
 def test_mno_liquid_fit_matches_the_redox_construction_and_band(
     packaged_gas_pack,
+    check_fit_pins: bool,
 ) -> None:
     inputs_path = ROOT / "data-src" / "liquid-from-solid-inputs.json"
     inputs = json.loads(inputs_path.read_text(encoding="utf-8"))
@@ -3699,15 +3700,17 @@ def test_mno_liquid_fit_matches_the_redox_construction_and_band(
     ]
     assert all(row["species_name"] == "MnO(l)" for row in rows)
     assert all(row["Ref"] == "LFS[MnO-IVTAN-1435;Tf=2120]" for row in rows)
-    assert residual == pytest.approx(0.159810816519894, abs=1e-12)
+    if check_fit_pins:
+        assert residual == pytest.approx(0.159810816519894, abs=1e-12)
     assert max(float(row["_max_residual_J_per_mol"]) for row in rows) < 10.0
-    for gas_row, redox_interval in zip(rows, redox_intervals):
-        assert all(
-            float(gas_row[key]) == pytest.approx(
-                float(redox_interval["row"][key]), abs=1e-12
+    if check_fit_pins:
+        for gas_row, redox_interval in zip(rows, redox_intervals):
+            assert all(
+                float(gas_row[key]) == pytest.approx(
+                    float(redox_interval["row"][key]), abs=1e-12
+                )
+                for key in ("dH298_R", "dG_A", "dG_B", "dG_C", "dG_D", "dG_E")
             )
-            for key in ("dH298_R", "dG_A", "dG_B", "dG_C", "dG_D", "dG_E")
-        )
     assert config["inputs"]["condensate_fit"] == {
         "fit_t_min": 1600.0,
         "fit_t_max": 2200.0,
@@ -4163,6 +4166,7 @@ def test_runtime_provenance_mirror_matches_yaml(packaged_gas_pack) -> None:
     }
 
 
+@pytest.mark.bit_exact
 def test_standard_state_candidate_converts_only_documented_rows_and_continues_hg(
     tmp_path: Path,
     packaged_gas_pack,
@@ -8960,6 +8964,7 @@ def test_mgo_cao_and_sio_standard_uncertainties_are_provenanced() -> None:
 @pytest.mark.slow
 def test_constant_cp_supercooled_rows_are_generated_and_provenanced(
     tmp_path: Path,
+    check_fit_pins: bool,
 ) -> None:
     default_generated = {
         (
@@ -9085,9 +9090,10 @@ def test_constant_cp_supercooled_rows_are_generated_and_provenanced(
                 assert entry["Cp_l_J_molK"] == pytest.approx(
                     source_cp, abs=1e-12
                 )
-                assert _fit_residual_metric(entry, "max_residual_J_per_mol") == pytest.approx(
-                    float(fitted["_max_residual_J_per_mol"]), abs=1e-8
-                )
+                if check_fit_pins:
+                    assert _fit_residual_metric(entry, "max_residual_J_per_mol") == pytest.approx(
+                        float(fitted["_max_residual_J_per_mol"]), abs=1e-8
+                    )
                 assert "NASA pure-liquid standard state at 1 atm" in entry["note"]
                 continue
             source = _record(entry["table_id"])
@@ -9119,9 +9125,10 @@ def test_constant_cp_supercooled_rows_are_generated_and_provenanced(
             assert entry["T_range_K"] == [T_min, T_max]
             assert entry["T0_K"] == table_config[-2]
             assert entry["Cp_l_J_molK"] == cp
-            assert _fit_residual_metric(entry, "max_residual_J_per_mol") == pytest.approx(
-                float(fitted["_max_residual_J_per_mol"]), abs=1e-8
-            )
+            if check_fit_pins:
+                assert _fit_residual_metric(entry, "max_residual_J_per_mol") == pytest.approx(
+                    float(fitted["_max_residual_J_per_mol"]), abs=1e-8
+                )
             if T_min == 1200:
                 assert entry["uncertainty"]["delta_Cp_fraction"] == 0.1
                 assert entry["uncertainty"]["scenario_only"] is True
@@ -10387,7 +10394,7 @@ def test_janaf_gate_rejects_both_previously_incorrect_parent_liquid_rows(
         )
 
 
-def test_konings_batch_integrates_and_fits_with_residual_gates() -> None:
+def test_konings_batch_integrates_and_fits_with_residual_gates(check_fit_pins: bool) -> None:
     cp, entropy = build_gas_tables._konings_integral([162], [0], 1000, 2000)
     assert cp == 162000
     assert entropy == pytest.approx(162 * math.log(2))
@@ -10449,9 +10456,10 @@ def test_konings_batch_integrates_and_fits_with_residual_gates() -> None:
                     and row["species_name"] == species
                     and row["T_interval"] == int(fitted["T_interval"])
                 )
-                assert _fit_residual_metric(matching, "max_residual_J_per_mol") == pytest.approx(
-                    float(fitted["_max_residual_J_per_mol"]), abs=1e-12
-                )
+                if check_fit_pins:
+                    assert _fit_residual_metric(matching, "max_residual_J_per_mol") == pytest.approx(
+                        float(fitted["_max_residual_J_per_mol"]), abs=1e-12
+                    )
                 range_low, range_high = map(float, matching["T_range_K"])
                 gas_item = record["gases"][species]
                 for knot, value in _accuracy_band_value(matching)["values_J_per_mol"].items():
@@ -10483,9 +10491,10 @@ def test_konings_batch_integrates_and_fits_with_residual_gates() -> None:
                             item, float(knot)
                         ), abs=1e-5
                     )
-                assert _fit_residual_metric(row, "max_residual_J_per_mol") == pytest.approx(
-                    float(fitted["_max_residual_J_per_mol"]), abs=1e-12
-                )
+                if check_fit_pins:
+                    assert _fit_residual_metric(row, "max_residual_J_per_mol") == pytest.approx(
+                        float(fitted["_max_residual_J_per_mol"]), abs=1e-12
+                    )
                 fusion = float(item["fusion_temperature_K"])
                 assert row["source_data"] is (
                     float(row["T_range_K"][0]) >= fusion

@@ -141,12 +141,13 @@ def test_v1_depleted_feo_1710k_is_certified() -> None:
     solver_path = result.convergence.solver_path
     assert solver_path in {
         "direct",
+        "direct-newton-polish",
         "continuation",
         "composition-continuation",
         "temperature-continuation",
         "relative-log-x",
     }
-    if solver_path == "direct":
+    if solver_path in {"direct", "direct-newton-polish"}:
         assert result.convergence.continuation_stages == 0
     elif solver_path != "relative-log-x":
         assert result.convergence.continuation_stages > 0

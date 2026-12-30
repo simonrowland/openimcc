@@ -80,6 +80,7 @@ def test_gas_pack_v2_sources_match_the_vendored_hashes() -> None:
         assert hashlib.sha256(source.read_bytes()).hexdigest() == expected
 
 
+@pytest.mark.bit_exact
 def test_gas_pack_v2_builder_check_mode_is_current() -> None:
     result = subprocess.run(
         [

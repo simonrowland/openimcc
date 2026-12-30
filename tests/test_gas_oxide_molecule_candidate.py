@@ -78,6 +78,7 @@ def test_provenance_file_digests_match_packaged_tables() -> None:
         assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, filename
 
 
+@pytest.mark.bit_exact
 def test_candidate_builder_is_reproducible_and_keeps_default_bytes(
     tmp_path: Path,
 ) -> None:

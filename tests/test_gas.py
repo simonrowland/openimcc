@@ -1369,6 +1369,7 @@ def test_gas_composition_ignores_zero_unsupported_key(
     assert dict(with_zero_bao) == dict(baseline)
 
 
+@pytest.mark.bit_exact
 def test_in_basis_gas_composition_preserves_binary_pressures(
     gas_pack: ImccGasDatapack,
 ) -> None:

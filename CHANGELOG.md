@@ -10,6 +10,8 @@
   report `trace_parent_not_evaluated` in `omitted_channels`, also for a
   requested ion. Standalone trace resolution
   still raises the original error.
+- Require pandas 2.2.2 for gas tables on Python 3.12 and later. Older releases
+  fail read-only object comparisons or emit a deprecation warning on table copies.
 
 - State the low bias of the default FeO activity in basaltic melts at
   1473–1700 K in the validation guide. No values changed.

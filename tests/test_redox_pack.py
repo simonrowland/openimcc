@@ -738,7 +738,7 @@ def test_hematite_row_reproduces_liquid_from_solid_construction_and_band() -> No
     assert record["construction"]["fusion_enthalpy_kj_mol"] == 114.5
 
 
-def test_manganese_liquid_rows_reproduce_crystal_constructions_and_bands():
+def test_manganese_liquid_rows_reproduce_crystal_constructions_and_bands(check_fit_pins):
     inputs = json.loads(
         (ROOT / "data-src/liquid-from-solid-inputs.json").read_text(
             encoding="utf-8"
@@ -770,10 +770,11 @@ def test_manganese_liquid_rows_reproduce_crystal_constructions_and_bands():
             if interval["T_domain_K"]
             == (fit["fit_t_min"], fit["fit_t_max"])
         )
-        for coefficient in coefficients:
-            assert float(retained["row"][coefficient]) == pytest.approx(
-                float(fitted[coefficient]), abs=1e-12
-            )
+        if check_fit_pins:
+            for coefficient in coefficients:
+                assert float(retained["row"][coefficient]) == pytest.approx(
+                    float(fitted[coefficient]), abs=1e-12
+                )
 
         evidence_row = next(
             row for row in pack.rows if row["complex"] == f"{name}(l)"
@@ -911,17 +912,18 @@ def test_manganese_liquid_rows_reproduce_crystal_constructions_and_bands():
         inputs["tier_error_bands"]["fusion_entropy_tier1"]["max"][0]
     )
 
-    generated = build_redox_metal_standard_rows(
-        json.loads(SOURCE_PATH.read_text(encoding="utf-8"))["tables"]
-    )
-    metal = pack.content["thermo_species"]["Mn(l)"]
-    for source_interval, packed_interval in zip(
-        generated["Mn(l)"]["intervals"], metal["intervals"]
-    ):
-        for coefficient in coefficients:
-            assert float(packed_interval["row"][coefficient]) == pytest.approx(
-                float(source_interval["row"][coefficient]), abs=1e-13
-            )
+    if check_fit_pins:
+        generated = build_redox_metal_standard_rows(
+            json.loads(SOURCE_PATH.read_text(encoding="utf-8"))["tables"]
+        )
+        metal = pack.content["thermo_species"]["Mn(l)"]
+        for source_interval, packed_interval in zip(
+            generated["Mn(l)"]["intervals"], metal["intervals"]
+        ):
+            for coefficient in coefficients:
+                assert float(packed_interval["row"][coefficient]) == pytest.approx(
+                    float(source_interval["row"][coefficient]), abs=1e-13
+                )
 
 
 def test_manganese_parent_and_association_reactions_have_expected_constants():

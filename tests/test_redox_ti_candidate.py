@@ -483,6 +483,7 @@ def test_cr_candidate_v3_outputs_pin_corrected_homologue():
         assert observed == pytest.approx(stored, rel=1e-12, abs=1e-15)
 
 
+@pytest.mark.bit_exact
 def test_default_output_digests_pin_combined_redox_default():
     cases = [
         (1800.0, {"Fe": 1.0, "O": 1.25}),

@@ -389,6 +389,7 @@ def test_uncertainty_record_keeps_systematics_out_of_sigma() -> None:
     assert record.systematic == ((-0.2, 0.2, "trace_bias"),)
 
 
+@pytest.mark.bit_exact
 def test_sf04_point_values_match_pre_uncertainty_binary_results() -> None:
     # Each digest covers parent activity float.hex values plus Na and SiO
     # pressure float.hex values for this SF04-type input matrix.

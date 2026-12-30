@@ -2500,6 +2500,7 @@ def test_trace_level_mgo_p2o5_stays_dependent_through_gas_evaluation(
     assert "MgO_absent" in absent_mgo.violated_axes
 
 
+@pytest.mark.bit_exact
 def test_in_domain_results_remain_bit_identical_without_trace_components(
     packaged_gas_pack,
 ) -> None:

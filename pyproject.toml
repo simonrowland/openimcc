@@ -37,7 +37,7 @@ dependencies = [
 # adapter.py nor the package __init__ imports it. Verified by blocking pandas at
 # import time and running a full solve: D = 1.98367, no failure. So pandas is a
 # genuine extra rather than a cosmetic one.
-gas = ["pandas>=2.0"]
+gas = ["pandas>=2.2.2"]
 # bench.py reads melt-activity-bench.v1 YAML fixtures.
 bench = ["pyyaml>=6.0"]
 all = ["openimcc[gas,bench]"]
@@ -63,4 +63,7 @@ include = ["src/", "data-src/", "tests/", "benchmarks/", "docs/", "tools/", "CIT
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["error"]
-markers = ["slow: expensive gas-table, schema-migration, source-audit, or solver-cost tests"]
+markers = [
+    "bit_exact: exact numerical outputs tied to the pinned test stack",
+    "slow: expensive gas-table, schema-migration, source-audit, or solver-cost tests",
+]
