@@ -257,7 +257,7 @@ def test_sulfur_split_identity_and_mol_inventory_conversion():
         expected_ratio
     )
     assert result.dissolved_total_s_ppm == pytest.approx(
-        result.dissolved_s2_minus_ppm + result.dissolved_s6_plus_ppm
+        result.dissolved_s2_minus_ppm + result.dissolved_s6_plus_ppm, rel=1e-6, abs=0
     )
 
     mean_molar_mass = sum(_MORB.values()) / sum(formula_moles.values())
@@ -703,7 +703,7 @@ def test_comparison_models_reproduce_printed_parameters(packaged_gas_pack):
         + 12600 * cations.get("Mn", 0.0) + 16500 * cations.get("Fe", 0.0)
     ) / T
     assert result.comparison_band.sulfate_s6_ppm == pytest.approx(
-        math.exp(ln_c6 + math.log(10.0) * log_fso3)
+        math.exp(ln_c6 + math.log(10.0) * log_fso3), rel=1e-6, abs=0
     )
     _oxygen, _cations, formula_moles = _fractions(_MORB)
     melt_result = evaluate(

@@ -1431,7 +1431,7 @@ def test_intermediate_silica_nonconvex_diagnostic_is_not_reported_for_feed(
         )
 
     assert len(attempted_feeds) == 7
-    assert attempted_feeds[-1] == pytest.approx(attempted_feeds[0])
+    assert attempted_feeds[-1] == pytest.approx(attempted_feeds[0], rel=1e-6, abs=0)
     assert full_liquid_checks == [True, False, False, False, False, False, True]
     assert str(refusal.value) == "exact-feed diagnostic"
 

@@ -2609,7 +2609,7 @@ def test_pankratz_b677_re_rows_and_constructed_re2o7_are_flagged(
     gas_atoms = _formula_atoms("Re2O7")
     assert parent_atoms["Re"] == pytest.approx(n_gas * gas_atoms["Re"])
     assert parent_atoms.get("O", 0) == pytest.approx(
-        n_gas * gas_atoms.get("O", 0) + 2.0 * n_o2
+        n_gas * gas_atoms.get("O", 0) + 2.0 * n_o2, rel=1e-6, abs=0
     )
 
 
@@ -2670,7 +2670,7 @@ def test_burcat_metal_absolute_k_matches_runtime_and_is_continuous(
         runtime = evaluate_gas(
             {element: 1.0}, temperature, 1.0, pack, gas_species=(element,)
         )[element]
-        assert runtime == pytest.approx(absolute_k, rel=0.02)
+        assert runtime == pytest.approx(absolute_k, rel=0.02, abs=0)
         if element == "Au" and temperature < marker:
             assert species_thermo("Au", "cr", temperature, pack).Cp_J_molK > 0.0
 
@@ -2848,7 +2848,7 @@ def test_pankratz_ru_absolute_k_and_printed_reaction_cells_close(
         pressure = evaluate_gas(
             {"Ru": 1.0}, temperature, 1.0, pack, gas_species=("Ru",)
         )["Ru"]
-        assert pressure == pytest.approx(absolute_k, rel=0.02)
+        assert pressure == pytest.approx(absolute_k, rel=0.02, abs=0)
 
     marker = 2607.0
     gas_g = gibbs(gas_record, marker)
@@ -2941,7 +2941,7 @@ def test_pankratz_rh_absolute_k_and_printed_reaction_cells_close(
             {"Rh": 1.0}, temperature, 1.0, pack, gas_species=("Rh",),
             allow_extrapolation=True,
         )["Rh"]
-        assert pressure == pytest.approx(absolute_k, rel=0.03)
+        assert pressure == pytest.approx(absolute_k, rel=0.03, abs=0)
 
     marker = 2237.0
     limit_node = gas_nodes[2000.0]
@@ -3094,7 +3094,7 @@ def test_thallium_pankratz_anchors_closure_and_printed_limits() -> None:
         assert record["source_limit_K"] == source_limit
         assert max(node[0] for node in record["nodes"]) == source_limit
         assert record["nodes"][0][0] == pytest.approx(298.15)
-        assert record["nodes"][0][3] == pytest.approx(0.0)
+        assert record["nodes"][0][3] == pytest.approx(0.0, rel=1e-6, abs=0)
         for temperature, _delta_h, delta_g, log_k in record["formation_nodes"]:
             assert delta_g + 2.303 * gas_constant_kcal * temperature * log_k == pytest.approx(
                 0.0, abs=0.01
@@ -3952,7 +3952,7 @@ def test_trace_parent_reactions_balance_every_element() -> None:
         assert parent_atoms[element] == pytest.approx(n_gas * gas_atoms[element])
         parent_oxygen = parent_atoms.get("O", 0)
         product_oxygen = n_gas * gas_atoms.get("O", 0) + 2.0 * n_o2
-        assert parent_oxygen == pytest.approx(product_oxygen)
+        assert parent_oxygen == pytest.approx(product_oxygen, rel=1e-6, abs=0)
 
     from openimcc.gas import _GAS_REACTIONS, _SIDE_REACTION_OXIDES
 
@@ -7745,9 +7745,9 @@ def test_saha_level_partition_constant_convention_control() -> None:
         / partition_with_constants(neutral_levels, 1.986445857e-23, 1.380649e-23)
     )
 
-    assert builder_ratio == pytest.approx(1.5790769659699162, rel=1e-15)
+    assert builder_ratio == pytest.approx(1.5790769659699162, rel=1e-15, abs=0)
     assert old_checker_ratio / builder_ratio - 1.0 == pytest.approx(
-        6.4613e-12, rel=1e-3
+        6.4613e-12, rel=1e-3, abs=0
     )
 
 

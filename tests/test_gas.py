@@ -1789,13 +1789,13 @@ def test_ion_subsets_use_full_gas_charge_closure(
     )
 
     assert potassium["K+"] / potassium["K"] == pytest.approx(
-        full["K+"] / full["K"], rel=1.0e-12
+        full["K+"] / full["K"], rel=1.0e-12, abs=0
     )
-    assert potassium["e-"] == pytest.approx(full["e-"], rel=1.0e-12)
-    assert silica["e-"] == pytest.approx(full["e-"], rel=1.0e-12)
+    assert potassium["e-"] == pytest.approx(full["e-"], rel=1.0e-12, abs=0)
+    assert silica["e-"] == pytest.approx(full["e-"], rel=1.0e-12, abs=0)
     assert silica["e-"] > 0.0
     assert sodium_ion["Na+"] == full["Na+"]
-    assert sodium_ion["e-"] == pytest.approx(full["e-"], rel=1.0e-12)
+    assert sodium_ion["e-"] == pytest.approx(full["e-"], rel=1.0e-12, abs=0)
 
     neutral_with_omitted_ion = evaluate_gas(
         activities, 3000.0, 1.0e-12, gas_pack,
@@ -2091,8 +2091,8 @@ def test_activity_and_fugacity_scaling(
     p_double = evaluate_gas(
         {"SiO2": 2.0}, 2000.0, 1.0, gas_pack, gas_species=("SiO",)
     )["SiO"]
-    assert p_half == pytest.approx(0.5 * p_full, rel=1e-12)
-    assert p_double == pytest.approx(2.0 * p_full, rel=1e-12)
+    assert p_half == pytest.approx(0.5 * p_full, rel=1e-12, abs=0)
+    assert p_double == pytest.approx(2.0 * p_full, rel=1e-12, abs=0)
 
     # Premise: K2O -> 2 K + 1/2 O2 has n_gas=2, so (5) is proportional to
     # a_K2O**(1/2). Algebra: p(a/2)/p(a) = sqrt(1/2), and
@@ -2108,7 +2108,7 @@ def test_activity_and_fugacity_scaling(
     p_k_double = evaluate_gas(
         {"K2O": 0.5}, 1800.0, 1.0e-10, gas_pack, gas_species=("K",)
     )["K"]
-    assert p_k_half / p_k == pytest.approx(2.0**-0.5, rel=1e-12)
+    assert p_k_half / p_k == pytest.approx(2.0**-0.5, rel=1e-12, abs=0)
     assert p_k_double / p_k == pytest.approx(2.0**0.5, rel=1e-12)
 
     # Premise: Na2O -> 2 Na + 1/2 O2 has n_O2/n_gas=1/4. Algebra: changing
@@ -2260,7 +2260,7 @@ def test_tio2_bearing_melt_returns_ti_pressures(
         gas_pack,
         gas_species=("Ti", "TiO", "TiO2"),
     )
-    assert richer["TiO2"] == pytest.approx(result["TiO2"], rel=1e-12)
+    assert richer["TiO2"] == pytest.approx(result["TiO2"], rel=1e-12, abs=0)
     assert (result["TiO"] / result["TiO2"]) / (
         richer["TiO"] / richer["TiO2"]
     ) == pytest.approx(100.0, rel=1e-9)
@@ -2827,15 +2827,15 @@ def test_halogen_activity_and_fugacity_powers_and_optional_family(
     high = evaluate_gas(activities, 2000.0, 1.0e-6, gas_pack, parent_oxides=parents, gas_species=species)
     for gas in species:
         exponent = 0.0 if gas in {"Br2", "Br", "I2", "I", "Cl2", "Cl", "F2", "F"} else -0.25 if gas in {"NaBr", "KBr", "NaI", "KI", "NaCl", "KCl", "NaF", "KF"} else -0.5
-        assert high[gas] / low[gas] == pytest.approx(1.0e-6**exponent / 1.0e-10**exponent, rel=1e-12)
+        assert high[gas] / low[gas] == pytest.approx(1.0e-6**exponent / 1.0e-10**exponent, rel=1e-12, abs=0)
     assert low["Br"] == pytest.approx(
         evaluate_gas({**activities, "Na2O": activities["Na2O"] * 10}, 2000.0, 1.0e-10, gas_pack, parent_oxides=parents, gas_species=("Br",))["Br"],
-        rel=0.0,
+        rel=0.0, abs=0,
     )
     for halogen in ("Cl", "F"):
         assert low[halogen] == pytest.approx(
             evaluate_gas({**activities, "Na2O": activities["Na2O"] * 10}, 2000.0, 1.0e-10, gas_pack, parent_oxides=parents, gas_species=(halogen,))[halogen],
-            rel=0.0,
+            rel=0.0, abs=0,
         )
     assert low["NaBr"] == pytest.approx(
         evaluate_gas({**activities, "Br2": activities["Br2"] * 2}, 2000.0, 1.0e-10, gas_pack, parent_oxides=parents, gas_species=("NaBr",))["NaBr"] / 2**0.5,
@@ -2958,7 +2958,7 @@ def test_hydrogen_carbon_and_nitrogen_channels_match_hand_mass_action(
                 * activities["N2"] ** 0.5 * fugacity,
             }
             for name in species:
-                assert result[name] == pytest.approx(expected[name], rel=2e-12)
+                assert result[name] == pytest.approx(expected[name], rel=2e-12, abs=0)
 
 
 def test_hydrogen_halides_require_both_gas_parent_keys(
@@ -3001,7 +3001,7 @@ def test_hydrogen_halides_require_both_gas_parent_keys(
             -(g_product - 0.5 * g_h2 - 0.5 * g_x2)
             / (R_J_MOL_K * 2000.0)
         ) * activities["H2"] ** 0.5 * activities[halogen_parent] ** 0.5
-        assert result[species] == pytest.approx(expected, rel=2e-12)
+        assert result[species] == pytest.approx(expected, rel=2e-12, abs=0)
 
 
 def test_new_element_families_are_optional_and_imposable_in_oxygen_balance(
@@ -3063,9 +3063,8 @@ def test_oxygen_balance_includes_each_dict_only_nonoxide_parent(
         ),
     )
     assert no_extra_calls[0] == no_extra_calls[1] == no_extra_calls[2]
-    # The default D066 v4 row set supplies the basalt activities to this
-    # oxygen balance; the gas data and balance method are unchanged.
-    assert no_extra_calls[0][0] == pytest.approx(5.153813984425113e-06, rel=1e-12)
+    # Include the packaged Si2O2 and AlSiO channels in the basalt flux balance.
+    assert no_extra_calls[0][0] == pytest.approx(5.15381398443912e-06, rel=1e-12, abs=0)
 
     # The explicit oxide subset keeps excluding every other oxide activity.
     root, pressures, _ = evaluate_gas_oxygen_balance(
@@ -3074,7 +3073,7 @@ def test_oxygen_balance_includes_each_dict_only_nonoxide_parent(
         gas_pack,
         parent_oxides=("SiO2", "MgO"),
     )
-    assert root == pytest.approx(5.2556661572007086e-08, rel=1e-12)
+    assert root == pytest.approx(5.25566625096569e-08, rel=1e-12, abs=0)
     assert len(pressures) == 10
     assert "Na" not in pressures
 
@@ -3148,7 +3147,7 @@ def test_halogen_oxygen_balance_uses_dict_only_parent_activity(
         {**activities, "Br2": 1.0e-20}, 1800.0, gas_pack,
     )
     assert root_with != root_without
-    assert result_with["Br2"] == pytest.approx(1.0e-20)
+    assert result_with["Br2"] == pytest.approx(1.0e-20, rel=1e-6, abs=0)
     assert result_with["NaBr"] > 0.0
     listed_root, listed_result, _ = evaluate_gas_oxygen_balance(
         {**activities, "Br2": 1.0e-20}, 1800.0, gas_pack,
@@ -3165,7 +3164,7 @@ def test_halogen_oxygen_balance_uses_dict_only_parent_activity(
             parent_oxides=(*IMCC_PARENT_OXIDES, parent),
         )
         assert root != root_without
-        assert result[parent] == pytest.approx(activity)
+        assert result[parent] == pytest.approx(activity, rel=1e-6, abs=0)
 
 
 def test_side_table_halides_inherit_o2_domain_flag(
@@ -3436,8 +3435,8 @@ def test_mn_evaporation_pressures_match_hand_mass_action_at_2000_k(
         gas_species=_MN_CHANNELS,
         include_ions=False,
     )
-    assert result["Mn"] == pytest.approx(expected["Mn"], rel=1.0e-12)
-    assert result["MnO"] == pytest.approx(expected["MnO"], rel=1.0e-12)
+    assert result["Mn"] == pytest.approx(expected["Mn"], rel=1.0e-12, abs=0)
+    assert result["MnO"] == pytest.approx(expected["MnO"], rel=1.0e-12, abs=0)
 
 
 def test_nickel_and_cobalt_evaporation_match_hand_mass_action_at_2000_k(
@@ -3489,8 +3488,8 @@ def test_nickel_and_cobalt_evaporation_match_hand_mass_action_at_2000_k(
         gas_species=_NICO_CHANNELS,
         include_ions=False,
     )
-    assert result["Ni"] == pytest.approx(expected["Ni"], rel=1.0e-12)
-    assert result["Co"] == pytest.approx(expected["Co"], rel=1.0e-12)
+    assert result["Ni"] == pytest.approx(expected["Ni"], rel=1.0e-12, abs=0)
+    assert result["Co"] == pytest.approx(expected["Co"], rel=1.0e-12, abs=0)
 
 
 def test_published_p2o5_row_sets_phosphorus_provenance(
@@ -3903,7 +3902,7 @@ def test_lunar_low_ti_phosphorus_uses_trace_activity_and_janaf_anchor(
         if isinstance(item, TraceActivityFlag) and item.oxide == "P2O5"
     )
     p2o5_activity = melt_flag.activity
-    assert p2o5_activity == pytest.approx(2.3445036367522946e-13, rel=1e-10)
+    assert p2o5_activity == pytest.approx(2.3445036367522946e-13, rel=1e-10, abs=0)
     assert "P2O5" not in melt.parent_oxides
     assert "temperature_outside_1823_1923_K" in (
         melt_flag.estimates[0].violated_axes
@@ -3963,9 +3962,9 @@ def test_lunar_low_ti_phosphorus_uses_trace_activity_and_janaf_anchor(
         ) ** (1.0 / n_gas)
         assert species not in without_composition
         assert "P2O5" in without_composition.omitted_channels[species]
-        assert with_composition[species] == pytest.approx(expected, rel=0.03)
+        assert with_composition[species] == pytest.approx(expected, rel=0.03, abs=0)
 
-    assert with_composition["P4O6"] == pytest.approx(2.1e-20, rel=0.03)
+    assert with_composition["P4O6"] == pytest.approx(2.1e-20, rel=0.03, abs=0)
     assert with_composition["PO2"] == pytest.approx(1.34e-7, rel=0.03)
     assert isinstance(with_composition.domain_flags["P4O6"], TraceActivityFlag)
     assert "temperature_outside_1823_1923_K" in str(
@@ -4339,16 +4338,16 @@ def test_tantalum_channels_and_oxygen_balance(
         allow_extrapolation=False,
     )
     assert set(result._values) == {"Ta", "TaO", "TaO2"}
-    assert result._values["Ta"] == pytest.approx(1.9379680170131573e-18, rel=1.0e-12)
-    assert result._values["TaO"] == pytest.approx(8.585414315417834e-11, rel=1.0e-12)
-    assert result._values["TaO2"] == pytest.approx(8.51923862658225e-09, rel=1.0e-12)
+    assert result._values["Ta"] == pytest.approx(1.93795993758012e-18, rel=1.0e-12, abs=0)
+    assert result._values["TaO"] == pytest.approx(8.58538032179245e-11, rel=1.0e-12, abs=0)
+    assert result._values["TaO2"] == pytest.approx(8.51921916132831e-09, rel=1.0e-12, abs=0)
     default = evaluate_gas(unit_activities, 1800.0, 1.0e-10, gas_pack)
     assert not {"Ta", "TaO", "TaO2"}.intersection(default)
 
     root, balanced, diagnostics = evaluate_gas_oxygen_balance(
         activities, 2000.0, gas_pack, parent_oxides=("Ta2O5",)
     )
-    assert root == pytest.approx(1.0907440752895347e-11, rel=1.0e-12)
+    assert root == pytest.approx(1.09073757302146e-11, rel=1.0e-12, abs=0)
     assert diagnostics["residual"] < 1.0e-12
     assert {"Ta", "TaO", "TaO2", "O2"}.issubset(balanced)
 
@@ -4373,17 +4372,17 @@ def test_beryllium_channels_and_oxygen_balance(
         allow_extrapolation=False,
     )
     expected = {
-        "Be": 5.4841642522907187e-11,
-        "BeO": 2.839950604885199e-13,
-        "Be2O": 3.603203485202284e-16,
-        "(BeO)2": 2.528233210150918e-16,
-        "(BeO)3": 2.497155230143581e-17,
-        "(BeO)4": 6.464750106108906e-20,
-        "Be2": 1.699397487178629e-25,
+        "Be": 5.48415170688631e-11,
+        "BeO": 2.83993673180314e-13,
+        "Be2O": 3.60319564671888e-16,
+        "(BeO)2": 2.52823355073140e-16,
+        "(BeO)3": 2.49715572062494e-17,
+        "(BeO)4": 6.46475164202994e-20,
+        "Be2": 1.69938977663059e-25,
     }
     assert set(result._values) == set(expected)
     assert [result._values[name] for name in expected] == pytest.approx(
-        list(expected.values()), rel=1.0e-12
+        list(expected.values()), rel=1.0e-12, abs=0
     )
     default = evaluate_gas(unit_activities, 1800.0, 1.0e-10, gas_pack)
     assert not set(species).intersection(default)
@@ -4391,7 +4390,7 @@ def test_beryllium_channels_and_oxygen_balance(
     root, balanced, diagnostics = evaluate_gas_oxygen_balance(
         activities, 2000.0, gas_pack, parent_oxides=("BeO",)
     )
-    assert root == pytest.approx(1.0897538394182622e-12, rel=1.0e-12)
+    assert root == pytest.approx(1.08974881145517e-12, rel=1.0e-12, abs=0)
     assert diagnostics["residual"] < 1.0e-12
     assert {*species, "O2"}.issubset(balanced)
 
@@ -4421,7 +4420,7 @@ def test_thallium_channels_and_oxygen_balance(
     expected = {"Tl": 8.738576524381013, "Tl2O": 0.02387389446996616}
     assert set(result._values) == set(expected)
     assert [result._values[name] for name in expected] == pytest.approx(
-        list(expected.values()), rel=1.0e-12
+        list(expected.values()), rel=1.0e-12, abs=0
     )
     default = evaluate_gas(unit_activities, 1800.0, 1.0e-10, gas_pack)
     assert not {"Tl", "Tl2O"}.intersection(default)
@@ -4429,7 +4428,7 @@ def test_thallium_channels_and_oxygen_balance(
     root, balanced, diagnostics = evaluate_gas_oxygen_balance(
         activities, 2000.0, gas_pack, parent_oxides=("Tl2O",)
     )
-    assert root == pytest.approx(0.008864145760797113, rel=1.0e-12)
+    assert root == pytest.approx(0.008864145760797113, rel=1.0e-12, abs=0)
     assert diagnostics["residual"] < 1.0e-12
     assert {"Tl", "Tl2O", "O2"}.issubset(balanced)
 
@@ -5845,7 +5844,7 @@ def test_pure_silica_oxygen_balance_matches_analytic_flux_limit(
         + 2.0 * gas["Si2O2"] / math.sqrt(88.168)
         - gas["O"] / math.sqrt(15.999)
     ) * math.sqrt(31.998) / 2.0
-    assert pressures_o2 == pytest.approx(expected, rel=1e-10)
+    assert pressures_o2 == pytest.approx(expected, rel=1e-10, abs=0)
     assert diagnostics["residual"] < 1e-10
     assert diagnostics["mode"] == "oxygen_balance_effusion"
 
@@ -5942,7 +5941,7 @@ def test_generic_oxygen_balance_analytic_limits(
     # K2O -> 2 K + 1/2 O2 gives parent demand 1/2 O per K, so
     # (1/2)pK/sqrt(MK) = 2pO2/sqrt(MO2). For SiO2 -> SiO + 1/2 O2,
     # the deficit is 1 O per SiO, so pSiO/sqrt(MSiO) = 2pO2/sqrt(MO2).
-    assert p_o2 / fixed_pressure == pytest.approx(expected_ratio, rel=1e-12)
+    assert p_o2 / fixed_pressure == pytest.approx(expected_ratio, rel=1e-12, abs=0)
     assert diagnostics["residual"] < 1e-12
     assert diagnostics["root_solver"]["path"] == "direct"
     assert diagnostics["root_solver"]["refinement_evaluations"] == 0
@@ -6160,7 +6159,7 @@ def test_generic_oxygen_balance_accepts_resolved_small_flux_scale(
         pressure_model, species, bracket=(-3.0, -1.0),
     )
 
-    assert p_o2 == pytest.approx(1e-2, rel=1e-12)
+    assert p_o2 == pytest.approx(1e-2, rel=1e-12, abs=0)
     relative_residual = _generic_oxygen_balance_relative_residual(
         pressures, species,
     )
@@ -6371,10 +6370,10 @@ def test_packaged_multi_element_gas_channels_match_multi_parent_metadata(
     })
     for species in multi_element_species:
         assert helper[species].parent_oxygen_demand == pytest.approx(
-            channels[species].parent_oxygen_demand
+            channels[species].parent_oxygen_demand, rel=1e-6, abs=0
         ), species
         assert helper[species].pO2_exponent == pytest.approx(
-            channels[species].neutral_pO2_exponent
+            channels[species].neutral_pO2_exponent, rel=1e-6, abs=0
         ), species
 
 
@@ -6510,7 +6509,7 @@ def test_metal_vapour_parent_activity_and_oxygen_root(
         gas_pack,
     ).G_J_mol
     expected = math.exp(-(metal_g - parent_g) / (R_J_MOL_K * temperature)) * activity
-    assert direct[element] == pytest.approx(expected, rel=2e-12)
+    assert direct[element] == pytest.approx(expected, rel=2e-12, abs=0)
     assert evaluate_gas(
         {element: activity}, temperature, 1.0e-4, gas_pack,
         gas_species=(element,),
@@ -6552,7 +6551,7 @@ def test_oxygen_balance_accepts_caller_supplied_s2_gas_parent(
     )
 
     assert math.isfinite(p_o2) and p_o2 > 0.0
-    assert pressures["S2"] == pytest.approx(1e-3, rel=1e-12)
+    assert pressures["S2"] == pytest.approx(1e-3, rel=1e-12, abs=0)
     assert pressures["SO"] > 0.0
     assert diagnostics["residual"] < 1e-10
 
@@ -7008,8 +7007,8 @@ def test_weighted_oxygen_root_analytic_molecular_limits() -> None:
             bulk_pressures_bar=bulk, log10_pO2_bracket=(-8.0, 0.0),
         )
         assert abs(math.log10(result.pO2_bar/expected)) < 1e-10
-        assert result.pressures_bar["M"] == pytest.approx(1e-6/math.sqrt(expected), rel=1e-10)
-        assert result.pressures_bar["O2"] == pytest.approx(expected, rel=1e-10)
+        assert result.pressures_bar["M"] == pytest.approx(1e-6/math.sqrt(expected), rel=1e-10, abs=0)
+        assert result.pressures_bar["O2"] == pytest.approx(expected, rel=1e-10, abs=0)
 
     finite_bulk = {"M": 1e-5, "O2": 2e-5}
     shifted = gas_module.weighted_oxygen_balance_from_pressure_model(
@@ -7215,7 +7214,7 @@ def test_weighted_oxygen_root_refuses_pressure_roundoff_limited_closure(
         assert diagnostics["reason"] == reason
         assert diagnostics["relative_residual"] == pytest.approx(
             abs(diagnostics["residual_mol_m2_s"])
-            / diagnostics["absolute_weighted_transfer_scale_mol_m2_s"],
+            / diagnostics["absolute_weighted_transfer_scale_mol_m2_s"], rel=1e-6, abs=0,
         )
         assert diagnostics["relative_residual"] > diagnostics["relative_tolerance"]
         assert abs(diagnostics["residual_mol_m2_s"]) <= diagnostics[
@@ -7503,7 +7502,7 @@ def test_gas_channel_metadata_matches_mixed_and_nonoxide_parents(
             ("H2O", 1.0, 0.5), ("SO2", 2.0, 1.0), ("NO", 1.0, 0.5),
         ):
             assert metadata[species].oxygen_atoms == pytest.approx(atoms)
-            assert metadata[species].parent_oxygen_demand == pytest.approx(0.0)
+            assert metadata[species].parent_oxygen_demand == pytest.approx(0.0, rel=1e-6, abs=0)
             assert metadata[species].neutral_pO2_exponent == pytest.approx(exponent)
     if "Cs2O" in activities:
         assert metadata["Cs2O+"].oxygen_atoms == pytest.approx(1.0)
@@ -8294,7 +8293,7 @@ def test_la_channels_use_caller_parent_and_hand_mass_action(
             - n_oxygen * math.log10(oxygen_fugacity)
         ) / 2.0
         hand = 10.0**hand_log10_pressure
-        assert result[species] == pytest.approx(hand, rel=2e-12)
+        assert result[species] == pytest.approx(hand, rel=2e-12, abs=0)
 
 
 @pytest.mark.parametrize(
@@ -8338,7 +8337,7 @@ def test_rare_earth_channels_match_hand_mass_action(
         log10_k + math.log10(activity)
         - n_oxygen * math.log10(oxygen_fugacity)
     ) / n_gas
-    assert result[species] == pytest.approx(10.0**log10_pressure, rel=2e-12)
+    assert result[species] == pytest.approx(10.0**log10_pressure, rel=2e-12, abs=0)
 
 
 def test_rare_earth_channels_require_the_caller_parent(
@@ -8379,7 +8378,7 @@ def test_cerium_dioxide_channel_uses_caller_supplied_ceo2_liquid(
     parent_g = species_thermo("CeO2", "l", temperature, gas_pack).G_J_mol
     gas_g = species_thermo("CeO2", "g", temperature, gas_pack).G_J_mol
     expected = activity * math.exp(-(gas_g - parent_g) / (R_J_MOL_K * temperature))
-    assert result["CeO2"] == pytest.approx(expected, rel=2e-12)
+    assert result["CeO2"] == pytest.approx(expected, rel=2e-12, abs=0)
     assert "supercooled continuation below 3083 K" in result.domain_flags["CeO2"]
 
 

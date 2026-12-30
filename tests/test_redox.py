@@ -500,7 +500,7 @@ def test_redox_reference_outputs_before_generalized_rows() -> None:
     assert fe_closed.lambda_ln_f_o2 == pytest.approx(-1.5205238540751636, rel=1.0e-12)
     assert fe_closed.metal_moles == pytest.approx(0.0, rel=1.0e-13, abs=0.0)
     assert fe_closed.oxygen_capacity_mol_per_ln_f_o2 == pytest.approx(
-        0.03125, rel=1.0e-12
+        0.03125, rel=1.0e-12, abs=0
     )
     species = {
         name: amount for name, amount in fe_closed.species_moles.items() if amount
@@ -538,7 +538,7 @@ def test_redox_reference_outputs_before_generalized_rows() -> None:
         {"Fe": 1.0}, 2200.0, "imposed", lambda_imposed=-4.0
     )
     assert fe_imposed.oxygen_capacity_mol_per_ln_f_o2 == pytest.approx(
-        0.028430416956842466, rel=1.0e-12
+        0.028430416956842466, rel=1.0e-12, abs=0
     )
     imposed_species = {
         name: amount for name, amount in fe_imposed.species_moles.items() if amount
@@ -578,7 +578,7 @@ def test_redox_reference_outputs_before_generalized_rows() -> None:
     )
     assert mixed_closed.metal_moles == pytest.approx(0.0, rel=1.0e-13, abs=0.0)
     assert mixed_closed.oxygen_capacity_mol_per_ln_f_o2 == pytest.approx(
-        0.000489779131069799, rel=1.0e-12
+        0.000489779131069799, rel=1.0e-12, abs=0
     )
     assert mixed_closed.solver_path == "newton"
     assert mixed_closed.fallback_fired is False
@@ -841,7 +841,7 @@ def test_imposed_state_matches_closed_state_at_its_solved_lambda() -> None:
     )
     assert not closed.metal_buffered
     assert imposed.lambda_ln_f_o2 == closed.lambda_ln_f_o2
-    assert imposed.species_moles == pytest.approx(closed.species_moles, rel=1.0e-12)
+    assert imposed.species_moles == pytest.approx(closed.species_moles, rel=1.0e-12, abs=0)
     assert imposed.oxygen_mol == pytest.approx(closed.oxygen_mol, abs=1.0e-12)
 
 
@@ -1118,7 +1118,7 @@ def test_imposed_endpoint_uses_a_tight_caller_tolerance() -> None:
 
     assert result.lambda_ln_f_o2 == requested_lambda
     assert result.lambda_sat == requested_lambda
-    assert result.metal_moles == pytest.approx(3.4560798667e-11, rel=1e-6)
+    assert result.metal_moles == pytest.approx(3.4560798667e-11, rel=1e-6, abs=0)
 
     # At the public default, the endpoint band still leaves this request at
     # the all-dissolved result; keep the implicit and explicit defaults exact.
@@ -1242,7 +1242,7 @@ def test_imposed_and_closed_match_at_nextafter_oxidised_fe_endpoint() -> None:
 
     assert closed.lambda_ln_f_o2 == pytest.approx(139.88150098015197, abs=2.0e-8)
     assert imposed.lambda_ln_f_o2 == closed.lambda_ln_f_o2
-    assert imposed.species_moles == pytest.approx(closed.species_moles, rel=1.0e-12)
+    assert imposed.species_moles == pytest.approx(closed.species_moles, rel=1.0e-12, abs=0)
     assert imposed.oxygen_mol == pytest.approx(closed.oxygen_mol, abs=1.0e-12)
 
 
@@ -1419,7 +1419,7 @@ def test_imposed_and_closed_match_on_both_branches(
     )
     assert closed.metal_buffered is buffered
     assert imposed.metal_moles == pytest.approx(closed.metal_moles, abs=2.0e-10)
-    assert imposed.species_moles == pytest.approx(closed.species_moles, rel=2.0e-10)
+    assert imposed.species_moles == pytest.approx(closed.species_moles, rel=2.0e-10, abs=0)
     assert imposed.oxygen_mol == pytest.approx(closed.oxygen_mol, abs=2.0e-10)
 
 
@@ -2005,7 +2005,7 @@ def test_synthetic_second_redox_couple_closes_and_has_complete_response(
     second = evaluate_redox(second_inventory, 2200.0, "closed")
     assert first.lambda_ln_f_o2 == pytest.approx(second.lambda_ln_f_o2, abs=1.0e-12)
     assert first.metal_moles == pytest.approx(second.metal_moles, abs=1.0e-12)
-    assert first.species_moles == pytest.approx(second.species_moles, rel=1.0e-12)
+    assert first.species_moles == pytest.approx(second.species_moles, rel=1.0e-12, abs=0)
     assert first.species_moles[synthetic_name] > 0.0
     assert first.oxygen_residual_mol == pytest.approx(0.0, abs=2.0e-12)
 

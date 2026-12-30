@@ -169,7 +169,7 @@ def test_manganese_heldout_activities_are_converted_and_reported(tmp_path):
         for value, expected in zip(row[3:], saved[3:]):
             # This checks that the report reproduces the calculations. It does
             # not impose any residual, activity, or within-band fit threshold.
-            assert float(value) == pytest.approx(float(expected), rel=1e-10)
+            assert float(value) == pytest.approx(float(expected), rel=1e-10, abs=0)
     summaries = {}
     for name, scenario in scenarios.items():
         residuals = [float(row[5]) for row in scenario]

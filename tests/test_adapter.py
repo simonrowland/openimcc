@@ -273,7 +273,7 @@ def test_species_coverage_edge_flag_is_predict_and_flag(
         flag for flag in result.labels.flags if "species-coverage-edge" in flag
     ]
     assert bool(edge_flags) is expected_edge
-    assert result.labels.acid_sink_ratio == pytest.approx(expected_ratio, rel=1e-10)
+    assert result.labels.acid_sink_ratio == pytest.approx(expected_ratio, rel=1e-10, abs=0)
     if expected_edge:
         family = alkali_oxide.removesuffix("2O")
         assert f"the {family} silicate ladder has exhausted its acidic sink" in edge_flags[0]
@@ -427,7 +427,7 @@ def test_species_coverage_threshold_uses_published_binary_and_validated_rows() -
 
     nearest_valid = result_for("kume2000_s145_a_al2o3_1823", strict=True)
     assert nearest_valid.labels.acid_sink_ratio == pytest.approx(
-        1.95684635346e-3, rel=1e-10
+        1.95684635346e-3, rel=1e-10, abs=0
     )
     assert not any(
         "species-coverage-edge" in flag for flag in nearest_valid.labels.flags
@@ -437,7 +437,7 @@ def test_species_coverage_threshold_uses_published_binary_and_validated_rows() -
         "yamaguchi1983_a_na2o_x0500_1673", strict=False
     )
     assert published_edge.labels.acid_sink_ratio == pytest.approx(
-        2.36792688366e-4, rel=1e-10
+        2.36792688366e-4, rel=1e-10, abs=0
     )
     assert any("species-coverage-edge" in flag for flag in published_edge.labels.flags)
 
@@ -481,7 +481,7 @@ def test_equimolar_edge_names_solved_dominant_cation_family() -> None:
         allow_out_of_envelope=True,
     )
     assert result.labels.acid_sink_ratio == pytest.approx(
-        8.98861749854e-4, rel=1e-10
+        8.98861749854e-4, rel=1e-10, abs=0
     )
     edge_flags = [
         flag for flag in result.labels.flags if "species-coverage-edge" in flag
@@ -632,7 +632,7 @@ def test_silica_coverage_edge_labels_remain_byte_identical(
         allow_extrapolation=True,
         allow_out_of_envelope=True,
     )
-    assert result.labels.acid_sink_ratio == pytest.approx(expected_ratio, rel=1e-12)
+    assert result.labels.acid_sink_ratio == pytest.approx(expected_ratio, rel=1e-12, abs=0)
     assert tuple(
         flag for flag in result.labels.flags if "species-coverage-edge" in flag
     ) == (expected_flag,)
@@ -723,10 +723,10 @@ def test_wt_to_mol_known_value() -> None:
         basis_type="wt",
     )
     # parent_oxides order: SiO2=0, MgO=1, FeO=2, ...
-    assert np.isclose(result.parent_mol[0], 1.0, rtol=1.0e-12)
+    assert np.isclose(result.parent_mol[0], 1.0, rtol=1.0e-12, atol=0)
     assert np.isclose(result.parent_mol[1], 0.0, atol=1.0e-15)
-    assert np.isclose(result.parent_mol[2], 1.0, rtol=1.0e-12)
-    assert np.isclose(result.basis, 2.0, rtol=1.0e-12)
+    assert np.isclose(result.parent_mol[2], 1.0, rtol=1.0e-12, atol=0)
+    assert np.isclose(result.basis, 2.0, rtol=1.0e-12, atol=0)
     assert result.labels.identity["datapack_version"] == "1.0.2"
 
 
@@ -734,8 +734,8 @@ def test_mol_basis_with_declared_basis() -> None:
     pack = load_datapack(DATAPACK_PATH)
     composition = {name: 0.125 for name in pack.parent_oxides}
     result = evaluate(composition, 2500.0, pack, basis=1.0, basis_type="mol")
-    assert np.isclose(result.basis, 1.0, rtol=1.0e-12)
-    assert np.isclose(result.parent_mol.sum(), 1.0, rtol=1.0e-12)
+    assert np.isclose(result.basis, 1.0, rtol=1.0e-12, atol=0)
+    assert np.isclose(result.parent_mol.sum(), 1.0, rtol=1.0e-12, atol=0)
 
 
 def test_sparse_composition_outside_validated_envelope_evaluates() -> None:

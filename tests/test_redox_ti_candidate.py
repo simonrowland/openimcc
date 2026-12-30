@@ -298,7 +298,7 @@ def test_candidate_pack_treats_absent_trace_elements_as_inactive(pack, absent_el
         record["element"] for record in result.unmodelled_redox_couples
     }
     assert result.element_moles_by_oxidation_state["Fe"][2] + result.element_moles_by_oxidation_state["Fe"][3] == pytest.approx(
-        1.0e-12
+        1.0e-12, rel=1e-6, abs=0
     )
 
 

@@ -168,12 +168,12 @@ def test_printed_gamma_ranges_and_activity_bands_are_independent_literals(
     }.get(element, math.sqrt(gamma_low * gamma_high))
     assert result.gamma == pytest.approx(gamma)
     assert result.gamma_range == (gamma_low, gamma_high)
-    assert result.source_mole_fraction == pytest.approx(x_source)
-    assert result.activity == pytest.approx((gamma * x_source) ** power)
+    assert result.source_mole_fraction == pytest.approx(x_source, rel=1e-6, abs=0)
+    assert result.activity == pytest.approx((gamma * x_source) ** power, rel=1e-6, abs=0)
     assert result.activity_range == pytest.approx((
         (gamma_low * x_source) ** power,
         (gamma_high * x_source) ** power,
-    ))
+    ), rel=1e-6, abs=0)
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_one_cation_basis_conversion_uses_two_source_units_per_parent(
 
     assert result.gamma == gamma
     assert result.source_mole_fraction == pytest.approx(2.0 / 3.0)
-    assert result.activity == pytest.approx((gamma * 2.0 / 3.0) ** 2)
+    assert result.activity == pytest.approx((gamma * 2.0 / 3.0) ** 2, rel=1e-6, abs=0)
 
 
 @pytest.mark.parametrize(
@@ -227,7 +227,7 @@ def test_norris_source_fraction_counts_all_melt_cations(
     )
 
     assert result.source_mole_fraction == pytest.approx(0.002 / 7.002)
-    assert result.activity == pytest.approx((gamma * 0.002 / 7.002) ** 2)
+    assert result.activity == pytest.approx((gamma * 0.002 / 7.002) ** 2, rel=1e-6, abs=0)
     old_formula_unit_activity = (gamma * 0.002 / 6.002) ** 2
     assert old_formula_unit_activity / result.activity == pytest.approx(
         (7.002 / 6.002) ** 2
@@ -958,13 +958,13 @@ def test_default_pack_applies_kems_parent_activity_conversion() -> None:
             )
             assert raw_estimate.activity_range is not None
             assert default_flag.activity == pytest.approx(
-                raw_estimate.activity * expected_ratio
+                raw_estimate.activity * expected_ratio, rel=1e-6, abs=0
             )
             assert default_flag.activity_range == pytest.approx(
                 tuple(
                     endpoint * expected_ratio
                     for endpoint in raw_estimate.activity_range
-                )
+                ), rel=1e-6, abs=0
             )
             assert "Applied the Bischof KEMS-to-NASA parent-standard conversion" in str(
                 default_flag
@@ -981,7 +981,7 @@ def test_default_pack_applies_kems_parent_activity_conversion() -> None:
             # The 5e-6 cross-path pressure tolerance is for monatomic channels
             # (n_gas=2); n_gas=1 channels inherit roughly twice the fit residual.
             assert default_result[element] == pytest.approx(
-                candidate_result[element], rel=5e-6
+                candidate_result[element], rel=5e-6, abs=0
             )
 
     for oxide, (element, slope, intercept) in source_constants.items():
@@ -1045,7 +1045,7 @@ def test_default_pack_applies_kems_parent_activity_conversion() -> None:
                 default_flag.parent_liquid_standard_offset.factor, rel=2e-8
             )
             assert default_result[element] == pytest.approx(
-                candidate_result[element], rel=5e-6
+                candidate_result[element], rel=5e-6, abs=0
             )
 
         for temperature in (1550.0, 1740.0):
@@ -1068,7 +1068,7 @@ def test_default_pack_applies_kems_parent_activity_conversion() -> None:
             assert default_flag.parent_liquid_standard_offset is not None
             assert candidate_flag.parent_liquid_standard_offset is None
             assert default_result[element] == pytest.approx(
-                candidate_result[element], rel=5e-6
+                candidate_result[element], rel=5e-6, abs=0
             )
 
     hight_pack = load_gas_datapack(
@@ -1101,7 +1101,7 @@ def test_default_pack_applies_kems_parent_activity_conversion() -> None:
             default_flag.parent_liquid_standard_offset.factor, rel=2e-8
         )
         assert default_result[element] == pytest.approx(
-            hight_result[element], rel=5e-6
+            hight_result[element], rel=5e-6, abs=0
         )
 
     for oxide, (element, _slope, _intercept) in source_constants.items():
@@ -1128,12 +1128,12 @@ def test_default_pack_applies_kems_parent_activity_conversion() -> None:
         assert "Applied the Bischof KEMS-to-NASA parent-standard conversion" not in str(
             explicit_flag
         )
-        assert explicit_flag.activity == pytest.approx(raw_estimate.activity)
+        assert explicit_flag.activity == pytest.approx(raw_estimate.activity, rel=1e-6, abs=0)
         assert explicit_flag.activity_range == pytest.approx(
-            raw_estimate.activity_range
+            raw_estimate.activity_range, rel=1e-6, abs=0
         )
         assert explicit_result[element] == pytest.approx(
-            caller_activity_result[element], rel=1e-12
+            caller_activity_result[element], rel=1e-12, abs=0
         )
 
 
@@ -1300,7 +1300,7 @@ def test_wood_wade_rows_use_single_cation_basis_on_alumina_melts(
     assert result.activity == expected_activity
     assert result.activity == pytest.approx(
         old_activity * (formula_basis_total / cation_basis_total) ** parent_power,
-        rel=1e-15,
+        rel=1e-15, abs=0,
     )
 
 
@@ -1639,7 +1639,7 @@ def test_ce_equations_match_table_anchors_and_full_source_closure() -> None:
             fO2_bar=4.76e-16 * 1.01325,
         )
         assert result.row == "Ce2O3-Zhao-2019-CaO-SiO2-1873K"
-        assert result.gamma / parent_standard_factor == pytest.approx(predicted_gamma, rel=1e-12)
+        assert result.gamma / parent_standard_factor == pytest.approx(predicted_gamma, rel=1e-12, abs=0)
         zhao_residuals.append(math.log(predicted_gamma / observed_gamma))
 
     chen_residuals = []
@@ -1658,7 +1658,7 @@ def test_ce_equations_match_table_anchors_and_full_source_closure() -> None:
             fO2_bar=4.76e-16 * 1.01325,
         )
         assert result.row == "Ce2O3-Chen-2020-CMAS-1873K"
-        assert result.gamma / parent_standard_factor == pytest.approx(predicted_gamma, rel=1e-12)
+        assert result.gamma / parent_standard_factor == pytest.approx(predicted_gamma, rel=1e-12, abs=0)
         chen_residuals.append(math.log(predicted_gamma / observed_gamma))
 
     zhao_rms = math.sqrt(math.fsum(value * value for value in zhao_residuals) / 14)
@@ -1687,13 +1687,13 @@ def test_ce_fusion_direction_band_and_oxygen_screen() -> None:
     assert result.row == "Ce2O3-Chen-2020-CMAS-1873K"
     assert result.gamma < result.gamma / fusion_factor
     assert result.gamma / (result.gamma / fusion_factor) == pytest.approx(
-        fusion_factor, rel=1e-12
+        fusion_factor, rel=1e-12, abs=0
     )
     assert fusion_factor == pytest.approx(0.122094, rel=1e-5)
     assert result.gamma_range == pytest.approx((
         result.gamma * math.exp(-ln_band),
         result.gamma * math.exp(ln_band),
-    ))
+    ), rel=1e-6, abs=0)
     assert any("transition enthalpy uncertainties" in item for item in result.notice.limitations)
     assert not any(
         "source used graphite and pure CO" in axis
@@ -2031,11 +2031,11 @@ def test_ce_standard_conversion_tracks_temperature_and_keeps_band_width() -> Non
         assert result.gamma_range == pytest.approx((
             result.gamma * math.exp(-ln_band),
             result.gamma * math.exp(ln_band),
-        ))
+        ), rel=1e-6, abs=0)
 
         if temperature == 1873.0:
             assert result.activity == pytest.approx(
-                float.fromhex("0x1.023f9a65705dep-28"), rel=1e-9
+                float.fromhex("0x1.023f9a65705dep-28"), rel=1e-9, abs=0
             )
 
 

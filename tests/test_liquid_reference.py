@@ -287,7 +287,7 @@ def test_k2o_high_temperature_source_envelope_and_numeric_outputs(packaged_gas_p
             gas_species=("K", "K2O", "KO"),
             composition_wt_pct={"K2O": 30.0},
         )
-        assert tuple(result.values()) == pytest.approx(expected, rel=1e-12)
+        assert tuple(result.values()) == pytest.approx(expected, rel=1e-12, abs=0)
         status = result.liquid_reference_status["K"]
         if temperature == 1500:
             assert status.authority is LiquidReferenceAuthority.CERTIFIED
@@ -331,7 +331,7 @@ def test_k2o_high_temperature_source_envelope_and_numeric_outputs(packaged_gas_p
             melt_pack, basis_type="wt",
         )
         index = melt.parent_oxides.index("K2O")
-        assert melt.parent_activity[index] == pytest.approx(expected, rel=1e-10)
+        assert melt.parent_activity[index] == pytest.approx(expected, rel=1e-10, abs=0)
 
 
 def test_sodium_oxide_authority_windows_and_boundaries() -> None:

@@ -74,7 +74,7 @@ def test_activities_have_not_moved(case_name, pack):
     assert result.D == pytest.approx(case["D"], rel=RTOL)
     for key in ("parent_activity", "parent_gamma"):
         got = [float(v) for v in getattr(result, key)]
-        assert got == pytest.approx(case[key], rel=RTOL), f"{key} moved"
+        assert got == pytest.approx(case[key], rel=RTOL, abs=0), f"{key} moved"
 
 
 def test_pure_silica_is_an_exact_limiting_case(pack):

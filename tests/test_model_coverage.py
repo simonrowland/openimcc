@@ -638,7 +638,7 @@ def test_evaluate_refuses_positive_composition_underflow(
         allow_out_of_envelope=True,
     )
     assert control.parent_x[control.parent_oxides.index("Na2O")] == pytest.approx(
-        5.0e-16, rel=1.0e-14
+        5.0e-16, rel=1.0e-14, abs=0
     )
 
 

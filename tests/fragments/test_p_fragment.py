@@ -65,8 +65,8 @@ def test_fragment_rows_match_printed_equations_and_standard_anchors() -> None:
         source_log_gamma, abs=1e-12
     )
     assert result.log10_activity == pytest.approx(expected_log_activity, abs=1e-12)
-    assert result.gamma == pytest.approx(10 ** (source_log_gamma + source_to_target))
-    assert result.activity == pytest.approx(10**expected_log_activity)
+    assert result.gamma == pytest.approx(10 ** (source_log_gamma + source_to_target), rel=1e-6, abs=0)
+    assert result.activity == pytest.approx(10**expected_log_activity, rel=1e-6, abs=0)
 
     # Eq. 13 uses the older standard; Eq. 25 uses Turkdogan's revised one.
     total_mass_g = sum(

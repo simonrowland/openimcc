@@ -358,7 +358,7 @@ def test_v3_matches_v2_on_cao_sio2_with_no_alumina() -> None:
     np.testing.assert_allclose(v3.parent_activity, v2.parent_activity, rtol=1.0e-12, atol=0.0)
     np.testing.assert_allclose(v3.parent_gamma, v2.parent_gamma, rtol=1.0e-12, atol=0.0)
     np.testing.assert_allclose(v3.parent_x_star, v2.parent_x_star, rtol=1.0e-12, atol=0.0)
-    assert v3.D == pytest.approx(v2.D, rel=1.0e-13)
+    assert v3.D == pytest.approx(v2.D, rel=1.0e-13, abs=0)
 
 
 def test_mqm_profile_aliases_and_v2_reproduce_their_packs() -> None:

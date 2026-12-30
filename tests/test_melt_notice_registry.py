@@ -978,7 +978,7 @@ def test_composition_envelope_notices_preserve_parent_commit_values(
             ("TiO2", composition.get("TiO2", 0.0)),
         )
         for oxide, fraction in descriptors:
-            assert notice.metadata[f"x_{oxide}"] == pytest.approx(fraction)
+            assert notice.metadata[f"x_{oxide}"] == pytest.approx(fraction, rel=1e-6, abs=0)
             assert f"x({oxide})={fraction:.6g}" in str(notice)
         assert f"T={temperature_K:.6g} K" in str(notice)
         if expected_rule == "silica-poor-mgo-silicate":

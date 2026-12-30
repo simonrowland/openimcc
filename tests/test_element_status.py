@@ -471,7 +471,7 @@ def test_janaf_b2_and_cs2_neutral_dimers_are_below_the_gas_share_cutoff(
                     maximum = share
                     maximum_location = (temperature, fugacity)
 
-        assert maximum == pytest.approx(expected, rel=1.0e-12)
+        assert maximum == pytest.approx(expected, rel=1.0e-12, abs=0)
         assert maximum_location == location
         assert maximum < 1.0e-4
 
@@ -632,7 +632,7 @@ def test_cr_v_nb_screen_ratios_match_the_status_source(packaged_gas_pack) -> Non
             assert expected["fO2"] == result["fO2"]
             assert expected["dominant"] == result["dominant"]
             assert expected["max_ratio"] == pytest.approx(
-                result["max_ratio"], rel=1.0e-12
+                result["max_ratio"], rel=1.0e-12, abs=0
             )
 
 
@@ -1247,13 +1247,13 @@ def test_joint_thermal_ionisation_estimates_match_the_status_source() -> None:
         term = negative_screen["maximum_attachment_terms"][species]
         ratio = negative_screen["maximum_ion_to_neutral_pressure_ratios"][species]
         assert result["maximum_attachment_term"] == pytest.approx(
-            term["value"], rel=1.0e-12
+            term["value"], rel=1.0e-12, abs=0
         )
         assert result["attachment_term_location"] == (
             float(term["temperature_K"]), float(term["fO2_bar"])
         )
         assert result["maximum_ion_to_neutral_pressure_ratio"] == pytest.approx(
-            ratio["value"], rel=1.0e-12
+            ratio["value"], rel=1.0e-12, abs=0
         )
         assert result["pressure_ratio_location"] == (
             float(ratio["temperature_K"]), float(ratio["fO2_bar"])
@@ -1315,9 +1315,9 @@ def test_joint_thermal_ionisation_estimates_match_the_status_source() -> None:
             "electron_pressure_bar",
             "K_ion",
         ):
-            assert recorded[field] == pytest.approx(result[field], rel=1.0e-12)
+            assert recorded[field] == pytest.approx(result[field], rel=1.0e-12, abs=0)
         assert recorded["isolated_bound"] == pytest.approx(
-            result["isolated_bound"], rel=1.0e-12
+            result["isolated_bound"], rel=1.0e-12, abs=0
         )
         assert ELEMENT_STATUS[element]["criteria"]["C3"] is (
             result["max_ratio"] < 1.0e-4

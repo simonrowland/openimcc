@@ -281,7 +281,7 @@ def test_closure_miss_uses_independent_fusion_target():
                                     "method": "linear-enthalpy",
                                     "flag": "linear ΔCp approximation"}}
     tm = diagnostics._closure_miss(4.2, 2174.0, phase)
-    assert tm["independent_deltaG_fusion_kJ_mol"] == pytest.approx(0.0)
+    assert tm["independent_deltaG_fusion_kJ_mol"] == pytest.approx(0.0, rel=1e-6, abs=0)
     assert tm["closure_miss_kJ_mol"] == pytest.approx(4.2)
     t = 1800.0
     fusion = 142.0 * (1.0 - t / 2174.0)

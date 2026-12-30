@@ -374,7 +374,7 @@ def test_troilite_checks_only_its_required_sulfur_pressure(
     if include_s2:
         assert result["status"] == "supported"
         assert result["equilibrium_gas_partial_pressures_Pa"]["S2"] == pytest.approx(
-            2.8375060515539325e-10
+            2.8375060515539325e-10, rel=1e-6, abs=0
         )
     else:
         assert result["status"] == "missing_required_pressure"
@@ -643,7 +643,7 @@ def test_literature_scale_checks_for_each_reaction():
     # Robie & Hemingway (1995), USGS Bulletin 2131, troilite table p. 156:
     # ΔfG°(FeS)=-111.4 kJ/mol at 800 K, with ideal S2 at 1 bar as reference.
     troilite = _evaluate(_host("FeS_troilite", "FeS", "troilite"), 800.0, {"S2": 1e-10})
-    assert troilite["equilibrium_gas_partial_pressures_Pa"]["S2"] == pytest.approx(2.84e-10, rel=0.02)
+    assert troilite["equilibrium_gas_partial_pressures_Pa"]["S2"] == pytest.approx(2.84e-10, rel=0.02, abs=0)
 
     # Robie & Hemingway (1995), USGS Bulletin 2131, anhydrite table p. 285,
     # prints ΔfG°(CaSO4)=-1046.3 kJ/mol at 1000 K to 0.1 kJ precision. Newman

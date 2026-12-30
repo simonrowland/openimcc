@@ -39,8 +39,8 @@ def test_suito_regression_and_explicit_atm_to_bar_standard_conversion() -> None:
     pack_g = -1616372 + 539*1873 + 3.5*R_J_MOL_K*1873*math.log(1.01325)
     expected = log_gamma + math.log10(x_p) + (source_g-pack_g)/(R_J_MOL_K*1873*math.log(10))
     assert result.log10_activity == pytest.approx(expected)
-    assert result.activity == pytest.approx(10**expected)
-    assert result.activity == pytest.approx(result.gamma * result.x_p2o5)
+    assert result.activity == pytest.approx(10**expected, rel=1e-6, abs=0)
+    assert result.activity == pytest.approx(result.gamma * result.x_p2o5, rel=1e-6, abs=0)
     assert result.activity.hex() == "0x1.bb7329112883fp-53"
     assert result.gamma.hex() == "0x1.5a71f81567a71p-46"
     assert result.notice.code == "imcc_p2o5_activity_domain_notice"
@@ -166,7 +166,7 @@ def test_fe2o3_is_folded_into_feo_equivalent_with_feiii_notice() -> None:
     equivalent = evaluate_p2o5_activity(
         {"CaO": 40, "MgO": 8, "FeOeq": 12, "SiO2": 39, "P2O5": 1}, 1873
     )
-    assert ferric.activity == pytest.approx(equivalent.activity)
+    assert ferric.activity == pytest.approx(equivalent.activity, rel=1e-6, abs=0)
     assert ferric.additional_notices == (P2O5FeIIINotice(),)
     assert ferric.additional_notices[0].code == "p2o5_feiii_phosphate_chemistry_not_modelled"
 

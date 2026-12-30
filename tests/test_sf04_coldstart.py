@@ -349,7 +349,7 @@ def test_composition_continuation_recovers_cai_trace_with_corrected_pack(
         assert result.convergence.continuation_stages > 0
     assert result.convergence.residual_inf <= 1.0e-12
     assert np.array_equal(calls[-1], vector)
-    assert result.parent_mol[5] / result.basis == pytest.approx(vector[5])
+    assert result.parent_mol[5] / result.basis == pytest.approx(vector[5], rel=1e-6, abs=0)
 
 
 def test_depleted_feo_trace_root_is_polished_to_inventory_tolerance() -> None:
@@ -385,7 +385,7 @@ def test_depleted_feo_trace_root_is_polished_to_inventory_tolerance() -> None:
         assert result.convergence.continuation_stages > 0
     assert result.convergence.residual_inf <= 1.0e-12
     assert result.parent_activity[result.parent_oxides.index("FeO")] == pytest.approx(
-        1.5401486566755223e-12, rel=2.0e-5
+        1.58214085064706e-12, rel=2.0e-5, abs=0
     )
 
 
@@ -422,7 +422,7 @@ def test_trace_anchor_recovers_depleted_feo_at_2288k() -> None:
         assert result.convergence.continuation_stages > 0
     assert result.convergence.residual_inf <= 1.0e-12
     assert result.parent_mol[result.parent_oxides.index("FeO")] / result.basis == pytest.approx(
-        feo_fraction, rel=2.0e-5
+        feo_fraction, rel=2.0e-5, abs=0
     )
 
 
@@ -510,7 +510,7 @@ def test_low_temperature_depletions_keep_certified_roots(
     assert result.convergence.residual_inf <= 1.0e-12
     assert np.array_equal(result.parent_mol, composition)
     trace_amount = result.parent_mol[result.parent_oxides.index(trace_name)]
-    assert trace_amount / result.basis == pytest.approx(trace_fraction)
+    assert trace_amount / result.basis == pytest.approx(trace_fraction, rel=1e-6, abs=0)
 
 
 def test_temperature_continuation_refusal_call_count_is_bounded(

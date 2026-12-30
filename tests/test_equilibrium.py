@@ -250,8 +250,8 @@ def test_competing_polymorphs_switch_and_share_at_crossing(ideal_pack, gas_pack)
     assert at_crossing.refusal is None
     assert at_crossing.labels.validity == "IN"
     assert set(at_crossing.saturated_candidates) == {"poly-alpha", "poly-beta"}
-    assert at_crossing.phase_amount_ranges_mol["poly-alpha"] == pytest.approx((0.0, 1.0))
-    assert at_crossing.phase_amount_ranges_mol["poly-beta"] == pytest.approx((0.0, 1.0))
+    assert at_crossing.phase_amount_ranges_mol["poly-alpha"] == pytest.approx((0.0, 1.0), rel=1e-6, abs=0)
+    assert at_crossing.phase_amount_ranges_mol["poly-beta"] == pytest.approx((0.0, 1.0), rel=1e-6, abs=0)
     assert at_crossing.phase_amounts_unique is False
     assert at_crossing.liquid_parent_mol is None
     assert at_crossing.liquid_mass_fraction is None
@@ -399,7 +399,7 @@ def test_single_parent_no_associate_control_has_q_one_at_unit_activity(ideal_pac
     assert result.liquid_parent_mol is None
     assert not result.phase_amounts_unique
     assert result.phase_presence["pure-SiO2"] == "unresolved"
-    assert result.phase_amount_ranges_mol["pure-SiO2"] == pytest.approx((0.0, 1.0))
+    assert result.phase_amount_ranges_mol["pure-SiO2"] == pytest.approx((0.0, 1.0), rel=1e-6, abs=0)
     assert result.crystal_only_minimum is False
 
 
@@ -484,7 +484,7 @@ def test_fully_solid_nonunique_extents_have_unique_activities(
     assert result.phase_amounts_unique is False
     assert result.solid_mol is None
     for phase in ("solid-CaO", "solid-SiO2", "solid-CaSiO3"):
-        assert result.phase_amount_ranges_mol[phase] == pytest.approx((0.0, 1.0))
+        assert result.phase_amount_ranges_mol[phase] == pytest.approx((0.0, 1.0), rel=1e-6, abs=0)
     for parent in ("CaO", "SiO2"):
         assert result.activity_ranges_ln[parent] == pytest.approx(
             (math.log(0.25), math.log(0.25)), abs=2.0e-9
@@ -582,7 +582,7 @@ def test_eutectic_invariant_reports_lever_ranges_and_brackets(
     assert invariant.liquid_parent_mol is None
     assert invariant.liquid_mass_fraction is None
     for phase in ("solid-CaO", "solid-SiO2"):
-        assert invariant.phase_amount_ranges_mol[phase] == pytest.approx((0.0, 1.0))
+        assert invariant.phase_amount_ranges_mol[phase] == pytest.approx((0.0, 1.0), rel=1e-6, abs=0)
         assert invariant.phase_presence[phase] == "unresolved"
 
     boundaries = phase_boundary_brackets(
@@ -622,9 +622,9 @@ def test_peritectic_solidus_and_liquidus_match_independent_analytics(
     invariant = equilibrate(bulk, invariant_K, pack=ideal_pack)
     assert invariant.labels.validity == "IN"
     assert invariant.phase_amount_ranges_mol["phase-A"] == pytest.approx((0.2, 7.0 / 15.0))
-    assert invariant.phase_amount_ranges_mol["phase-AB"] == pytest.approx((0.0, 0.4))
+    assert invariant.phase_amount_ranges_mol["phase-AB"] == pytest.approx((0.0, 0.4), rel=1e-6, abs=0)
     assert invariant.receipt.solver["liquid_parent_scale_range_mol"] == pytest.approx(
-        (0.0, 8.0 / 15.0)
+        (0.0, 8.0 / 15.0), rel=1e-6, abs=0
     )
     assert invariant.phase_amounts_unique is False
 
@@ -979,7 +979,7 @@ def test_warm_sweep_agrees_in_both_directions_away_from_invariant(
         assert result.phase_amount_ranges_mol == pytest.approx(
             comparison.phase_amount_ranges_mol
         )
-        assert result.liquid_mass_fraction == pytest.approx(comparison.liquid_mass_fraction)
+        assert result.liquid_mass_fraction == pytest.approx(comparison.liquid_mass_fraction, rel=1e-6, abs=0)
         assert result.kkt_recheck["independent_kkt_passed"] == 1.0
         assert comparison.kkt_recheck["independent_kkt_passed"] == 1.0
 
@@ -1063,7 +1063,7 @@ def test_phase_amount_ranges_are_invariant_to_bulk_scale(ideal_pack, gas_pack):
     )
     assert base.phase_amounts_unique and tiny.phase_amounts_unique
     assert base.phase_amount_ranges_mol["CaO-solid"][0] == pytest.approx(0.75, abs=1e-8)
-    assert tiny.phase_amount_ranges_mol["CaO-solid"][0] == pytest.approx(0.75e-8, rel=1e-8)
+    assert tiny.phase_amount_ranges_mol["CaO-solid"][0] == pytest.approx(0.75e-8, rel=1e-8, abs=0)
     assert base.labels.validity == "IN"
     assert base.refusal is None
     assert "restricted_candidate_set" in base.labels.notices

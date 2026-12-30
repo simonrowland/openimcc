@@ -64,7 +64,7 @@ def test_corrected_mgal2o4_depleted_feo_trace_root_is_polished(
         assert result.convergence.continuation_stages > 0
     assert result.convergence.residual_inf <= 1.0e-12
     assert result.parent_activity[result.parent_oxides.index("FeO")] == pytest.approx(
-        1.6045765472734952e-12, rel=2.0e-12
+        1.6045765472734952e-12, rel=2.0e-12, abs=0
     )
 
 

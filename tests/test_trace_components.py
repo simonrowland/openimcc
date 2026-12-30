@@ -507,7 +507,7 @@ def test_per_major_bounds_flag_rows_and_trace_target_returns_estimate() -> None:
     )
     refused = next(item for item in flags if not item.scoreable)
     assert result.activity(refused.major_oxide) == result.parent_activity[result.parent_oxides.index(refused.major_oxide)]
-    assert result.activity("P2O5") == pytest.approx(notice.activities["P2O5"].activity)
+    assert result.activity("P2O5") == pytest.approx(notice.activities["P2O5"].activity, rel=1e-6, abs=0)
 
 
 def test_unverified_monoxide_envelope_uses_strict_bound_and_caps_major_rows() -> None:
@@ -1533,7 +1533,7 @@ def test_evaluate_uses_full_manganese_associate_solve_for_basalt(
         result.parent_oxides, result.parent_x_star, strict=True
     ):
         species_index = result.species_names.index(parent)
-        assert free_fraction == pytest.approx(result.species_x[species_index])
+        assert free_fraction == pytest.approx(result.species_x[species_index], rel=1e-6, abs=0)
 
     mn_species = {
         "MnO", "MnSiO3(l)", "Mn2SiO4(l)", "MnAl2O4(l)"
@@ -2087,7 +2087,7 @@ def test_gas_trace_parents_use_gas_standards_or_refuse(packaged_gas_pack) -> Non
         # Pinned to a fixed value, so allow a few-ulp platform difference in
         # the solver's floating-point path (Studio boxes differ in the last
         # digit); any real change in the pressure is far larger than 1e-12.
-        assert element_only[species] == pytest.approx(baseline_pressure, rel=1e-12)
+        assert element_only[species] == pytest.approx(baseline_pressure, rel=1e-12, abs=0)
         assert oxide_moles * oxide_mass == pytest.approx(
             element_amount * oxide_mass / (cations_per_oxide * element_mass)
         )
@@ -2096,7 +2096,7 @@ def test_gas_trace_parents_use_gas_standards_or_refuse(packaged_gas_pack) -> Non
         assert flag.estimates[0].oxide == oxide
         assert flag.code != "ideal_mixing_assumption"
         assert combined[species] == pytest.approx(
-            oxide_equivalent[species], rel=1.0e-12
+            oxide_equivalent[species], rel=1.0e-12, abs=0
         )
 
 

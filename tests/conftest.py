@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import builtins
 import os
+from numbers import Number
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 # OPENIMCC_VAPOROCK_ROOT redirects load_gas_datapack()'s defaults to an external
@@ -64,3 +67,22 @@ def sf04_gas_pack():
         gas_path=data / "gas/gas-shomate.csv",
         oxide_path=data / "packs/sf04-published/condensate.csv",
     )
+
+
+@pytest.fixture(autouse=True)
+def require_trace_tolerance(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep pytest's default absolute tolerance from masking trace errors."""
+    original = pytest.approx
+
+    def checked(expected, rel=None, abs=None, nan_ok=False):
+        if abs is None:
+            values = expected.values() if isinstance(expected, dict) else expected
+            if isinstance(values, np.ndarray):
+                values = values.flat
+            elif isinstance(values, Number):
+                values = (values,)
+            if any(isinstance(x, Number) and 0 < builtins.abs(x) < 1e-9 for x in values):
+                pytest.fail("Specify abs explicitly for trace values in pytest.approx")
+        return original(expected, rel=rel, abs=abs, nan_ok=nan_ok)
+
+    monkeypatch.setattr(pytest, "approx", checked)

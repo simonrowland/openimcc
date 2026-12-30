@@ -221,7 +221,7 @@ def test_p2o5_candidate_solves_kreep_majors_and_flags_unvalidated_p_gas() -> Non
     assert melt.activity("P2O5") / p2o5_mole_fraction < 1.0e-3
     p2o5_activities = [melts[t].activity("P2O5") for t in (1700.0, 2000.0, 2300.0)]
     assert p2o5_activities == pytest.approx(
-        [2.8802036e-11, 6.8340384e-10, 6.0259858e-9], rel=1.0e-5
+        [2.8802036e-11, 6.8340384e-10, 6.0259858e-9], rel=1.0e-5, abs=0
     )
     assert p2o5_activities[0] < p2o5_activities[1] < p2o5_activities[2]
 

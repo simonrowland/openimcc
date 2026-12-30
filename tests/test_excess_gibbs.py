@@ -464,7 +464,8 @@ def test_excess_parent_potentials_are_gibbs_derivatives_and_obey_euler_and_gd(
 
     fractions = amounts / amounts.sum()
     direction = np.array([0.01, -0.02, 0.015, -0.005, 0.01, -0.015, 0.005, 0.0])
-    assert float(direction.sum()) == pytest.approx(0.0)
+    # Allow roundoff in the cancelling sum of eight binary fractions.
+    assert float(direction.sum()) == pytest.approx(0.0, abs=np.finfo(float).eps)
     epsilon = 1.0e-5
     plus_mu = _analytical_parent_excess_state(
         parents, fractions + epsilon * direction, temperature, terms

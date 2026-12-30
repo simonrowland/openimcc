@@ -215,7 +215,7 @@ def test_published_functions_reproduce_printed_source_anchors() -> None:
         # The source constants are printed to 3–5 significant figures and the
         # Shomate fits add a small interpolation error; 0.05% covers both while
         # detecting a wrong reactant interval or molecular standard pressure.
-        assert float(pressures[species]) == pytest.approx(expected_pressure, rel=0.0005)
+        assert float(pressures[species]) == pytest.approx(expected_pressure, rel=0.0005, abs=0)
 
     wollastonite = {"CaO": 0.5, "SiO2": 0.5}
     for temperature in (1900.0, 2121.0):
