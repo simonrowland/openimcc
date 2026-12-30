@@ -86,14 +86,16 @@ factor of about 2.7. It describes the miss; it is not a correction to apply.
 
 | Study | Runs | Mean, model minus measured (dex) |
 |---|--:|--:|
-| [Roeder (1974)](https://doi.org/10.1016/0012-821X(74)90129-0) | 13 | −0.50 |
+| [Roeder (1974)](https://doi.org/10.1016/0012-821X(74)90129-0) | 28 | −0.51 |
 | [Snyder & Carmichael (1992)](https://doi.org/10.1016/0016-7037(92)90135-6) | 6 | −0.60 |
 | [Holzheid et al. (1997)](https://doi.org/10.1016/S0009-2541(97)00030-2) | 40 | −0.37 |
 | [O’Neill & Eggins (2002)](https://doi.org/10.1016/S0009-2541(01)00414-4) | 9 | −0.23 |
 
 The table counts melts within 10 mol%, in each of SiO₂, Al₂O₃, FeO, MgO and CaO,
 of a model low-Ti or high-Ti mare basalt or of the same basalt with 25 to 75% of
-its FeO removed.
+its FeO removed. For 15 of Roeder’s runs the paper does not report MnO; allowing
+for it changes their mean by less than 0.01 dex. Those 15 were scored only after
+the bias had been estimated from the other runs, and all of them were low.
 
 The reference state does not explain the miss. Measurements were converted to
 the default liquid FeO standard, which lies within 0.05 dex of the liquid FeO
