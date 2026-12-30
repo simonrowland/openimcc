@@ -26,7 +26,7 @@
 #   tests/test_gas.py::test_oxygen_balance_includes_each_dict_only_nonoxide_parent
 #
 # Pinned stack: numpy 2.5.3, scipy 1.18.1, pandas 3.0.6, PyYAML 6.0.3,
-# pytest 9.1.1, pytest-cov 7.1.0, pytest-timeout 2.4.0.
+# pytest 9.1.1, pytest-cov 7.1.0, pytest-timeout 2.4.0, pytest-xdist 3.8.0.
 numpy==2.5.3
 scipy==1.18.1
 pandas==3.0.6
@@ -34,3 +34,4 @@ pyyaml==6.0.3
 pytest==9.1.1
 pytest-cov==7.1.0
 pytest-timeout==2.4.0
+pytest-xdist==3.8.0

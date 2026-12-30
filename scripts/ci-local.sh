@@ -40,6 +40,16 @@ for ARG in "$@"; do
     esac
 done
 
+# Keep module fixtures and process-local caches together on one worker per file.
+WORKERS="${OPENIMCC_TEST_WORKERS:-1}"
+if [[ ! "$WORKERS" =~ ^[1-9][0-9]*$ ]]; then
+    printf 'OPENIMCC_TEST_WORKERS must be a positive integer\n' >&2
+    exit 2
+fi
+if (( WORKERS > 1 )); then
+    export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+fi
+
 RED=$'\033[31m'; GRN=$'\033[32m'; YEL=$'\033[33m'; DIM=$'\033[2m'; OFF=$'\033[0m'
 FAILED=(); SKIPPED=()
 
@@ -99,6 +109,7 @@ for V in "${VERSIONS[@]}"; do
     [ "$FAST" -eq 1 ] && TEST_TIMEOUT=900
     PYTEST_ARGS=(-q -W error -rfEs "--timeout=$TEST_TIMEOUT")
     [ "$FAST" -eq 1 ] && PYTEST_ARGS+=(-m "not slow")
+    (( WORKERS > 1 )) && PYTEST_ARGS+=(-n "$WORKERS" --dist loadfile)
     LOG="$TMPROOT/pytest-$V.log"
     if "$VPY" -m pytest tests/ "${PYTEST_ARGS[@]}" 2>&1 | tee "$LOG"; then
         RC=0

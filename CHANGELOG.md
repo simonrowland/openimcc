@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Set `OPENIMCC_TEST_WORKERS=8` to run the local CI tests in parallel by file.
+  The default remains serial.
+
 - Trace redox calculations are faster, outputs unchanged.
 
 - Gas table lookups are faster, outputs unchanged.
