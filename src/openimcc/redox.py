@@ -1064,6 +1064,13 @@ def _berry_optical_basicity(
     return math.fsum(weighted) / denominator if denominator > 0.0 else 0.0
 
 
+# The log-activity solve exponentiates sums with terms of order 60 for
+# mole fractions near 1e-25. A rounding error of eps*60 in log activity
+# becomes the same relative error in exp(y). Allow two such terms, rounded
+# up to 128 eps, in both the scaled residual and the inventory certificate.
+_INNER_BALANCE_FLOOR = 128.0 * math.ulp(1.0)
+
+
 def _active_inner(
     parent_moles: np.ndarray,
     temperature_K: float,
@@ -1077,6 +1084,7 @@ def _active_inner(
     tol: float,
     max_iter: int,
 ) -> _LiquidState:
+    tol = max(tol, _INNER_BALANCE_FLOOR)
     composition_rows = [
         row for row in _redox_complex_rows(redox_pack)
         if (
@@ -2990,20 +2998,25 @@ def _evaluate_redox_with_packs(
         target_deficit,
     )
     oxygen_tolerance = tolerance * endpoint_distance
-    # Premise: the reported float64 ledger cannot resolve below its rounding
-    # scale. Algebra: accept max(solver tolerance, 16 ULPs of O), in mol O.
-    # Sanity: this floor matters only when the endpoint distance is itself
-    # below float64 resolution; the ordinary closed-root bar is unchanged.
+    # A relative balance error e on the limiting pool d contributes about
+    # e*d mol O to its deficit (d includes the O stoichiometry). But the
+    # full ledger also sums parent errors sum_i O_i * delta_n_i, in mol O.
+    # Even roundoff there scales with total O, independent of d. For d=1e-10
+    # mol O against 1 mol O, 1e-22 mol is meaningful for a separately summed
+    # deficit, well below one ledger ULP. Keep that deficit test where
+    # available and allow 16 ULPs on the ledger, including shared rows.
     ledger_tolerance = max(
         oxygen_tolerance,
         16.0 * math.ulp(max(abs(oxygen_inventory), 1.0)),
     )
-    root_tolerance = (
-        min(tolerance, 1.0e-14)
+
+    # Retain the higher precision near an endpoint without scaling the
+    # dimensionless parent certificate down with the oxygen distance.
+    inner_tolerance = (
+        _INNER_BALANCE_FLOOR
         if endpoint_distance <= 1.0e-8 * max(abs(oxygen_inventory), 1.0)
         else tolerance
     )
-
     oxidised_state = _active_inner(
         parent_moles,
         temperature,
@@ -3102,7 +3115,7 @@ def _evaluate_redox_with_packs(
                 redox_pack,
                 fallback_counter=fallback_counter,
                 y_init=upper_state.y,
-                tol=root_tolerance,
+                tol=inner_tolerance,
                 max_iter=iterations,
             )
             upper_species = _state_species(
@@ -3132,7 +3145,7 @@ def _evaluate_redox_with_packs(
                 redox_pack,
                 fallback_counter=fallback_counter,
                 y_init=state_seed,
-                tol=root_tolerance,
+                tol=inner_tolerance,
                 max_iter=iterations,
             )
             state_species = _state_species(state, base_datapack, redox_pack)[1]
@@ -3159,7 +3172,7 @@ def _evaluate_redox_with_packs(
                         base_datapack,
                         redox_pack,
                         fallback_counter=fallback_counter,
-                        tol=min(root_tolerance, tolerance * 0.01),
+                        tol=min(inner_tolerance, tolerance * 0.01),
                         max_iter=iterations,
                     )
                     state_species = _state_species(

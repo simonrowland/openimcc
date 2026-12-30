@@ -145,6 +145,29 @@ own bound, and the other parent flags remain available as additional flags.
 
 ### Trace-oxide parents
 
+If a trace redox calculation fails without a fallback, `evaluate()` still
+returns the main activities. For example, in a closed Fe-free melt containing
+Cr2O3 and Yb2O3, check `entry = melt.trace_activities()["Yb2O3"]`.
+An unavailable estimate has `entry.oxide == "Yb2O3"`,
+`entry.code == "trace_activity_unavailable"`, `entry.activity is None`
+and an explanation in `entry.reference`. The underlying solver code is
+`entry.cause_code`, here `"redox_invalid_input"`. The same estimate appears on the
+trace notice in `melt.labels.notices`. A missing activity has no numeric value.
+
+`evaluate_gas()` uses the supplied oxygen fugacity, so it can resolve a trace
+that the closed melt could not. If that estimate also fails, only channels
+that need it are omitted. For example, `notice = gas.omitted_channels["Yb"]`
+has `notice.code == "trace_parent_not_evaluated"`,
+`notice.triggers == ("Yb2O3",)`, the solver code in `notice.cause_code`
+(for example, `"imcc_nonconvergence"`) and an explanation in `notice.reason`.
+This also applies when Yb is the only channel requested. The code means
+**not evaluated**. It says nothing about the amount of oxide present, which
+may be substantial. Never interpret the omission as zero pressure.
+
+A requested ion of an omitted neutral gets its own entry with the same code. If
+a channel lacks several inputs, `notice.reason` lists all of them, while
+`notice.cause_code` describes the trace that could not be evaluated.
+
 <details>
 <summary>Trace-oxide parents and their gas species</summary>
 

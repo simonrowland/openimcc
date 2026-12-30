@@ -497,6 +497,11 @@ class TraceActivityEstimate:
         )
 
 
+@dataclass(frozen=True, kw_only=True)
+class _UnavailableTraceActivity(TraceActivityEstimate):
+    cause_code: str
+
+
 class TraceActivityFlag(str):
     """String-compatible typed flag identifying the activity-ladder rung."""
 
@@ -792,10 +797,12 @@ class TraceGasChannelRefusal(str):
         return refusal
 
     def __reduce__(self):
-        return type(self), (self.species, self.reason), {
-            "triggers": self.triggers,
-            "major_flags": self.major_flags,
-        }
+        return type(self), (self.species, self.reason), vars(self)
+
+
+class _TraceParentNotEvaluated(TraceGasChannelRefusal):
+    code = "trace_parent_not_evaluated"
+    cause_code: str
 
 
 def trace_component_rule(oxide: str) -> TraceComponentRule | None:
@@ -999,7 +1006,19 @@ def _resolve_trace_activity(
             if rule.gamma is None or (
                 rule.full_component and isinstance(refusal, RedoxInputError)
             ):
-                raise
+                # Standalone resolution propagates the original refusal. The
+                # melt and gas loops have already validated their inputs.
+                if memo is None:
+                    raise
+                return (
+                    _UnavailableTraceActivity(
+                        oxide, None, x, "trace_activity_unavailable",
+                        reference=str(refusal),
+                        cause_code=getattr(refusal, "code", type(refusal).__name__),
+                    ),
+                    None,
+                    None,
+                )
         else:
             extrapolated_rows = tuple(redox_result.extrapolated_redox_rows)
             redox_flags = tuple(

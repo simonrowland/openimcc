@@ -84,7 +84,9 @@ from openimcc.trace_components import (
     TraceMajorBiasFlag,
     _single_cation_oxide_counts,
     ParentLiquidStandardOffset,
+    _TraceParentNotEvaluated,
     _TraceRedoxMemo,
+    _UnavailableTraceActivity,
     _resolve_trace_activity,
     supported_trace_oxides,
     trace_component_rule,
@@ -5003,18 +5005,22 @@ def evaluate_gas(
                 if parent in trace_parent_refusals
             )
             if parent_refusals:
-                return TraceGasChannelRefusal(
-                    species,
-                    "; ".join(sorted(
-                        f"{parent}: {refusal.reason}"
-                        for parent, refusal in parent_refusals
-                    )),
-                    triggers=tuple(sorted({
-                        trigger
-                        for _parent, refusal in parent_refusals
-                        for trigger in refusal.triggers
-                    })),
-                )
+                triggers = tuple(sorted({
+                    trigger
+                    for _parent, refusal in parent_refusals
+                    for trigger in refusal.triggers
+                }))
+                reason = "; ".join(sorted(
+                    f"{parent}: {refusal.reason}"
+                    for parent, refusal in parent_refusals
+                ))
+                for trigger in triggers:
+                    estimate = trace_activity_estimates.get(trigger)
+                    if isinstance(estimate, _UnavailableTraceActivity):
+                        notice = _TraceParentNotEvaluated(species, reason, triggers=triggers)
+                        notice.cause_code = estimate.cause_code
+                        return notice
+                return TraceGasChannelRefusal(species, reason, triggers=triggers)
         return None
 
     if requested_channels is not None and len(requested_channels) == 1:
@@ -5033,6 +5039,7 @@ def evaluate_gas(
         )
         if selected_refusal is not None and not (
             "fugacity model is available" in selected_refusal.reason
+            or isinstance(selected_refusal, _TraceParentNotEvaluated)
         ):
             raise ImccComponentOutsideDomainError(str(selected_refusal))
     retained_reactions = []
@@ -5677,7 +5684,26 @@ def evaluate_gas(
                 )
                 if neutral in requested_neutrals
             }
-            unavailable_ions = requested_ions - result.keys()
+            # An ion of a neutral whose trace parent was not evaluated is
+            # omitted for the same reason; the other channels still return.
+            for neutral, ion in (
+                *_active_ion_pairs(datapack, _GAS_IONIZATION_PAIRS),
+                *_active_ion_pairs(datapack, _GAS_ELECTRON_ATTACHMENTS),
+            ):
+                refusal = omitted_channels.get(neutral)
+                if (
+                    ion in requested_ions
+                    and ion not in result
+                    and isinstance(refusal, _TraceParentNotEvaluated)
+                ):
+                    notice = _TraceParentNotEvaluated(
+                        ion, refusal.reason, triggers=refusal.triggers
+                    )
+                    notice.cause_code = refusal.cause_code
+                    omitted_channels[ion] = notice
+            unavailable_ions = (
+                requested_ions - result.keys() - omitted_channels.keys()
+            )
             if unavailable_ions:
                 raise ImccGasSpeciesNotFoundError(
                     f"requested ion channels are unavailable for this gas: "

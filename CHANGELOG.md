@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Keep the inner melt balance tolerance at float64 precision when a vanishing
+  oxide makes the closed oxygen root approach an endpoint.
+- A closed Fe-free melt can now return its main activities even when a trace
+  such as Yb2O3 requires imposed oxygen fugacity. Check `trace_activities()`
+  for `trace_activity_unavailable` and a missing activity. Gas calculations
+  report `trace_parent_not_evaluated` in `omitted_channels`, also for a
+  requested ion. Standalone trace resolution
+  still raises the original error.
+
 - State the low bias of the default FeO activity in basaltic melts at
   1473–1700 K in the validation guide. No values changed.
 - Set `OPENIMCC_TEST_WORKERS=8` to run the local CI tests in parallel by file.

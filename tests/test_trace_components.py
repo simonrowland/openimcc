@@ -2644,22 +2644,122 @@ def test_trace_redox_cache_requires_exact_temperature_and_default_packs() -> Non
     assert cache.cache_info() == before
 
 
-def test_fe_free_trace_refusal_preserves_solver_traceback() -> None:
+def test_fe_free_trace_refusal_preserves_melt() -> None:
     composition = {
         "SiO2": 45.0, "MgO": 12.0, "Al2O3": 15.0, "CaO": 10.0,
         "Cr2O3": 0.1, "Yb2O3": 0.0005,
     }
-    with pytest.raises(RedoxInputError) as caught:
-        evaluate(composition, 1873.0, basis_type="wt")
-    assert str(caught.value) == (
-        "Fe-free inventory with an oxygen-changing redox reaction for Cr "
-        "requires an imposed oxygen fugacity"
+    result = evaluate(composition, 1873.0, basis_type="wt")
+    assert result.activity("SiO2") > 0
+    traces = result.trace_activities()
+    assert traces["Cr2O3"].activity > 0
+    yb = traces["Yb2O3"]
+    assert yb.oxide == "Yb2O3"
+    assert yb.cause_code == "redox_invalid_input"
+    assert yb.activity is None
+    assert yb.code == "trace_activity_unavailable"
+    assert "requires an imposed oxygen fugacity" in yb.reference
+    assert any(
+        isinstance(flag, TraceActivityFlag) and flag.estimates == (yb,)
+        for flag in result.labels.notices
     )
-    assert caught.value.code == "redox_invalid_input"
-    assert vars(caught.value) == {}
-    assert [frame.name for frame in caught.traceback[1:]] == [
-        "evaluate", "_resolve_trace_activity", "_redox_trace_result",
-        "_evaluate_redox_with_packs",
-    ]
-    # Chromium used its gamma fallback. The propagated error belongs to Yb.
-    assert caught.traceback[-2].frame.f_locals["oxide"] == "Yb2O3"
+    moles, fractions = trace_fractions_from_wt(composition)
+    with pytest.raises(RedoxInputError, match="requires an imposed oxygen fugacity"):
+        trace_components.resolve_trace_activity("Yb2O3", fractions["Yb2O3"], moles, 1873.0)
+
+
+@pytest.mark.parametrize("channels", [("Yb",), ("Yb", "YbO", "SiO")])
+def test_unavailable_trace_omits_dependent_gases(monkeypatch, packaged_gas_pack, channels):
+    from openimcc.kernel import ImccNonconvergenceError
+
+    def refuse(*args, **kwargs):
+        raise ImccNonconvergenceError("trace solve failed", {})
+
+    monkeypatch.setattr(trace_components, "_redox_trace_result", refuse)
+    gas = evaluate_gas(
+        {"SiO2": 0.5}, 1873.0, 1e-9, packaged_gas_pack,
+        gas_species=channels, composition_wt_pct={**_MARE_BASALT_WT, "Yb2O3": 0.0005},
+    )
+    if "SiO" in channels:
+        assert gas["SiO"] > 0
+    for species in set(channels) - {"SiO"}:
+        assert species not in gas
+        notice = gas.omitted_channels[species]
+        assert isinstance(notice, TraceGasChannelRefusal)
+        assert notice.code == "trace_parent_not_evaluated"
+        assert notice.cause_code == "imcc_nonconvergence"
+        assert notice.triggers == ("Yb2O3",)
+        assert "trace solve failed" in notice.reason
+
+
+def test_unavailable_trace_omits_its_requested_ion(monkeypatch, packaged_gas_pack):
+    from openimcc.kernel import ImccNonconvergenceError
+
+    def refuse(*args, **kwargs):
+        raise ImccNonconvergenceError("trace solve failed", {})
+
+    monkeypatch.setattr(trace_components, "_redox_trace_result", refuse)
+    gas = evaluate_gas(
+        {"SiO2": 0.5}, 1873.0, 1e-9, packaged_gas_pack,
+        gas_species=("SiO", "Yb", "Yb+"), include_ions=True,
+        composition_wt_pct={**_MARE_BASALT_WT, "Yb2O3": 0.0005},
+    )
+    assert gas["SiO"] > 0
+    for species in ("Yb", "Yb+"):
+        assert species not in gas
+        notice = gas.omitted_channels[species]
+        assert notice.species == species
+        assert notice.code == "trace_parent_not_evaluated"
+        assert notice.cause_code == "imcc_nonconvergence"
+        assert notice.triggers == ("Yb2O3",)
+
+
+@pytest.fixture
+def low_iron_melt():
+    return {
+        "Al2O3": 1.4, "CaO": 2.0, "MgO": 2.0, "SiO2": 0.02, "TiO2": 0.2,
+        "K2O": 0.002, "FeO": 2e-10, "Na2O": 1e-25, "Cr2O3": 0.006,
+        "Yb2O3": 0.00002, "P2O5": 0.007, "MnO": 0.025,
+    }
+
+
+@pytest.mark.parametrize("oxide", ["Na2O", "FeO", "SiO2", "K2O"])
+def test_vanishing_oxide_continuity(low_iron_melt, oxide):
+    for amount in (1e-9, 1e-15, 1e-18, 1e-21, 1e-25, 0.0):
+        melt = evaluate(
+            {**low_iron_melt, oxide: amount}, 2473.15, allow_extrapolation=True
+        )
+        if oxide == "Na2O":
+            assert melt.trace_activities()["Yb2O3"].activity > 0
+        others = {k: melt.activity(k) for k in melt.parent_oxides if k != oxide}
+        if amount == 1e-25:
+            tiny = others
+        elif amount == 0:
+            assert tiny == pytest.approx(others, rel=1e-10, abs=0)
+
+
+@pytest.mark.parametrize("amount", [1e-18, 1e-21, 1e-25])
+def test_tiny_trace_has_finite_gas_pressure(amount, packaged_gas_pack):
+    composition = {
+        **_MARE_BASALT_WT,
+        "Yb2O3": amount * trace_component_rule("Yb2O3").molar_mass_g_mol,
+    }
+    gas = evaluate_gas(
+        {}, 1873.0, 1e-9, packaged_gas_pack, gas_species=("Yb",),
+        composition_wt_pct=composition,
+    )
+    assert "Yb" not in gas.omitted_channels
+    assert 0 < gas["Yb"] < 1e-12
+
+
+def test_low_iron_activities_are_scale_invariant(low_iron_melt):
+    def activities(scale):
+        melt = evaluate(
+            {k: v * scale for k, v in low_iron_melt.items()},
+            2473.15, allow_extrapolation=True,
+        )
+        return {k: melt.activity(k) for k in melt.parent_oxides}
+
+    reference = activities(1.0)
+    for scale in (1e-6, 1e-3, 1e3):
+        assert activities(scale) == pytest.approx(reference, rel=1e-12, abs=0)

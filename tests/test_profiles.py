@@ -365,14 +365,22 @@ def test_sr_candidate_gas_composition_matches_candidate_melt_activities(
 
 
 @pytest.mark.parametrize("profile", (None, "openimcc"))
-def test_fe_free_sro_composition_keeps_redox_refusal(profile: str | None) -> None:
-    with pytest.raises(RedoxNoLiveCoupleError):
-        evaluate(
-            {"SrO": 50.0, "Al2O3": 50.0},
-            2000.0,
-            profile=profile,
-            basis_type="wt",
-        )
+def test_fe_free_sro_composition_reports_unavailable_trace(
+    profile: str | None,
+) -> None:
+    result = evaluate(
+        {"SrO": 50.0, "Al2O3": 50.0},
+        2000.0,
+        profile=profile,
+        basis_type="wt",
+    )
+
+    assert result.activity("Al2O3") == pytest.approx(1.0)
+    estimate = result.trace_activities()["SrO"]
+    assert estimate.activity is None
+    assert estimate.code == "trace_activity_unavailable"
+    assert estimate.cause_code == RedoxNoLiveCoupleError.code
+    assert "trace_fraction_outside_dilute_calibration" in estimate.violated_axes
 
 
 @pytest.mark.parametrize("profile", (None, "openimcc"))
