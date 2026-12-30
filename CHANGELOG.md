@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- State the low bias of the default FeO activity in basaltic melts at
+  1473–1700 K in the validation guide. No values changed.
 - Set `OPENIMCC_TEST_WORKERS=8` to run the local CI tests in parallel by file.
   The default remains serial.
 
