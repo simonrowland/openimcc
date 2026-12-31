@@ -2632,6 +2632,21 @@ def test_warm_redox_trace_outputs_match_cold_bits(packaged_gas_pack) -> None:
     assert after.misses == before.misses
 
 
+def test_warm_evaluate_honours_replaced_pack_loader(monkeypatch, tmp_path) -> None:
+    import openimcc.model as model
+
+    composition = {**_MARE_BASALT_WT, "Cr2O3": 0.1}
+    evaluate(composition, 1873.0, basis_type="wt")
+    path = tmp_path / "melt.json"
+    source = model.resources.files("openimcc") / "data" / "packs" / model.DEFAULT_MELT_PACK_NAME
+    path.write_bytes(source.read_bytes())
+    monkeypatch.setattr(model, "load_datapack", lambda: load_datapack(path))
+    evaluate(composition, 1873.0, basis_type="wt")
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(model.ImccMalformedDatapackError, match="not valid JSON"):
+        evaluate(composition, 1873.0, basis_type="wt")
+
+
 def test_trace_redox_cache_requires_exact_temperature_and_default_packs() -> None:
     composition = {**_MARE_BASALT_WT, "Cr2O3": 0.1, "Yb2O3": 0.0005}
     cache = trace_components._cached_trace_solve

@@ -8,11 +8,13 @@ import statistics
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Literal
 
 import pytest
 
-from openimcc import evaluate, evaluate_redox
+from openimcc import evaluate, evaluate_redox, load_datapack
+from openimcc.model import DEFAULT_MELT_PACK_NAME
 from openimcc.redox_pack import load_redox_pack
 
 
@@ -61,6 +63,7 @@ _COLD_REFERENCE_COMPOSITION = {
     "Na2O": 0.008,
     "K2O": 0.002,
 }
+_REFERENCE_PACK = Path(__file__).resolve().parents[1] / "src/openimcc/data/packs" / DEFAULT_MELT_PACK_NAME
 _COLD_REFERENCE_TEMPERATURE = 1734.15
 # Rebased for redox-v5: it has 21 parents and 18 rows, versus v4's 17 and 6.
 # These fixtures still have 12 active parents; the composition-conditioned Cr
@@ -341,6 +344,8 @@ def test_cold_redox_solver_cost_against_recorded_baseline(
         evaluate(
             _COLD_REFERENCE_COMPOSITION,
             _COLD_REFERENCE_TEMPERATURE,
+            # The recorded reference includes parsing and validating the pack.
+            pack=load_datapack(_REFERENCE_PACK),
             basis_type="mol",
             allow_out_of_envelope=True,
         )
@@ -644,6 +649,8 @@ def test_closed_solver_cost_against_local_legacy_baseline(
             evaluate(
                 composition,
                 temperature,
+                # Keep the same uncached legacy workload as the cold reference.
+                pack=load_datapack(_REFERENCE_PACK),
                 basis_type=basis_type,
                 allow_out_of_envelope=True,
             )

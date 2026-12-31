@@ -12,10 +12,11 @@ import json
 import math
 from collections.abc import Mapping as MappingABC
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from openimcc.kernel import ImccRefusal
 from openimcc.json_utils import reject_duplicate_json_keys
@@ -616,8 +617,20 @@ def _validate_content(content: Mapping[str, Any]) -> None:
                 raise ValueError(f"rows[{index}] changes Fe valence without external O2")
 
 
+@lru_cache(maxsize=1)
+def _default_redox_digest(
+    text: str, digest: Callable[[Mapping[str, Any]], str],
+) -> str:
+    return digest(json.loads(text, object_pairs_hook=reject_duplicate_json_keys))
+
+
 def load_redox_pack(path: str | Path | None = None) -> RedoxPack:
     """Load the default pack, or a supplied pack path, and verify its digest."""
+    text = _read_redox_pack(path)
+    return _parse_redox_pack(text, canonical_redox_digest if path is None else None)
+
+
+def _read_redox_pack(path: str | Path | None) -> str:
     if path is None:
         pack_dir = files("openimcc.data").joinpath("packs")
         pack_bytes = pack_dir.joinpath(_PACK_NAME).read_bytes()
@@ -639,14 +652,19 @@ def load_redox_pack(path: str | Path | None = None) -> RedoxPack:
         if hashlib.sha256(pack_bytes).hexdigest() != entries[0]["sha256"]:
             raise RedoxInputError("default redox pack SHA-256 does not match MANIFEST.json")
         try:
-            text = pack_bytes.decode("utf-8")
+            return pack_bytes.decode("utf-8")
         except UnicodeError as exc:
             raise RedoxInputError(str(exc)) from exc
     else:
         try:
-            text = Path(path).read_text(encoding="utf-8")
+            return Path(path).read_text(encoding="utf-8")
         except UnicodeError as exc:
             raise RedoxInputError(str(exc)) from exc
+
+
+def _parse_redox_pack(
+    text: str, default_digest: Callable[[Mapping[str, Any]], str] | None,
+) -> RedoxPack:
     try:
         content = json.loads(text, object_pairs_hook=reject_duplicate_json_keys)
     except ValueError as exc:
@@ -660,7 +678,10 @@ def load_redox_pack(path: str | Path | None = None) -> RedoxPack:
     except (TypeError, ValueError) as exc:
         raise RedoxInputError(str(exc)) from exc
     try:
-        digest = canonical_redox_digest(content)
+        digest = (
+            _default_redox_digest(text, default_digest)
+            if default_digest is not None else canonical_redox_digest(content)
+        )
     except ValueError as exc:
         raise RedoxInputError(str(exc)) from exc
     if content.get("canonical_content_digest") != digest:

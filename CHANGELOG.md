@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Speed up melt evaluations with trace oxides by reusing the default pack and
+  fixed stoichiometry within redox solves.
+
 - Recover melt activities when several oxides approach zero together, including
   melts with MnO. Some cold extrapolations that previously failed now return
   values flagged as extrapolated. Preserve trace results when only rounding blocks

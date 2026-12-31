@@ -218,50 +218,104 @@ def _write_synthetic_redox_pack(tmp_path: Path, *, add_mn_couple: bool = False) 
     return path
 
 
-def test_default_redox_pack_cache_is_immutable_and_reloads_changed_files(
-    monkeypatch: pytest.MonkeyPatch, tmp_path
-) -> None:
-    import openimcc.redox as redox_module
-    import openimcc.redox_pack as redox_pack_module
+def test_default_melt_rechecks_same_size_rewrite(monkeypatch, tmp_path):
+    source = redox_module._DEFAULT_DATAPACK_PATH
+    path = tmp_path / source.name
+    path.write_bytes(source.read_bytes())
+    original = Path.open
 
-    loaded = redox_module._load_default_datapack()
-    assert loaded is redox_module._load_default_datapack()
-    with pytest.raises(ValueError):
-        loaded.kernel_datapack.nu[0, 0] = 0.0
+    def redirected(self, *args, **kwargs):
+        return original(path if self == source else self, *args, **kwargs)
 
-    melt_source = redox_module._DEFAULT_DATAPACK_PATH
-    melt_path = tmp_path / "melt.json"
-    melt_path.write_bytes(melt_source.read_bytes())
-    monkeypatch.setattr(redox_module, "_DEFAULT_DATAPACK_PATH", melt_path)
-    melt_pack = redox_module._load_default_datapack()
-    assert melt_pack is redox_module._load_default_datapack()
-    melt_path.write_bytes(melt_path.read_bytes() + b"\n")
-    assert melt_pack is not redox_module._load_default_datapack()
+    monkeypatch.setattr(Path, "open", redirected)
+    feed = {"CaO": 1.0, "SiO2": 1.0}
+    evaluate(feed, 1800.0)
+    evaluate_redox(_fe_only_inventory(), 2200.0, "closed")
+    stat = path.stat()
+    path.write_bytes(b"!" * stat.st_size)
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    with pytest.raises(ImccMalformedDatapackError) as direct:
+        load_datapack()
+    with pytest.raises(ImccMalformedDatapackError) as warm:
+        evaluate(feed, 1800.0)
+    assert str(warm.value) == str(direct.value)
+    with pytest.raises(ImccMalformedDatapackError):
+        evaluate_redox(_fe_only_inventory(), 2200.0, "closed")
 
-    source = redox_module._DEFAULT_REDOX_PACK_PATH
-    package_root = tmp_path / "package"
-    pack_dir = package_root / "packs"
-    pack_dir.mkdir(parents=True)
-    changed_path = pack_dir / source.name
-    changed_path.write_bytes(source.read_bytes())
-    (pack_dir / "MANIFEST.json").write_bytes(
-        (source.parent / "MANIFEST.json").read_bytes()
+
+def test_default_packs_do_not_share_mutable_state(monkeypatch, tmp_path):
+    import openimcc.model as model
+
+    source = redox_module._DEFAULT_DATAPACK_PATH
+    path = tmp_path / "data" / "packs" / source.name
+    path.parent.mkdir(parents=True)
+    data = json.loads(source.read_bytes())
+    data["feo_liquid_candidate"]["nested"] = []
+    data.setdefault("candidate_provenance", {})["p_channel_status"] = []
+    path.write_text(json.dumps(data), encoding="utf-8")
+    files = model.resources.files
+    monkeypatch.setattr(
+        model.resources, "files",
+        lambda package: tmp_path if package == "openimcc" else files(package),
     )
-    monkeypatch.setattr(redox_pack_module, "files", lambda _package: package_root)
-    monkeypatch.setattr(redox_module, "_DEFAULT_REDOX_PACK_PATH", changed_path)
-    monkeypatch.setattr(redox_module, "_DEFAULT_REDOX_PACK_CACHE", None)
-    pack = redox_module._load_default_redox_pack()
+    feed = {"CaO": 1.0, "SiO2": 1.0}
+    melt = evaluate(feed, 1800.0)
+    redox = evaluate_redox(_fe_only_inventory(), 2200.0, "closed")
+    loaded, other = load_datapack(), load_datapack()
+    digest = loaded.binding_digest
+    kernel = loaded.kernel_datapack
+    with pytest.raises(ValueError):
+        kernel.nu[0, 0] = 0.0
+    for array in (kernel.nu, kernel.A, kernel.B):
+        array.base.resize((1, array.base.size))
+    vars(kernel._identity)["binding_digest"] = "changed"
+    loaded._row_source_refs.clear()
+    loaded._feo_liquid_candidate["nested"].append(1)
+    loaded._p2o5_channel_status.append(1)
+    pack, second = load_redox_pack(), load_redox_pack()
     version = pack.version
     with pytest.raises(TypeError):
         pack.content["version"] = "changed"
-    assert pack is redox_module._load_default_redox_pack()
-    assert redox_module._load_default_redox_pack().version == version
+    vars(pack)["content"] = {}
 
-    changed_path.write_text("{", encoding="utf-8")
-    with pytest.raises(ImccMalformedDatapackError) as refusal:
-        redox_module._load_default_redox_pack()
-    assert isinstance(refusal.value, RedoxInputError)
-    assert isinstance(refusal.value, ValueError)
+    for fresh in (other, load_datapack()):
+        assert fresh.binding_digest == digest
+        assert fresh._row_source_refs
+        assert fresh._feo_liquid_candidate["nested"] == []
+        assert fresh._p2o5_channel_status == []
+        for name in ("nu", "A", "B"):
+            assert getattr(fresh.kernel_datapack, name).base.ndim == 1
+    assert second.version == load_redox_pack().version == version
+    again = evaluate(feed, 1800.0)
+    np.testing.assert_array_equal(again.parent_activity, melt.parent_activity)
+    assert again.receipt.data_digests == melt.receipt.data_digests
+    assert evaluate_redox(_fe_only_inventory(), 2200.0, "closed") == redox
+
+
+def test_warm_pack_digests_honour_replaced_functions(monkeypatch):
+    load_datapack()
+    load_redox_pack()
+    evaluate_redox(_fe_only_inventory(), 2200.0, "closed")
+
+    def refuse(value):
+        raise ValueError("patched encoder")
+
+    monkeypatch.setattr("openimcc.redox_pack.canonical_redox_digest", lambda value: "changed")
+    with pytest.raises(RedoxInputError, match="canonical content digest mismatch"):
+        load_redox_pack()
+    with pytest.raises(RedoxInputError, match="canonical content digest mismatch"):
+        evaluate_redox(_fe_only_inventory(), 2200.0, "closed")
+    monkeypatch.setattr(kernel_module, "_canonical_published_serialization", refuse)
+    with pytest.raises(ImccMalformedDatapackError, match="cannot be canonically serialized"):
+        load_datapack()
+
+
+def test_plain_evaluate_ignores_redox_melt_loader(monkeypatch):
+    def deny():
+        pytest.fail("trace-free evaluation called the redox loader")
+
+    monkeypatch.setattr(redox_module, "load_datapack", deny)
+    evaluate({"CaO": 1.0, "SiO2": 1.0}, 1800.0)
 
 
 def test_shared_parent_lp_skips_rows_inactive_for_the_current_inventory(
@@ -904,16 +958,16 @@ def test_fe_metal_k_row_is_selected_by_identity_after_reordering(tmp_path):
 
 def test_redox_pack_symlink_loop_is_a_typed_refusal(monkeypatch):
     path = redox_module._DEFAULT_REDOX_PACK_PATH
-    original_resolve = Path.resolve
+    original_read = Path.read_bytes
 
-    def resolve(self, *args, **kwargs):
+    def read_bytes(self, *args, **kwargs):
         if self == path:
             raise RuntimeError("too many levels of symbolic links")
-        return original_resolve(self, *args, **kwargs)
+        return original_read(self, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "resolve", resolve)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
     with pytest.raises(ImccMalformedDatapackError, match="is not readable: RuntimeError") as exc:
-        redox_module._load_default_redox_pack()
+        evaluate_redox({"Fe": 1.0, "O": 1.25}, 2200.0, "closed")
     assert isinstance(exc.value.__cause__, RuntimeError)
 
 
@@ -1139,7 +1193,7 @@ def test_closed_mode_missing_oxygen_guard_survives_python_optimization() -> None
 import numpy as np
 import openimcc.redox as redox
 
-pack = redox._load_default_redox_pack()
+pack = redox.load_redox_pack()
 parents = np.zeros(len(redox._redox_parent_names(pack)), dtype=np.float64)
 parents[redox._redox_parent_names(pack).index("FeO")] = 1.0
 redox._inventory_parent_moles = lambda *args, **kwargs: (parents, None)
@@ -1523,12 +1577,26 @@ def test_default_redox_manifest_is_checked_via_evaluate_redox(
         (default_source.parent / manifest_path.name).read_bytes()
     )
     monkeypatch.setattr(redox_pack_module, "files", lambda _package: package_root)
-    monkeypatch.setattr(redox_module, "_DEFAULT_REDOX_PACK_PATH", pack_path)
-    monkeypatch.setattr(redox_module, "_DEFAULT_REDOX_PACK_CACHE", None)
 
     evaluate_redox({"Fe": 1.0, "O": 1.25}, 2200.0, "closed")
 
-    pack_path.write_bytes(b"{}\n")
+    feed = {"FeO": 1.0, "SiO2": 1.0, "MnO": 0.001}
+    evaluate(feed, 1800.0)
+    manifest = manifest_path.read_bytes()
+    manifest_path.write_text("{}", encoding="utf-8")
+    with pytest.raises(RedoxInputError, match="manifest SHA-256 pin"):
+        evaluate(feed, 1800.0)
+    with pytest.raises(ImccMalformedDatapackError, match="manifest SHA-256 pin"):
+        evaluate_redox({"Fe": 1.0, "O": 1.25}, 2200.0, "closed")
+    manifest_path.write_bytes(manifest)
+
+    evaluate(feed, 1800.0)
+    evaluate_redox(_fe_only_inventory(), 2200.0, "closed")
+    stat = pack_path.stat()
+    pack_path.write_bytes(b"!" * stat.st_size)
+    os.utime(pack_path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    with pytest.raises(RedoxInputError, match="SHA-256 does not match MANIFEST.json"):
+        evaluate(feed, 1800.0)
     with pytest.raises(
         ImccMalformedDatapackError, match="SHA-256 does not match MANIFEST.json"
     ) as refusal:
@@ -2402,12 +2470,7 @@ def test_pack_level_evaluators_stay_strict_by_default() -> None:
 def test_missing_default_pack_is_a_typed_refusal(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
-    import openimcc.redox as redox_module
-    from openimcc.kernel import ImccRefusal
-
-    monkeypatch.setattr(
-        redox_module, "_DEFAULT_REDOX_PACK_PATH", tmp_path / "absent.json"
-    )
+    monkeypatch.setattr("openimcc.redox_pack.files", lambda _package: tmp_path)
     with pytest.raises(ImccRefusal):
         evaluate_redox({"Fe": 1.0, "O": 1.25}, 2200.0, "closed")
 
@@ -2421,8 +2484,6 @@ def test_unreadable_default_pack_is_a_typed_refusal_without_a_full_path(
     def deny(*args, **kwargs):
         raise PermissionError(13, "Permission denied", str(tmp_path / "x.json"))
 
-    monkeypatch.setattr(redox_module, "_DEFAULT_REDOX_PACK_CACHE", None)
-    monkeypatch.setattr(redox_module, "_ORIGINAL_LOAD_REDOX_PACK", deny)
     monkeypatch.setattr(redox_module, "load_redox_pack", deny)
     with pytest.raises(ImccRefusal) as refusal:
         evaluate_redox({"Fe": 1.0, "O": 1.25}, 2200.0, "closed")
@@ -2599,7 +2660,7 @@ def test_rounded_basalt_species_reproduce_the_ferrous_fe_correction() -> None:
     import openimcc.redox as redox_module
 
     pack = load_redox_pack()
-    melt_pack = redox_module._load_default_datapack().kernel_datapack
+    melt_pack = load_datapack().kernel_datapack
     species = {
         "FeO": 0.043329,
         "FeTiO3": 0.003141,

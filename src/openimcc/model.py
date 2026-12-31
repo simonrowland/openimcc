@@ -56,6 +56,7 @@ from openimcc.kernel import (
     ImccTOutsideDatapackDomainError,
     ImccTraceMajorBiasError,
     _KernelBindingManifest,
+    _cache_pack_digests,
     _PUBLISHED_DATAPACK_SHA256,
     _PUBLISHED_MODEL_ID,
     _EXCESS_GIBBS_MODEL_ID,
@@ -3016,6 +3017,16 @@ def load_datapack(path: str | Path | None = None) -> ImccLoadedDatapack:
             f"cannot read datapack at {source}: {exc}"
         ) from exc
 
+    # Restrict digest reuse to packaged JSON. Explicit paths retain the
+    # uncached validation path, including calls through the kernel.
+    token = _cache_pack_digests.set(path is None)
+    try:
+        return _build_datapack(data)
+    finally:
+        _cache_pack_digests.reset(token)
+
+
+def _build_datapack(data: Any) -> ImccLoadedDatapack:
     if not isinstance(data, dict):
         raise ImccMalformedDatapackError("datapack JSON root must be an object")
 

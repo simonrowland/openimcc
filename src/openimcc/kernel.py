@@ -12,8 +12,10 @@ The gamma_i = x_i*/x_i subtlety (different denominators) is explicitly noted.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
+from functools import lru_cache
 import hashlib
 import importlib
 import json
@@ -655,7 +657,21 @@ def _canonical_published_serialization(value: Any) -> bytes:
     return encode(value).encode("utf-8")
 
 
+_cache_pack_digests = ContextVar("cache_pack_digests", default=False)
+
+
+@lru_cache(maxsize=16)
+def _pack_digest(text: str, encode: Callable[[Any], bytes]) -> str:
+    # The fast JSON encoding is only the cache key. The published digest
+    # still uses the original decimal normalization and sorted keys.
+    return hashlib.sha256(encode(json.loads(text))).hexdigest()
+
+
 def _published_datapack_manifest_hash(value: Mapping[str, Any]) -> str:
+    if _cache_pack_digests.get():
+        return _pack_digest(
+            json.dumps(value, ensure_ascii=False), _canonical_published_serialization
+        )
     return hashlib.sha256(_canonical_published_serialization(value)).hexdigest()
 
 

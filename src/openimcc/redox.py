@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import InitVar, dataclass, field, replace
 from fractions import Fraction
 from functools import lru_cache
@@ -11,7 +11,6 @@ from importlib import resources
 import math
 from numbers import Real
 from pathlib import Path
-from threading import RLock
 from types import MappingProxyType
 from typing import Any, Literal, TYPE_CHECKING
 
@@ -45,6 +44,7 @@ from openimcc.model import (
     _pack_row_participation,
     load_datapack,
 )
+import openimcc.redox_pack as _redox_data
 from openimcc.redox_pack import (
     RedoxInputError,
     RedoxPack,
@@ -65,6 +65,9 @@ if TYPE_CHECKING:
     from openimcc.profiles import Profile
 
 
+# RedoxResult exposes the digest and computed quantities only. Keep this
+# parse private to the solver, separate from every public loader result.
+_solver_redox_pack = lru_cache(maxsize=1)(_redox_data._parse_redox_pack)
 _DEFAULT_DATAPACK_PATH = (
     Path(__file__).parent / "data" / "packs" / DEFAULT_MELT_PACK_NAME
 )
@@ -88,11 +91,6 @@ _BERRY_OPTICAL_BASICITY = {
     "K2O": ("K", 2, 1, 1.40),
     "FeO": ("Fe", 1, 1, 1.00),
 }
-_ORIGINAL_LOAD_DATAPACK = load_datapack
-_ORIGINAL_LOAD_REDOX_PACK = load_redox_pack
-_DEFAULT_PACK_CACHE_LOCK = RLock()
-_DEFAULT_DATAPACK_CACHE: tuple[tuple[str, int, int], Any] | None = None
-_DEFAULT_REDOX_PACK_CACHE: tuple[tuple[str, int, int], RedoxPack] | None = None
 
 
 def _unreadable_pack(
@@ -109,61 +107,6 @@ def _unreadable_pack(
 
 class _RedoxDefaultPackInputError(ImccMalformedDatapackError, RedoxInputError):
     """Keep default-pack schema failures in both public refusal hierarchies."""
-
-
-def _pack_file_identity(path: Path) -> tuple[str, int, int]:
-    # The cache key is (resolved path, mtime_ns, size). A rewrite that leaves
-    # all three unchanged is served from the cache: a same-size rewrite that
-    # restores mtime_ns, or one on a filesystem whose timestamp resolution is
-    # too coarse to register it. Hashing the file on every call would cost
-    # what the cache saves, so that limit is accepted for packaged data.
-    try:
-        resolved = path.resolve(strict=True)
-        stat = resolved.stat()
-    except (OSError, RuntimeError) as exc:
-        raise _unreadable_pack(path, exc, description="default datapack") from exc
-    return str(resolved), stat.st_mtime_ns, stat.st_size
-
-
-def _load_default_datapack() -> Any:
-    """Reuse the immutable default melt pack until its file identity changes."""
-    if load_datapack is not _ORIGINAL_LOAD_DATAPACK:
-        return load_datapack()
-    identity = _pack_file_identity(_DEFAULT_DATAPACK_PATH)
-    global _DEFAULT_DATAPACK_CACHE
-    with _DEFAULT_PACK_CACHE_LOCK:
-        if _DEFAULT_DATAPACK_CACHE is None or _DEFAULT_DATAPACK_CACHE[0] != identity:
-            try:
-                loaded = load_datapack(_DEFAULT_DATAPACK_PATH)
-            except OSError as exc:
-                raise _unreadable_pack(
-                    _DEFAULT_DATAPACK_PATH, exc, description="default datapack"
-                ) from exc
-            _DEFAULT_DATAPACK_CACHE = (identity, loaded)
-        return _DEFAULT_DATAPACK_CACHE[1]
-
-
-def _load_default_redox_pack() -> RedoxPack:
-    """Reuse the recursively read-only redox pack until its file changes."""
-    if load_redox_pack is not _ORIGINAL_LOAD_REDOX_PACK:
-        return load_redox_pack()
-    identity = _pack_file_identity(_DEFAULT_REDOX_PACK_PATH)
-    global _DEFAULT_REDOX_PACK_CACHE
-    with _DEFAULT_PACK_CACHE_LOCK:
-        if _DEFAULT_REDOX_PACK_CACHE is None or _DEFAULT_REDOX_PACK_CACHE[0] != identity:
-            try:
-                loaded = load_redox_pack()
-            except OSError as exc:
-                raise _unreadable_pack(
-                    _DEFAULT_REDOX_PACK_PATH, exc, description="default datapack"
-                ) from exc
-            except ValueError as exc:
-                raise _RedoxDefaultPackInputError(
-                    "default redox datapack "
-                    f"{_DEFAULT_REDOX_PACK_PATH.name} is invalid: {exc}"
-                ) from exc
-            _DEFAULT_REDOX_PACK_CACHE = (identity, loaded)
-        return _DEFAULT_REDOX_PACK_CACHE[1]
 
 
 class RedoxExcessGibbsUnsupportedError(RedoxInputError):
@@ -668,7 +611,7 @@ def _inventory_parent_moles(
     return parent_moles, oxygen
 
 
-def _active_inner_once(
+def _prepare_active_inner(
     parent_moles: np.ndarray,
     temperature_K: float,
     lambda_value: float,
@@ -680,8 +623,8 @@ def _active_inner_once(
     y_init: np.ndarray | None = None,
     tol: float,
     max_iter: int,
-    composition_ln_k: Mapping[str, float] | None = None,
-) -> _LiquidState:
+) -> Callable[[np.ndarray | None, Mapping[str, float]], _LiquidState]:
+    """Prepare the fixed feed, temperature and fugacity once per fixed point."""
     parent_names = _redox_parent_names(redox_pack)
     _require_mqm_candidate_scope(
         parent_names, parent_moles, base_datapack.mqm_candidate
@@ -725,6 +668,7 @@ def _active_inner_once(
         parent_names[index]
         for index in np.flatnonzero(parent_moles > 0.0)
     }
+    conditioned: dict[int, str] = {}
     for row in redox_rows:
         if any(
             float(amount) > 0.0
@@ -739,9 +683,8 @@ def _active_inner_once(
             if row.get("composition_coefficients") is not None or row.get("composition_term") is not None:
                 # Supplied by the fixed point from measured melt ratios and
                 # mapped to the kernel's formula-unit mass-action basis.
-                redox_lnK.append(
-                    float((composition_ln_k or {}).get(str(row["complex"]), 0.0))
-                )
+                conditioned[len(lnK_base) + len(redox_lnK)] = str(row["complex"])
+                redox_lnK.append(0.0)
             else:
                 redox_lnK.append(
                     ln_k_prime(
@@ -804,96 +747,100 @@ def _active_inner_once(
                 "the solver lower bound -200"
             )
     nu = nu_full[active_parent, :][:, active_complex]
-    lnK = lnK_full[active_complex]
     S = np.sum(nu, axis=0)
-    (
-        y,
-        g,
-        D,
-        iterations,
-        residual_inf,
-        residual_l2,
-        total_displacement,
-        solver_path,
-        continuation_stages,
-        inner_fallback_fired,
-    ) = solve_active_warm(
-        x_target,
-        nu,
-        lnK,
-        S,
-        tol,
-        max_iter,
-        y_init=y_init,
-        parent_names=tuple(
-            parent_names[index] for index in np.flatnonzero(active_parent)
-        ),
-        mqm_candidate=base_datapack.mqm_candidate,
-        temperature_K=temperature_K,
-    )
-    if fallback_counter is not None:
-        fallback_counter[0] += int(inner_fallback_fired)
     active_names = tuple(
         parent_names[index] for index in np.flatnonzero(active_parent)
     )
-    mqm_candidate = base_datapack.mqm_candidate
-    if (
-        _mqm_candidate_v3_or_later_pair_model_active(
-            mqm_candidate, active_names
-        )
-    ):
-        J = _mqm_candidate_reduced_balance_jacobian(
+
+    def solve(y_init: np.ndarray | None, composition_ln_k: Mapping[str, float]) -> _LiquidState:
+        for index, name in conditioned.items():
+            lnK_full[index] = float(composition_ln_k.get(name, 0.0))
+        lnK = lnK_full[active_complex]
+        (
             y,
             g,
+            D,
+            iterations,
+            residual_inf,
+            residual_l2,
+            total_displacement,
+            solver_path,
+            continuation_stages,
+            inner_fallback_fired,
+        ) = solve_active_warm(
             x_target,
             nu,
             lnK,
             S,
-            temperature_K,
-            active_names,
-            mqm_candidate=mqm_candidate,
+            tol,
+            max_iter,
+            y_init=y_init,
+            parent_names=active_names,
+            mqm_candidate=base_datapack.mqm_candidate,
+            temperature_K=temperature_K,
         )
-    elif mqm_candidate is not None and {
-        "MgO", "SiO2"
-    } <= set(active_names):
-        # Preserve the pre-v3 redox Jacobian path for v1/v2.
-        J = _mqm_candidate_reduced_balance_jacobian(
-            y,
-            g,
-            x_target,
-            nu,
-            lnK,
-            S,
-            temperature_K,
-            active_names,
+        if fallback_counter is not None:
+            fallback_counter[0] += int(inner_fallback_fired)
+        mqm_candidate = base_datapack.mqm_candidate
+        if (
+            _mqm_candidate_v3_or_later_pair_model_active(
+                mqm_candidate, active_names
+            )
+        ):
+            J = _mqm_candidate_reduced_balance_jacobian(
+                y,
+                g,
+                x_target,
+                nu,
+                lnK,
+                S,
+                temperature_K,
+                active_names,
+                mqm_candidate=mqm_candidate,
+            )
+        elif mqm_candidate is not None and {
+            "MgO", "SiO2"
+        } <= set(active_names):
+            # Preserve the pre-v3 redox Jacobian path for v1/v2.
+            J = _mqm_candidate_reduced_balance_jacobian(
+                y,
+                g,
+                x_target,
+                nu,
+                lnK,
+                S,
+                temperature_K,
+                active_names,
+            )
+        else:
+            _f, _g, _D, J = active_residual_jacobian(y, x_target, nu, lnK, S, np)
+        return _LiquidState(
+            parent_moles=parent_moles,
+            basis=basis,
+            active_parent=np.flatnonzero(active_parent),
+            active_complex=np.flatnonzero(active_complex),
+            complex_names=complex_names,
+            complex_oxygen_counts=complex_oxygen,
+            complex_oxygen_deltas=complex_delta,
+            complex_lambda_shift=complex_shift,
+            x_target=x_target,
+            nu=nu,
+            lnK=lnK,
+            S=S,
+            y=y,
+            g=g,
+            D=float(D),
+            J=J,
+            solver_path=solver_path,
+            iterations=iterations,
+            residual_inf=float(residual_inf),
+            residual_l2=float(residual_l2),
+            total_displacement=float(total_displacement),
+            continuation_stages=int(continuation_stages),
+            inner_fallback_fired=bool(inner_fallback_fired),
         )
-    else:
-        _f, _g, _D, J = active_residual_jacobian(y, x_target, nu, lnK, S, np)
-    return _LiquidState(
-        parent_moles=parent_moles,
-        basis=basis,
-        active_parent=np.flatnonzero(active_parent),
-        active_complex=np.flatnonzero(active_complex),
-        complex_names=complex_names,
-        complex_oxygen_counts=complex_oxygen,
-        complex_oxygen_deltas=complex_delta,
-        complex_lambda_shift=complex_shift,
-        x_target=x_target,
-        nu=nu,
-        lnK=lnK,
-        S=S,
-        y=y,
-        g=g,
-        D=float(D),
-        J=J,
-        solver_path=solver_path,
-        iterations=iterations,
-        residual_inf=float(residual_inf),
-        residual_l2=float(residual_l2),
-        total_displacement=float(total_displacement),
-        continuation_stages=int(continuation_stages),
-        inner_fallback_fired=bool(inner_fallback_fired),
-    )
+
+    return solve
 
 
 def _composition_conditioned_effective_ln_k(
@@ -902,32 +849,13 @@ def _composition_conditioned_effective_ln_k(
     lambda_value: float,
     base_datapack: Any,
     redox_pack: RedoxPack,
+    rows: Sequence[Mapping[str, Any]],
+    atom_counts: _AtomCounts,
 ) -> dict[str, float]:
     """Map the source single-cation ratio to the kernel formula-unit K."""
-    active_parent_names = {
-        _redox_parent_names(redox_pack)[int(index)]
-        for index in state.active_parent
-    }
-    rows = [
-        row for row in _redox_complex_rows(redox_pack)
-        if (
-            _linear_composition_coefficients(row) is not None
-            or (
-                row.get("composition_term") is not None
-                and row["composition_term"].get("kind") == "optical_basicity"
-            )
-        )
-        and any(
-            float(amount) > 0.0
-            and str(parent).removesuffix("(l)") in active_parent_names
-            for parent, amount in row.get("nu", {}).items()
-        )
-    ]
-    if not rows:
-        return {}
     species = _state_species(state, base_datapack, redox_pack)[1]
     ledger = _element_moles_by_oxidation_state(
-        species, base_datapack, redox_pack, 0.0
+        species, base_datapack, redox_pack, 0.0, atom_counts=atom_counts
     )
     cations = {
         element: math.fsum(
@@ -1103,13 +1031,15 @@ def _active_inner(
             for parent, amount in row["nu"].items()
         )
     ]
+    solve = _prepare_active_inner(
+        parent_moles, temperature_K, lambda_value, base_datapack, redox_pack,
+        fallback_counter=fallback_counter, exclude_fe_redox=exclude_fe_redox,
+        y_init=y_init, tol=tol, max_iter=max_iter,
+    )
     if not composition_rows:
-        return _active_inner_once(
-            parent_moles, temperature_K, lambda_value, base_datapack, redox_pack,
-            fallback_counter=fallback_counter, exclude_fe_redox=exclude_fe_redox,
-            y_init=y_init, tol=tol, max_iter=max_iter,
-        )
+        return solve(y_init, {})
 
+    atom_counts = _species_atom_counts(base_datapack, redox_pack)
     # Composition-conditioned Cr and Ti rows share one mass-action solve.
     # Their effective K values use valence fractions from that same solution.
     # The Cr map slopes measured on trace and closed melts are -0.435 and
@@ -1131,15 +1061,10 @@ def _active_inner(
     previous_desired: dict[str, float] | None = None
     state: _LiquidState | None = None
     for count in range(1, 257):
-        state = _active_inner_once(
-            parent_moles, temperature_K, lambda_value, base_datapack, redox_pack,
-            fallback_counter=fallback_counter, exclude_fe_redox=exclude_fe_redox,
-            y_init=y_init if state is None else state.y,
-            tol=tol, max_iter=max_iter,
-            composition_ln_k=applied,
-        )
+        state = solve(y_init if state is None else state.y, applied)
         desired = _composition_conditioned_effective_ln_k(
-            state, temperature_K, lambda_value, base_datapack, redox_pack
+            state, temperature_K, lambda_value, base_datapack, redox_pack,
+            composition_rows, atom_counts,
         )
         relative_change = max(
             (abs(math.expm1(desired[name] - applied[name]))
@@ -1286,21 +1211,11 @@ def _inferred_redox_oxidation_state(
     return None
 
 
-def _element_moles_by_oxidation_state(
-    species_moles: Mapping[str, float],
-    base_datapack: Any,
-    redox_pack: RedoxPack,
-    metal_moles: float,
-) -> Mapping[str, Mapping[int, float]]:
-    """Count liquid atoms by registry valence and species-level Fe valence.
+_AtomCounts = Callable[[str], tuple[tuple[str, int, float], ...]]
 
-    Premise: MELT ``nu`` rows conserve parent formula units, while redox-pack
-    species carry explicit Fe valence counts. Algebra: expand each melt
-    complex through its parent ``nu`` column, then assign each parent element
-    its registered parent state; override Fe with species metadata. Oxygen is
-    -2 in these liquid oxides. Units are mol atoms by integer state. Sanity:
-    Fe2SiO4 contributes two Fe(II), one Si(IV), and four O(-II) per formula.
-    """
+
+def _species_atom_counts(base_datapack: Any, redox_pack: RedoxPack) -> _AtomCounts:
+    """Expand only participating species, once per fixed point and in formula order."""
     parent_records = _parent_records(redox_pack)
     by_oxide = {
         str(parent["parent_oxide"]).removesuffix("(l)"): parent
@@ -1315,16 +1230,14 @@ def _element_moles_by_oxidation_state(
     base_complex_index = {
         str(name): index for index, name in enumerate(base_datapack.reactions)
     }
-    totals: dict[str, dict[int, list[float]]] = {}
 
-    def add(element: str, oxidation_state: int, amount: float) -> None:
-        if amount > 0.0:
-            totals.setdefault(element, {}).setdefault(oxidation_state, []).append(amount)
+    @lru_cache(maxsize=None)
+    def counts(name: str) -> tuple[tuple[str, int, float], ...]:
+        atoms: list[tuple[str, int, float]] = []
 
-    for name, raw_amount in species_moles.items():
-        amount = float(raw_amount)
-        if amount <= 0.0:
-            continue
+        def record(element: str, state: int, count: float) -> None:
+            atoms.append((element, state, count))
+
         parent = by_oxide.get(name)
         species_record = thermo_species.get(name)
         if parent is not None:
@@ -1363,18 +1276,18 @@ def _element_moles_by_oxidation_state(
         for element, raw_count in formula_atoms.items():
             count = float(raw_count)
             if element == "O":
-                add(element, -2, amount * count)
+                record(element, -2, count)
             elif element == "Fe" and species_record is not None and (
                 "ferric_fe_units" in species_record
                 or "ferrous_fe_units" in species_record
             ):
-                add(element, 3, amount * ferric_units)
-                add(element, 2, amount * ferrous_units)
+                record(element, 3, ferric_units)
+                record(element, 2, ferrous_units)
                 unassigned = max(0.0, count - ferric_units - ferrous_units)
-                add(
+                record(
                     element,
                     int(parent_records[element]["parent_oxidation_state"]),
-                    amount * unassigned,
+                    unassigned,
                 )
             else:
                 oxidation_state = int(
@@ -1390,11 +1303,48 @@ def _element_moles_by_oxidation_state(
                     )
                     if inferred is not None:
                         oxidation_state = inferred
-                add(
+                record(
                     element,
                     oxidation_state,
-                    amount * count,
+                    count,
                 )
+
+        return tuple(atoms)
+
+    return counts
+
+
+def _element_moles_by_oxidation_state(
+    species_moles: Mapping[str, float],
+    base_datapack: Any,
+    redox_pack: RedoxPack,
+    metal_moles: float,
+    *,
+    atom_counts: _AtomCounts | None = None,
+) -> Mapping[str, Mapping[int, float]]:
+    """Count liquid atoms by registry valence and species-level Fe valence.
+
+    Premise: MELT ``nu`` rows conserve parent formula units, while redox-pack
+    species carry explicit Fe valence counts. Algebra: expand each melt
+    complex through its parent ``nu`` column, then assign each parent element
+    its registered parent state; override Fe with species metadata. Oxygen is
+    -2 in these liquid oxides. Units are mol atoms by integer state. Sanity:
+    Fe2SiO4 contributes two Fe(II), one Si(IV), and four O(-II) per formula.
+    """
+    if atom_counts is None:
+        atom_counts = _species_atom_counts(base_datapack, redox_pack)
+    totals: dict[str, dict[int, list[float]]] = {}
+
+    def add(element: str, oxidation_state: int, amount: float) -> None:
+        if amount > 0.0:
+            totals.setdefault(element, {}).setdefault(oxidation_state, []).append(amount)
+
+    for name, raw_amount in species_moles.items():
+        amount = float(raw_amount)
+        if amount <= 0.0:
+            continue
+        for element, state, count in atom_counts(name):
+            add(element, state, amount * count)
 
     add("Fe", 0, float(metal_moles))
     return MappingProxyType(
@@ -2487,7 +2437,7 @@ def _evaluate_redox_with_packs(
     if melt_pack is not None:
         loaded = melt_pack
     elif melt_pack_path is None:
-        loaded = _load_default_datapack()
+        loaded = load_datapack()
     else:
         try:
             loaded = load_datapack(melt_pack_path)
@@ -2510,7 +2460,22 @@ def _evaluate_redox_with_packs(
     if loaded_redox_pack is not None:
         redox_pack = loaded_redox_pack
     elif redox_pack_path is None:
-        redox_pack = _load_default_redox_pack()
+        try:
+            if load_redox_pack is _redox_data.load_redox_pack:
+                redox_pack = _solver_redox_pack(
+                    _redox_data._read_redox_pack(None), _redox_data.canonical_redox_digest
+                )
+            else:
+                redox_pack = load_redox_pack()
+        except (OSError, RuntimeError) as exc:
+            raise _unreadable_pack(
+                _DEFAULT_REDOX_PACK_PATH, exc, description="default datapack"
+            ) from exc
+        except ValueError as exc:
+            raise _RedoxDefaultPackInputError(
+                "default redox datapack "
+                f"{_DEFAULT_REDOX_PACK_PATH.name} is invalid: {exc}"
+            ) from exc
     else:
         try:
             redox_pack = load_redox_pack(redox_pack_path)
