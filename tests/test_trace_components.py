@@ -663,8 +663,10 @@ def test_ga_gas_conversion_identity_and_kems_fit_domain(packaged_gas_pack) -> No
             gas_species="Ga", composition_wt_pct=composition,
         )
 
-    inside = gas_at(an_di, 2.0)
-    assert inside["Ga"].hex() == "0x1.1b42c3b4c2a01p-35"
+    dilute = gas_at(an_di, 2.0)
+    assert dilute["Ga"].hex() == "0x1.5ed2fc1e313c0p-30"
+    assert "out of domain: element_content_extrapolated" in str(dilute.domain_flags["Ga"])
+    inside = gas_at({**an_di, "Ga2O3": 0.1}, 2.0)
     inside_flag = inside.domain_flags["Ga"]
     assert inside_flag.code == "nasa_standard_converted_activity_v1"
     assert inside_flag.reference is not None
@@ -676,12 +678,12 @@ def test_ga_gas_conversion_identity_and_kems_fit_domain(packaged_gas_pack) -> No
     assert "nasa_standard_activity_ratio_v1" in (
         inside_flag.parent_liquid_standard_offset.recommendation
     )
-    assert "inside the measured 1550–1740 K KEMS fit" in str(inside_flag)
+    assert "inside the 1550–1740 K KEMS fit window" in str(inside_flag)
 
     oxygen_outside = gas_at(an_di, -6.0)
     oxygen_flag = oxygen_outside.domain_flags["Ga"]
     assert "out of domain: oxygen_fugacity_extrapolated" in str(oxygen_flag)
-    assert "inside the measured 1550–1740 K KEMS fit" not in str(oxygen_flag)
+    assert "inside the 1550–1740 K KEMS fit window" not in str(oxygen_flag)
 
     composition_outside = gas_at(
         {"SiO2": 90.0, "Al2O3": 5.0, "MgO": 2.0, "CaO": 2.0, "Ga2O3": 0.05},
@@ -701,7 +703,7 @@ def test_ga_gas_conversion_identity_and_kems_fit_domain(packaged_gas_pack) -> No
         "Al2O3": 15.4,
         "MgO": 10.8,
         "CaO": 23.46,
-        "In2O3": 0.05,
+        "In2O3": 0.15,
     }
     indium_temperature = 1674.0
     indium_f_o2 = 10.0 ** (
@@ -715,7 +717,7 @@ def test_ga_gas_conversion_identity_and_kems_fit_domain(packaged_gas_pack) -> No
     assert indium_flag.code == "nasa_standard_converted_activity_v1"
     assert indium_flag.reference is not None
     assert "NASA standard" in indium_flag.reference
-    assert "inside the measured 1550–1740 K KEMS fit" in str(indium_flag)
+    assert "inside the 1550–1740 K KEMS fit window" in str(indium_flag)
 
 
 def test_ga_nasa_conversion_overflow_is_a_typed_trace_refusal(

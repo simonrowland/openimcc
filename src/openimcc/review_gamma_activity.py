@@ -216,6 +216,21 @@ def _evaluate_review_gamma_activity(
         raise ValueError("parent_power must be finite and positive")
     if row.get("source_mole_fraction_kind") == "simple_oxide":
         source_x = parent_moles / total_moles
+    elif row.get("source_mole_fraction_kind") == "sqrt_oxide":
+        # Bischof et al. (2023) §3.2 uses one MO1.5 per metal atom.
+        # Table 8 gives sqrt(x), with x counted per M2O3 formula.
+        # Thus a(MO1.5) = gamma sqrt(x) and a(M2O3) = gamma² x.
+        # All terms are dimensionless. At 695 ppm Ga the first activity
+        # is 0.036 × 0.0172 = 6.2e-4.
+        oxide_moles = _checked_fsum(
+            (
+                n for component, n in amounts.items()
+                if _single_cation_oxide_counts(component) is not None
+            ),
+            row_id,
+            "oxide_moles",
+        )
+        source_x = math.sqrt(parent_moles / oxide_moles)
     elif row.get("source_mole_fraction_kind") == "one_cation_oxide":
         # Premise: Norris and Sossi define x_source on one-cation oxide units;
         # every solvent M_aO_b formula contributes a cation count of a, while
@@ -243,9 +258,6 @@ def _evaluate_review_gamma_activity(
         )
         source_x = source_units * parent_moles / source_basis_total
     else:
-        # Bischof's Table 8 uses MO1.5 component units with its current
-        # parent-only expansion: 1 mol M2O3 + 1 mol SiO2 gives x=2/3 and,
-        # for gamma=1, a(M2O3)=4/9.
         source_basis_total = _checked_finite(
             total_moles - parent_moles + source_units * parent_moles,
             row_id,
@@ -479,6 +491,18 @@ def _evaluate_review_gamma_activity(
             violated.append("oxygen_fugacity_extrapolated")
             distances.append(f"oxygen-fugacity distance {oxygen_distance:.6g} dex")
 
+    if ranges := screen.get("element_ppm_ranges"):
+        mass = _checked_fsum(
+            (n * _component_molar_mass(c) for c, n in amounts.items()),
+            row_id,
+            "composition_mass",
+        )
+        ppm = parent_moles * source_units * MOLAR_MASS_G_MOL[element] / mass * 1e6
+        # Allow roundoff from converting the inclusive ppm endpoints to moles.
+        if not any(low * (1 - 1e-14) <= ppm <= high * (1 + 1e-14) for low, high in ranges):
+            violated.append("element_content_extrapolated")
+            distances.append(f"{element} content {ppm:.6g} ppm")
+
     violated.extend(_composition_window_violations(row, amounts))
 
     flag_labels = row.get("flag_labels", {})
@@ -653,7 +677,11 @@ def _matches_an_di_target(
     for component, amount in amounts.items():
         if amount <= 0.0 or component in target:
             continue
-        if component not in _TRACE_PARENTS and component not in _NON_OXIDE_COMPONENTS:
+        # Elements such as S, Li or Zn are not oxides of the melt.
+        if (
+            component not in _TRACE_PARENTS
+            and _single_cation_oxide_counts(component) is not None
+        ):
             return False
     masses = {
         component: amounts.get(component, 0.0) * MOLAR_MASS_G_MOL[component]

@@ -19,7 +19,7 @@
       },
       "fusion_conversion": null,
       "component": "GaO1.5(l)",
-      "component_basis": "liquid GaO1.5 formula-unit mole fraction; runtime expands Ga2O3 into two MO1.5 formula units, matching Bischof's Table 8 x basis",
+      "component_basis": "Square root of the Ga2O3 mole fraction counted per oxide formula (Bischof et al., Table 8)",
       "source_units_per_parent": 2,
       "parent_power": 2,
       "parent_standard_state": "pure liquid Ga2O3 on the Bischof KEMS parent standard",
@@ -31,7 +31,13 @@
           "MgO": 10.8,
           "CaO": 23.46
         },
-        "tolerance_wt_pct": 0.75
+        "tolerance_wt_pct": 0.75,
+        "element_ppm_ranges": [
+          [
+            429,
+            7998
+          ]
+        ]
       },
       "temperature_window_K": [
         1550.0,
@@ -47,13 +53,14 @@
       "source_citation": "Bischof, Sossi, Sergeev, Müller & Schmidt (2023), Geochimica et Cosmochimica Acta 360, 1–15, doi:10.1016/j.gca.2023.08.027",
       "source_locator": "Section 4.4.4, p. 9; gamma(GaO1.5)=0.036(6) at 1700 K; Table 8 note a and source-x anchor",
       "source_x_anchor": {
-        "concentration_ppm": 429.0,
+        "concentration_ppm": 695.0,
         "x_source": 0.0172
       },
       "limitations": [
-        "The gamma anchor is for the An-Di eutectic at Delta IW +1.5 to +2.5.",
-        "Table 8's x(GaO1.5)=0.0172 for 429 ppm is its LA-ICP-MS-derived component mole fraction, distinct from the paper's analytical-ppm column; the note says this x from the 695 ppm 2_low run is also used for 429 ppm in 1_low. Runtime x_source is calculated from caller composition on the declared formula-unit MO1.5 basis."
-      ]
+        "For An-Di melts we screen at IW +1.5 to +2.5. Run 3_high reached about IW +2.98 at 1540 K and +2.33 at 1630 K.",
+        "Table 8 uses the 695 ppm fraction for the 429 ppm polytherm. The 429 ppm isotherm gives 0.0136. At 5 ppm Ga a quadratic law matched at 429 ppm would give about 9 times less Ga and GaO pressure and 86 times less Ga2O pressure."
+      ],
+      "source_mole_fraction_kind": "sqrt_oxide"
     }
   ]
 }

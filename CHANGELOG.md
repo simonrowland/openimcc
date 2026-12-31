@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Correct the gallium and indium concentration basis in silicate melts.
+  Their oxide activities now vary linearly with oxide mole fraction.
+  At 695 ppm Ga in anorthite–diopside melt this raises Ga pressure about
+  29-fold and Ga2O pressure about 840-fold. Results outside the content
+  intervals chosen for this rule now carry an extrapolation warning.
+
 - Honour replacement digest functions and manifest encoders during pack
   validation. Decode the default redox pack only once on first load.
 

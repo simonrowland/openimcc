@@ -137,6 +137,83 @@ def _composition_moles(parent: str, major: dict[str, float]) -> dict[str, float]
 
 
 @pytest.mark.parametrize(
+    "element,ppm,printed,extrapolated",
+    [
+        ("Ga", 429, 0.0136, False),
+        ("Ga", 695, 0.0172, False),
+        ("Ga", 7998, 0.0589, False),
+        ("In", 890, 0.0158, False),
+        ("In", 0.012, 5.6e-5, False),
+        ("In", 0.012 * 1.52, 6.9e-5, False),
+        ("Ga", 10, None, True),
+        ("In", 100, None, True),
+    ],
+)
+def test_bischof_table_8(element, ppm, printed, extrapolated):
+    # One million grams of glass, 42 wt% anorthite in the solvent.
+    # In surface values span ranges. Use a representative trace point
+    # and the low end of the high run, allowing for the surface gradient.
+    parent = element + "2O3"
+    n = ppm / (2 * MOLAR_MASS_G_MOL[element])
+    solvent = 1e6 - n * trace_component_rule(parent).molar_mass_g_mol
+    masses = MOLAR_MASS_G_MOL
+    common = masses["CaO"] + 2 * masses["SiO2"]
+    an = solvent * 0.42 / (common + masses["Al2O3"])
+    di = solvent * 0.58 / (common + masses["MgO"])
+    result = evaluate_review_gamma_activity(
+        element, {"CaO": an + di, "Al2O3": an, "MgO": di,
+                  "SiO2": 2 * (an + di), parent: n},
+        1700, parent_oxide=parent,
+    )
+    if printed is not None:
+        tolerance = 0.04 if ppm == 890 else 0.005
+        assert result.source_mole_fraction == pytest.approx(printed, rel=tolerance)
+    assert ("element_content_extrapolated" in result.notice.violated_axes) == extrapolated
+
+
+def test_bischof_695_ppm_apparent_constant_recovers_gamma():
+    # Fig. 4 uses the pressure product divided by Table 8's 0.0172.
+    # Eq. 22 as printed already contains gamma, so using its full
+    # denominator again in Eq. 23 would divide by gamma twice.
+    temperature = 1700.0
+    ln_apparent = -93482 / temperature + 26
+    ln_pure = -112079 / temperature + 40.3  # Eq. 20, liquid GaO1.5
+    activity = math.exp(ln_apparent - ln_pure) * 0.0172
+    composition = _composition_moles("Ga2O3", _CASES[1][6])
+    composition["Ga2O3"] = 695e-4 / (2 * MOLAR_MASS_G_MOL["Ga"])
+    result = evaluate_review_gamma_activity(
+        "Ga", composition, temperature, parent_oxide="Ga2O3"
+    )
+    assert activity / result.source_mole_fraction == pytest.approx(0.035, abs=0.001)
+    assert result.activity_range[0] < activity**2 < result.activity_range[1]
+
+
+@pytest.mark.parametrize("elemental", ["Li", "Zn"])
+def test_bischof_uses_declared_mass_and_oxide_moles(elemental):
+    # The added element contributes to the 100 g sample, but its gas
+    # parent brings extra oxygen that was never part of the sample.
+    ga = 429e-4 * trace_component_rule("Ga2O3").molar_mass_g_mol / (
+        2 * MOLAR_MASS_G_MOL["Ga"]
+    )
+    weights = {"SiO2": 50.34 - ga - 0.05, "Al2O3": 15.4, "MgO": 10.8,
+               "CaO": 23.46, "Ga2O3": ga, elemental: 0.05}
+    moles, _ = trace_fractions_from_wt(weights)
+    expected = math.sqrt(moles["Ga2O3"] / math.fsum(
+        n for name, n in moles.items() if name != elemental
+    ))
+    melt = evaluate(weights, 1700, basis_type="wt").trace_activities()["Ga2O3"]
+    gas = evaluate_gas(
+        {}, 1700, 3.640629388810509e-08, load_gas_datapack(),
+        composition_wt_pct=weights, gas_species="Ga",
+    ).domain_flags["Ga"]
+    for estimate in (melt, gas.estimates[0]):
+        assert estimate.x_source == pytest.approx(expected)
+        assert "element_content_extrapolated" not in estimate.violated_axes
+        assert not any("An_Di_target" in axis for axis in estimate.violated_axes)
+    assert "element_content_extrapolated" not in str(gas)
+
+
+@pytest.mark.parametrize(
     ("element", "parent", "temperature", "gamma_low", "gamma_high", "power", "major"),
     _CASES,
 )
@@ -151,7 +228,9 @@ def test_printed_gamma_ranges_and_activity_bands_are_independent_literals(
     parent_moles = composition[parent]
     source_units = 1.0 if power == 1.0 else 2.0
     total = math.fsum(composition.values())
-    if element in {"V", "Ag", "Sb", "Tl", "Rb"}:
+    if element in {"Ga", "In"}:
+        x_source = math.sqrt(parent_moles / total)
+    elif element in {"V", "Ag", "Sb", "Tl", "Rb"}:
         x_source = source_units * parent_moles / (7.0 + source_units * parent_moles)
     else:
         x_source = source_units * parent_moles / (
@@ -768,10 +847,10 @@ def test_ga_in_anchors_are_liquid_coefficients_without_a_second_fusion_step() ->
     assert ga.gamma_range == (0.030, 0.042)
     assert indium.gamma == 0.017
     assert indium.gamma_range == (0.005, 0.029)
-    assert "published x_source anchor 0.0172 at 429 ppm" in ga.reference
-    assert "declared formula-unit MO1.5 basis" in ga.reference
+    assert "published x_source anchor 0.0172 at 695 ppm" in ga.reference
+    assert "Square root of the Ga2O3 mole fraction" in ga.reference
     assert "gamma-range-printed-point-v1" in ga.reference
-    assert "published x_source anchor 6.9e-05 at 0.05 ppm" in indium.reference
+    assert "surface content for gamma" in indium.reference
     assert "gamma-range-printed-point-v1" in indium.reference
     assert "an-di-target-basis=major-oxides-only-v2" in ga.reference
 
@@ -1016,7 +1095,7 @@ def test_default_pack_applies_kems_parent_activity_conversion() -> None:
             assert "Applied the Bischof KEMS-to-NASA parent-standard conversion" in str(
                 flag
             )
-            assert "extrapolated outside the measured 1550–1740 K KEMS fit" in str(
+            assert "extrapolated outside the 1550–1740 K KEMS fit window" in str(
                 flag
             )
 
@@ -2308,6 +2387,8 @@ def test_review_gamma_payloads_pin_changed_and_unchanged_rows() -> None:
     # The synthetic equimolar CMAS input is outside the Chen law range and is
     # now returned with its extrapolation flag.
     changed_rows = {
+        ("Ga", "GaO1.5-liquid-KEMS-1700K"),
+        ("In", "InO1.5-liquid-KEMS-1674K"),
         ("Cu", "CuO0.5-1923K"),
         ("Pb", "PbO-BW1102-1923K"),
         ("W", "WO3-Di-An-Fo-1923K"),
@@ -2393,9 +2474,9 @@ def test_review_gamma_payloads_pin_changed_and_unchanged_rows() -> None:
     assert gamma_law_axis in chen_payload[10]
     assert "gamma-law input outside source range" in chen_payload[13]
     assert hashes == {
-        "all": "d17825022badd94c5050b3375ace26a7d1b789fffc8753ac79517ff3fc75f9d3",
-        "non_ce": "5aed62db57c28b8becaa92438b1e9e94a14f9975327fb8ec75997d8a1be154d9",
-        "unchanged": "41d9873a154df9149848dd6a0a461914edad71fcae8fdadf2e1f02d069594515",
+        "all": "80c789fb1470a261ecacfba1769533cc6cae9378a3e6ff94fde5a82c3f8e6b48",
+        "non_ce": "99e901d8e6ab50cc5e4d221a355c7e3130d7bea2e92041f8b137fb1cd7d70902",
+        "unchanged": "23c6bfbe3d6e7e727f2c7c7f2664c2629f5fba1535d697b738327c0b9998b9a3",
         "ce": "fb45a170e51a26487c81df5b609e24d8ec5ed44eefbfce598f2a77189e897d36",
     }
 

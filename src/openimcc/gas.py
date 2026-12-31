@@ -4551,8 +4551,8 @@ def evaluate_gas(
             for name, amount in composition_wt_pct.items()
             if name in composition_parents or trace_component_rule(name) is not None
         }
-        composition_moles, _ = trace_fractions_from_wt(melt_composition)
-        composition_moles = dict(composition_moles)
+        declared_moles, _ = trace_fractions_from_wt(melt_composition)
+        composition_moles = dict(declared_moles)
         candidate = (
             selected_profile.melt_pack.mqm_candidate
             if selected_profile is not None
@@ -4647,18 +4647,22 @@ def evaluate_gas(
                 if parent_oxides_explicit and carrier and carrier not in allowed_trace_parents:
                     excluded_traces.setdefault(carrier, []).append(oxide)
                     continue
+                element = trace_rule.review_gamma_element
+                bischof = element in {"Ga", "In"}
+                # The Bischof fractions use declared oxides and sample mass.
+                # Oxygen added for Li and Zn gas parents belongs to neither.
+                activity_moles = declared_moles if bischof else composition_moles
                 estimate, _, _ = _resolve_trace_activity(
                     oxide,
                     x_trace,
-                    composition_moles,
+                    activity_moles,
                     T,
                     fO2_bar=p_O2,
                     melt_pack=trace_melt_pack,
                     loaded_redox_pack=trace_redox_pack,
                     memo=memo,
                 )
-                element = trace_rule.review_gamma_element
-                if element in {"Ga", "In"} and estimate.activity is not None:
+                if bischof and estimate.activity is not None:
                     fragment_row = next(
                         row
                         for row in load_activity_fragment(element)["rows"]
@@ -4777,7 +4781,7 @@ def evaluate_gas(
                         )
                         fit_result = evaluate_review_gamma_activity(
                             element,
-                            composition_moles,
+                            activity_moles,
                             T,
                             parent_oxide=oxide,
                             fO2_bar=p_O2,
@@ -4813,12 +4817,12 @@ def evaluate_gas(
                         )
                         if not fit_check_status:
                             conversion_range = (
-                                f"inside the measured {fit_window_label} KEMS fit"
+                                f"inside the {fit_window_label} KEMS fit window"
                             )
                         elif not in_fit_window:
                             conversion_range = (
-                                f"extrapolated outside the measured "
-                                f"{fit_window_label} KEMS fit; {fit_check_status}"
+                                f"extrapolated outside the "
+                                f"{fit_window_label} KEMS fit window; {fit_check_status}"
                             )
                         else:
                             conversion_range = fit_check_status
