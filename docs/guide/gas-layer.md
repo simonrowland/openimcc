@@ -46,6 +46,7 @@ p(Na) = 0.000266815 bar; p(K) = 6.99669e-06 bar
 | `T_K` | Temperature in K. |
 | `fO2` | Oxygen fugacity as `pO2 / 1 bar`: not `log10(fO2)` and not a buffer offset such as ΔIW. You pin it; there is no internal fO2 model. |
 | `datapack` | The gas and condensate tables; `load_gas_datapack()` loads the packaged default. |
+| `parent_oxides` | For positive traces in `composition_wt_pct`, channels whose parents this list excludes appear in `omitted_channels` unless the selected profile supplies the activity. |
 | `composition_wt_pct` | Optional melt composition, so `evaluate_gas` can resolve trace activities such as P2O5 itself. |
 | `gas_species` | Optional subset of channels. |
 | `include_ions` | Opt-in thermal ions and charge balance (see [Thermal ions](#thermal-ions)). |

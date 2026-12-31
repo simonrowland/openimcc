@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 import math
 import re
 
@@ -2779,3 +2779,116 @@ def test_low_iron_activities_are_scale_invariant(low_iron_melt):
     reference = activities(1.0)
     for scale in (1e-6, 1e-3, 1e3):
         assert activities(scale) == pytest.approx(reference, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("as_vector", [True, False])
+@pytest.mark.parametrize("channels", [None, ("CrO",), ("Zn", "SiO")])
+def test_explicit_parents_report_excluded_traces(packaged_gas_pack, as_vector, channels):
+    wt = {**_MARE_BASALT_WT, "MnO": 0.1, "Cr2O3": 0.01, "ZnO": 0.01, "NiO": 0}
+    melt = evaluate(wt, 1673.15, basis_type="wt", allow_extrapolation=True)
+    activities = melt.parent_activity if as_vector else {
+        name: melt.activity(name) for name in melt.parent_oxides
+    }
+    gas = evaluate_gas(
+        activities, 1673.15, 0.21, packaged_gas_pack, parent_oxides=melt.parent_oxides,
+        composition_wt_pct=wt, gas_species=channels, allow_extrapolation=True,
+    )
+    expected = {"Cr", "CrO", "CrO2", "CrO3", "Zn", "ZnO"}
+    if channels:
+        expected.intersection_update(channels)
+    assert set(gas.omitted_channels) == expected
+    for species, notice in gas.omitted_channels.items():
+        oxide = "Cr2O3" if species.startswith("Cr") else "ZnO"
+        assert species not in gas
+        assert isinstance(notice, TraceGasChannelRefusal)
+        assert notice.triggers == (oxide,)
+        assert f"add {oxide} to parent_oxides" in notice.reason
+
+
+def test_explicit_parents_report_refused_trace(packaged_gas_pack):
+    gas = evaluate_gas(
+        {"SiO2": 0.5}, 1800.0, 1e-9, packaged_gas_pack, parent_oxides=("SiO2",),
+        composition_wt_pct={**_MARE_BASALT_WT, "SO3": 0.001},
+    )
+    assert "SO3" in gas.omitted_channels["SO2"].reason
+    assert "add S2 to parent_oxides" in gas.omitted_channels["SO2"].reason
+    assert "no SO3-to-S2 fugacity model" in gas.omitted_channels["SO2"].reason
+
+
+def test_excluded_trace_reports_single_refused_channel(packaged_gas_pack):
+    gas = evaluate_gas(
+        {"SiO2": 0.5}, 1800.0, 1e-9, packaged_gas_pack, parent_oxides=("SiO2",),
+        composition_wt_pct={**_MARE_BASALT_WT, "Ag2O": 0.001}, gas_species="Ag",
+    )
+    assert set(gas.omitted_channels) == {"Ag"}
+    assert "add Ag2O to parent_oxides" in gas.omitted_channels["Ag"].reason
+
+
+def test_excluded_trace_reports_only_requested_ion(packaged_gas_pack):
+    gas = evaluate_gas(
+        {"SiO2": 0.5}, 1800.0, 1e-9, packaged_gas_pack, parent_oxides=("SiO2",),
+        composition_wt_pct={**_MARE_BASALT_WT, "ZnO": 0.001},
+        gas_species=("SiO", "Zn+"), include_ions=True,
+    )
+    assert gas["SiO"] > 0
+    assert set(gas.omitted_channels) == {"Zn+"}
+    assert gas.omitted_channels["Zn+"].triggers == ("ZnO",)
+
+
+def test_gas_rejects_melt_result_with_activity_hint(packaged_gas_pack):
+    from openimcc.gas import gas_channel_metadata
+
+    melt = evaluate(_MARE_BASALT_WT, 1800.0, basis_type="wt")
+    with pytest.raises(TypeError, match="melt.parent_activity"):
+        evaluate_gas(melt, 1800.0, 1e-9, packaged_gas_pack)
+    with pytest.raises(TypeError, match="melt.parent_activity"):
+        gas_channel_metadata(melt, 1800.0, packaged_gas_pack)
+
+
+def test_missing_row_preserves_single_channel_trace_error(packaged_gas_pack):
+    pack = replace(packaged_gas_pack, gas_df=packaged_gas_pack.gas_df.drop("PO(g)"))
+    activities = {"SiO2": 0.5, "P2O5": 0.1}
+    with pytest.raises(ImccComponentOutsideDomainError) as error:
+        evaluate_gas(
+            activities, 1800.0, 1e-9, pack, parent_oxides=tuple(activities),
+            composition_wt_pct={**_MARE_BASALT_WT, "P2O5": 0.01},
+            gas_species="PO", include_ions=True,
+        )
+    assert str(error.value) == (
+        "trace_gas_channel_refused: PO: P2O5: the supplied P2O5 activity differs "
+        "from the Jung-Hudon P2O5(l) trace estimate; the S/P extension uses "
+        "the incompatible half-P4O10(cr) standard"
+    )
+
+
+@pytest.mark.parametrize("oxide, species, row", [
+    ("ZnO", "Zn", "Zn(g)"),
+    ("Ga2O3", "Ga", "Ga2O3(l)"),
+    ("In2O3", "In", "In2O3(l)"),
+])
+def test_excluded_trace_names_missing_table_row(packaged_gas_pack, oxide, species, row):
+    pack = packaged_gas_pack
+    if row.endswith("(g)"):
+        pack = replace(pack, gas_df=pack.gas_df.drop(row))
+    else:
+        pack = replace(pack, oxide_df=pack.oxide_df.drop(row))
+    gas = evaluate_gas(
+        {"SiO2": 0.5}, 1800.0, 1e-9, pack, parent_oxides=("SiO2",),
+        composition_wt_pct={**_MARE_BASALT_WT, oxide: 0.001},
+        gas_species=(species, "SiO"),
+    )
+    assert gas["SiO"] > 0
+    notice = gas.omitted_channels[species]
+    assert notice.triggers == (oxide,)
+    assert row in notice.reason
+    assert "to include this channel" not in notice.reason
+
+
+def test_excluded_trace_names_missing_side_reaction_inputs(packaged_gas_pack):
+    gas = evaluate_gas(
+        {"SiO2": 0.5}, 1800.0, 1e-9, packaged_gas_pack, parent_oxides=("SiO2",),
+        composition_wt_pct={**_MARE_BASALT_WT, "Cl": 0.001}, gas_species="HCl",
+    )
+    reason = gas.omitted_channels["HCl"].reason
+    assert "Cl2" in reason and "H2" in reason
+    assert "to include this channel" not in reason

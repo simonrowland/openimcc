@@ -8,6 +8,10 @@
 - Explain when chromium activity changes with the first trace of iron and how
   the choice of activity law affects predicted vapour pressures.
 
+- Report positive trace channels excluded by an explicit parent list in
+  `omitted_channels`, even for a single requested channel that previously
+  raised an error. Explain how to pass melt activities on invalid input.
+
 - Speed up melt evaluations with trace oxides by reusing the default pack and
   fixed stoichiometry within redox solves.
 

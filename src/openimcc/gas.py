@@ -1293,6 +1293,37 @@ def _oxygen_balance_parent(species: str, parent: str) -> str | tuple[str, ...]:
 
 
 
+def _missing_channel_rows(
+    name: str,
+    oxide: str,
+    side_key: str | None,
+    gas_rows: set[str],
+    oxide_rows: set[str],
+    T_K: float | None,
+) -> list[str]:
+    missing_rows = []
+    gas_row = f"{name}(g)"
+    gas_parent_row = _GAS_PHASE_PARENT_ROWS.get(oxide)
+    if gas_row not in gas_rows:
+        missing_rows.append(gas_row)
+    parent_rows = gas_rows if gas_parent_row else oxide_rows
+    oxide_rows_required = (
+        _parent_standard_rows(oxide)
+        if T_K is None and oxide not in _GAS_PHASE_PARENT_ROWS
+        else (_parent_standard_row(oxide, T_K),)
+    )
+    for oxide_row in oxide_rows_required:
+        if oxide_row != gas_row and oxide_row not in parent_rows:
+            missing_rows.append(oxide_row)
+    if side_key:
+        side_gas_row = _GAS_PHASE_PARENT_ROWS.get(side_key)
+        side_row = _parent_standard_row(side_key, T_K)
+        side_rows = gas_rows if side_gas_row else oxide_rows
+        if side_row not in side_rows:
+            missing_rows.append(side_row)
+    return missing_rows
+
+
 # The simulator imports this private helper as a cross-repo API; pin its name
 # and call signature in tests before changing it.
 def _default_reactions(
@@ -1323,28 +1354,11 @@ def _default_reactions(
         if side_key and side_key not in parents:
             continue
         if name in _DATAPACK_OPTIONAL_CHANNELS:
-            missing_rows = []
-            gas_row = f"{name}(g)"
-            gas_parent_row = _GAS_PHASE_PARENT_ROWS.get(oxide)
-            if gas_row not in gas_rows:
-                missing_rows.append(gas_row)
-            parent_rows = gas_rows if gas_parent_row else oxide_rows
-            oxide_rows_required = (
-                _parent_standard_rows(oxide)
-                if T_K is None and oxide not in _GAS_PHASE_PARENT_ROWS
-                else (_parent_standard_row(oxide, T_K),)
+            missing_rows = _missing_channel_rows(
+                name, oxide, side_key, gas_rows, oxide_rows, T_K
             )
-            for oxide_row in oxide_rows_required:
-                if oxide_row != gas_row and oxide_row not in parent_rows:
-                    missing_rows.append(oxide_row)
-            if side_key:
-                side_gas_row = _GAS_PHASE_PARENT_ROWS.get(side_key)
-                side_row = _parent_standard_row(side_key, T_K)
-                side_rows = gas_rows if side_gas_row else oxide_rows
-                if side_row not in side_rows:
-                    missing_rows.append(side_row)
             if missing_rows:
-                if name in _OPT_IN_GAS_TABLE_CHANNELS and gas_row in missing_rows:
+                if name in _OPT_IN_GAS_TABLE_CHANNELS and f"{name}(g)" in missing_rows:
                     continue
                 omitted[name] = (
                     "missing from active table: " + ", ".join(missing_rows)
@@ -4042,6 +4056,23 @@ def _gas_rows_match_packaged(
     )
 
 
+def _activity_vector(
+    activities: Sequence[float] | np.ndarray, parents: Sequence[str]
+) -> np.ndarray:
+    raw = np.asarray(activities, dtype=object)
+    if raw.ndim == 0:
+        raise TypeError(
+            "activities must be a mapping or vector; for a melt result pass "
+            "melt.parent_activity with parent_oxides=melt.parent_oxides"
+        )
+    if raw.shape[0] != len(parents):
+        raise ValueError(
+            f"activities vector length {raw.shape[0]} does not match "
+            f"{len(parents)} parent oxides"
+        )
+    return raw
+
+
 def evaluate_gas(
     activities: Mapping[str, float] | Sequence[float] | np.ndarray,
     T_K: float,
@@ -4102,7 +4133,9 @@ def evaluate_gas(
         Ordered parent names. Defaults to the IMCC-SF04 8-oxide basis; callers
         may add ``P2O5``, ``S2``, ``Br2``, ``I2``, ``Cl2``, ``F2``, ``H2``,
         ``C``, ``N2``, ``Hg``, ``Au``, or ``Pd`` when supplying those parent
-        activities.
+        activities. For positive traces in ``composition_wt_pct`` whose parents
+        this list excludes, even a single requested channel now returns an
+        entry in ``omitted_channels`` where it previously could raise an error.
     allow_extrapolation:
         If True (default), evaluate finite temperatures outside the selected
         row and return a per-species ``domain_flags`` entry.  If False, refuse
@@ -4388,12 +4421,7 @@ def evaluate_gas(
                 }
             )
     else:
-        raw_arr = np.asarray(activities, dtype=object)
-        if raw_arr.shape[0] != len(parent_oxides):
-            raise ValueError(
-                f"activities vector length {raw_arr.shape[0]} does not match "
-                f"{len(parent_oxides)} parent oxides"
-            )
+        raw_arr = _activity_vector(activities, parent_oxides)
         arr = np.asarray(
             [
                 activity_as_float(name, value)
@@ -4447,6 +4475,7 @@ def evaluate_gas(
     trace_activity_estimates: dict[str, TraceActivityEstimate] = {}
     major_bias_flags: dict[str, TraceMajorBiasFlag] = {}
     trace_parent_refusals: dict[str, TraceGasChannelRefusal] = {}
+    excluded_traces: dict[str, list[str]] = {}
     allowed_trace_parents = (
         set(parent_oxides)
         if parent_oxides_explicit
@@ -4613,6 +4642,11 @@ def evaluate_gas(
                     trace_redox_pack = trace_profile.redox_pack
             memo = _TraceRedoxMemo(default_packs=profile is None)
             for oxide, x_trace in trace_fractions.items():
+                trace_rule = trace_component_rule(oxide)
+                carrier = trace_rule.gas_parent_oxide
+                if parent_oxides_explicit and carrier and carrier not in allowed_trace_parents:
+                    excluded_traces.setdefault(carrier, []).append(oxide)
+                    continue
                 estimate, _, _ = _resolve_trace_activity(
                     oxide,
                     x_trace,
@@ -4623,8 +4657,6 @@ def evaluate_gas(
                     loaded_redox_pack=trace_redox_pack,
                     memo=memo,
                 )
-                trace_rule = trace_component_rule(oxide)
-                carrier = trace_rule.gas_parent_oxide
                 element = trace_rule.review_gamma_element
                 if element in {"Ga", "In"} and estimate.activity is not None:
                     fragment_row = next(
@@ -4968,6 +5000,50 @@ def evaluate_gas(
                 )
 
     omitted_channels = dict(omitted_channels)
+    excluded_channels: dict[str, TraceGasChannelRefusal] = {}
+    if excluded_traces:
+        # Default selection skips absent parents. Check their rows without
+        # evaluating an excluded standard or adding it to the pressure solve.
+        gas_rows = set(datapack.gas_df.index)
+        oxide_rows = set(datapack.oxide_df.index)
+        neutrals = {name: name for name in _GAS_REACTIONS}
+        if include_ions:
+            for neutral, ion in (
+                *_active_ion_pairs(datapack, _GAS_IONIZATION_PAIRS),
+                *_active_ion_pairs(datapack, _GAS_ELECTRON_ATTACHMENTS),
+            ):
+                if neutral in _GAS_REACTIONS:
+                    neutrals[ion] = neutral
+        for species, neutral in neutrals.items():
+            if requested_channels is not None and species not in requested_channels:
+                continue
+            parent = _GAS_REACTIONS[neutral][0]
+            side = _side_parent(neutral)
+            parents = {parent, side} - {"", None}
+            excluded = sorted(parents & excluded_traces.keys())
+            if not excluded:
+                continue
+            triggers = tuple(name for key in excluded for name in excluded_traces[key])
+            reason = (
+                f"{', '.join(triggers)} excluded by parent_oxides; "
+                f"add {', '.join(excluded)} to parent_oxides and supply compatible activities"
+            )
+            missing = sorted(
+                key for key in parents - excluded_traces.keys()
+                if key not in act or key in missing_activity_parents
+            )
+            if missing:
+                reason += "; missing parent activity: " + ", ".join(missing)
+            rows = _missing_channel_rows(neutral, parent, side, gas_rows, oxide_rows, T)
+            if rows:
+                reason += "; missing from active table: " + ", ".join(rows)
+            if "SO3" in triggers and "S" not in triggers:
+                reason += "; no SO3-to-S2 fugacity model is available"
+            excluded_channels[species] = TraceGasChannelRefusal(
+                species, reason, triggers=triggers
+            )
+        omitted_channels.update(excluded_channels)
+        reactions = tuple(item for item in reactions if item[0] not in excluded_channels)
 
     missing_alkali_halides = [
         f"Na{halogen}/K{halogen} (missing {halogen}2 fugacity)"
@@ -5023,7 +5099,11 @@ def evaluate_gas(
                 return TraceGasChannelRefusal(species, reason, triggers=triggers)
         return None
 
-    if requested_channels is not None and len(requested_channels) == 1:
+    if (
+        requested_channels is not None
+        and len(requested_channels) == 1
+        and requested_channels[0] not in excluded_channels
+    ):
         selected_refusal = next(
             (
                 refusal
@@ -6037,12 +6117,7 @@ def gas_channel_metadata(
                 if name in _REACTION_PARENT_OXIDES and name not in activity_values
             )
     else:
-        raw = np.asarray(activities, dtype=object)
-        if raw.shape[0] != len(parents):
-            raise ValueError(
-                f"activities vector length {raw.shape[0]} does not match "
-                f"{len(parents)} parent oxides"
-            )
+        raw = _activity_vector(activities, parents)
         activity_values = {
             name: activity_as_float(name, value)
             for name, value in zip(parents, raw, strict=True)
