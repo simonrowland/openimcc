@@ -2,6 +2,57 @@
 
 ## Unreleased
 
+### Changed default values
+
+These corrections change results without any change to your input. Recalculate
+stored values that depend on them. The figures compare the packaged defaults
+of 14 October 2026 with today's.
+
+**Main oxides, changed between mid-October and mid-November.** Activity today
+divided by activity then, as the range over four melts (lunar mare, highland,
+iron-free basaltic, and one with 50 wt% Al2O3 and 25 wt% MgO):
+
+| Oxide | 1573 K | 1873 K | 2300 K |
+| --- | --- | --- | --- |
+| SiO2 | 1.01–3.50 | 1.02–1.83 | 1.00–1.08 |
+| TiO2 | 0.78–0.91 | 0.89–0.93 | 0.98–1.00 |
+| Al2O3 | 0.46–0.68 | 0.64–0.79 | 0.90–0.96 |
+| FeO | 0.55–0.60 | 0.74–0.76 | 0.93–0.94 |
+| MgO | 0.24–0.93 | 0.45–0.94 | 0.89–0.99 |
+| CaO | 1.11–2.06 | 1.00–1.41 | 0.99–1.05 |
+| Na2O | 0.95–1.68 | 0.81–1.23 | 0.89–0.96 |
+| K2O | 0.98–1.64 | 0.87–1.27 | 0.95–1.02 |
+
+- The largest shifts come from corrected liquid MgAl2O4 thermochemistry, which
+  binds MgO and Al2O3 more strongly. They occur in the melt rich in both.
+- FeO activities also refer to a new liquid, anchored to measured
+  iron-saturated FeO equilibria (Darken and Gurry, reduced by Masson's method)
+  instead of the JANAF table. Do not compare them directly with older values.
+  Fe and FeO pressures rose, by 7 to 43% in three test melts at 1573–2300 K.
+
+**Trace oxides, changed in December.**
+
+- Gallium and indium activities in silicate melts are several thousand times
+  higher at 0.02 wt% oxide. See the first entry below.
+- In iron-free melts, Cr2O3 activity is 33 times lower at 0.05 wt% Cr2O3,
+  5.5 times at 0.3 wt% and 2.7 times at 0.6 wt% (1873 K). The fallback rule now
+  uses the CrO1.5 basis of its source. Melts with iron are unchanged.
+
+**Pure liquids, changed in October and November.** At equal oxide activity and
+2300 K, As4O6 pressure is 2.6 times higher, Sb4O6 2.1 times and Ag 1.2 times. MnO
+pressure is 14% lower at 1300 K and within 3% from 1873 K. Over crystalline
+SiO2, SiO pressure is 1.2 to 1.4 times higher at 1000–1873 K.
+
+No gas species present in both tables changed its Gibbs energy by more than the
+equivalent of 5% in pressure.
+
+**Oxygen balance.** If you pass activities without a `parent_oxides` list,
+`evaluate_gas_oxygen_balance()` now counts the oxygen in the gases of every
+recognised oxide, for example Cr2O3. The oxygen fugacity moved by about 0.2% in
+two melts with Cr2O3 activity 0.01.
+
+### Recent changes
+
 - Correct the gallium and indium concentration basis in silicate melts.
   Their oxide activities now vary linearly with oxide mole fraction.
   At 695 ppm Ga in anorthite–diopside melt this raises Ga pressure about
@@ -64,6 +115,18 @@
 
 - Evaluate finite registered trace loads above the dilute calibration cutoffs and flag the extrapolated class envelope while retaining exposure-scaled major-activity intervals.
 
+- Warn when a silica-poor CaO–MgO–Al2O3–SiO2 or MgO–SiO2 melt lies where
+  activity errors were larger in validation, and when CaO–MgO–Al2O3–SiO2–TiO2
+  has no scored activity data. The notices do not change values.
+
+- Evaluate sparse high-alkali melts made only from some of the eight standard
+  oxides by default. They remain marked as outside the validated composition
+  range.
+
+- Report missing spinel solid solution when MgO, FeO and Al2O3 occur together
+  and crystals are selected automatically. Such results are marked `DEPENDS`
+  within the temperature and composition range of the liquid model.
+
 - Continue finite trace review-γ and CrO1.5 fallback laws outside their evidence windows, with violation flags and unquantified trace-activity uncertainty.
 
 - Record explicitly requested ion channels as omitted when ion opt-in is off, while returning other requested gas channels.
@@ -87,6 +150,8 @@
 - Expanded the typed candidate scope to feeds whose CaO, MgO, FeO, and SiO₂
   parents make up at least 0.98 of total parent moles, with each other parent
   below 0.01. Added a multicomponent pool tangent-plane stability check.
+- Added v3 with Al2O3 and v4 with Na2O and K2O as separate opt-in packs.
+  `mqm-candidate` selects v3; use `mqm-candidate-v4` for alkalis.
 - Recorded the thesis image locators, units, expansion variables, binary
   cross-checks, Kume 2000 exposed-row comparison, and the unavailable
   CaO–FeO–SiO₂ ternary correction in the candidate documentation.
@@ -106,8 +171,8 @@
 ### Wu MgO–SiO2 MQM candidate v1 (historical)
 
 - The immutable v1 pack carries Wu's fixed MgO–SiO2 binary pair-approximation
-  Gibbs block. Its feed gate remains binary-only; the current profile uses the
-  v2 CaO–MgO–FeO–SiO2 extension described above.
+  Gibbs block. Its feed gate remains binary-only. The profile
+  `mqm-candidate-v2` uses the CaO–MgO–FeO–SiO2 extension described above.
 - Under the previous multicomponent behavior, Hashimoto's starting composition
   changed the Fe/Si flux preference from +1.19 to +0.50 dex. For the
   transcribed Markova panel VI residues, the model favored Mg loss. The
