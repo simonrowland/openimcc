@@ -310,6 +310,64 @@ def test_warm_pack_digests_honour_replaced_functions(monkeypatch):
         load_datapack()
 
 
+@pytest.mark.parametrize("hashable", [True, False])
+def test_redox_digest_replacement_bypasses_caches(monkeypatch, hashable):
+    load_redox_pack()
+    evaluate_redox(_fe_only_inventory(), 2200.0, "closed")
+
+    class Replacement:
+        def __eq__(self, other):
+            return other is canonical_redox_digest
+
+        def __hash__(self):
+            return hash(canonical_redox_digest)
+
+        def __call__(self, content):
+            return "changed"
+
+    if not hashable:
+        Replacement.__hash__ = None
+    monkeypatch.setattr("openimcc.redox_pack.canonical_redox_digest", Replacement())
+    with pytest.raises(RedoxInputError, match="canonical content digest mismatch"):
+        load_redox_pack()
+    with pytest.raises(RedoxInputError, match="canonical content digest mismatch"):
+        evaluate_redox(_fe_only_inventory(), 2200.0, "closed")
+
+
+def test_replaced_encoder_receives_binding_manifest(monkeypatch):
+    load_datapack()
+    original = kernel_module._canonical_published_serialization
+    seen = []
+
+    def encode(value):
+        if isinstance(value, kernel_module._KernelBindingManifest):
+            seen.append(value)
+        return original(value)
+
+    monkeypatch.setattr(kernel_module, "_canonical_published_serialization", encode)
+    load_datapack()
+    assert seen
+
+
+def test_cold_redox_load_decodes_pack_once(monkeypatch):
+    import openimcc.redox_pack as packs
+
+    original = json.loads
+    decoded = []
+
+    def decode(*args, **kwargs):
+        value = original(*args, **kwargs)
+        if isinstance(value, dict) and "canonical_content_digest" in value:
+            decoded.append(value)
+        return value
+
+    monkeypatch.setattr(json, "loads", decode)
+    read = packs._read_redox_pack
+    monkeypatch.setattr(packs, "_read_redox_pack", lambda path: read(path) + "  ")
+    load_redox_pack()
+    assert len(decoded) == 1
+
+
 def test_plain_evaluate_ignores_redox_melt_loader(monkeypatch):
     def deny():
         pytest.fail("trace-free evaluation called the redox loader")

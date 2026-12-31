@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Honour replacement digest functions and manifest encoders during pack
+  validation. Decode the default redox pack only once on first load.
+
 - Explain when chromium activity changes with the first trace of iron and how
   the choice of activity law affects predicted vapour pressures.
 

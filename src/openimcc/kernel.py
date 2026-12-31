@@ -657,22 +657,22 @@ def _canonical_published_serialization(value: Any) -> bytes:
     return encode(value).encode("utf-8")
 
 
+_ORIGINAL_ENCODER = _canonical_published_serialization
 _cache_pack_digests = ContextVar("cache_pack_digests", default=False)
 
 
 @lru_cache(maxsize=16)
-def _pack_digest(text: str, encode: Callable[[Any], bytes]) -> str:
+def _pack_digest(text: str) -> str:
     # The fast JSON encoding is only the cache key. The published digest
     # still uses the original decimal normalization and sorted keys.
-    return hashlib.sha256(encode(json.loads(text))).hexdigest()
+    return hashlib.sha256(_ORIGINAL_ENCODER(json.loads(text))).hexdigest()
 
 
 def _published_datapack_manifest_hash(value: Mapping[str, Any]) -> str:
-    if _cache_pack_digests.get():
-        return _pack_digest(
-            json.dumps(value, ensure_ascii=False), _canonical_published_serialization
-        )
-    return hashlib.sha256(_canonical_published_serialization(value)).hexdigest()
+    encode = _canonical_published_serialization
+    if _cache_pack_digests.get() and encode is _ORIGINAL_ENCODER:
+        return _pack_digest(json.dumps(value, ensure_ascii=False))
+    return hashlib.sha256(encode(value)).hexdigest()
 
 
 def _kernel_datapack_binding_payload(

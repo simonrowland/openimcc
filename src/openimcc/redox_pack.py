@@ -12,11 +12,10 @@ import json
 import math
 from collections.abc import Mapping as MappingABC
 from dataclasses import dataclass
-from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Callable, Mapping
+from typing import Any, Mapping
 
 from openimcc.kernel import ImccRefusal
 from openimcc.json_utils import reject_duplicate_json_keys
@@ -617,17 +616,28 @@ def _validate_content(content: Mapping[str, Any]) -> None:
                 raise ValueError(f"rows[{index}] changes Fe valence without external O2")
 
 
-@lru_cache(maxsize=1)
-def _default_redox_digest(
-    text: str, digest: Callable[[Mapping[str, Any]], str],
-) -> str:
-    return digest(json.loads(text, object_pairs_hook=reject_duplicate_json_keys))
+_ORIGINAL_DIGEST = canonical_redox_digest
+_default_digest: tuple[str, str] | None = None
+
+
+def _pack_digest(text: str, content: Mapping[str, Any], default: bool) -> str:
+    global _default_digest
+    digest = canonical_redox_digest
+    if not default or digest is not _ORIGINAL_DIGEST:
+        return digest(content)
+    # Read and replace the pair together so concurrent loads cannot mix entries.
+    cached = _default_digest
+    if cached is not None and cached[0] == text:
+        return cached[1]
+    result = digest(content)
+    _default_digest = (text, result)
+    return result
 
 
 def load_redox_pack(path: str | Path | None = None) -> RedoxPack:
     """Load the default pack, or a supplied pack path, and verify its digest."""
     text = _read_redox_pack(path)
-    return _parse_redox_pack(text, canonical_redox_digest if path is None else None)
+    return _parse_redox_pack(text, default=path is None)
 
 
 def _read_redox_pack(path: str | Path | None) -> str:
@@ -662,9 +672,7 @@ def _read_redox_pack(path: str | Path | None) -> str:
             raise RedoxInputError(str(exc)) from exc
 
 
-def _parse_redox_pack(
-    text: str, default_digest: Callable[[Mapping[str, Any]], str] | None,
-) -> RedoxPack:
+def _parse_redox_pack(text: str, *, default: bool = True) -> RedoxPack:
     try:
         content = json.loads(text, object_pairs_hook=reject_duplicate_json_keys)
     except ValueError as exc:
@@ -678,10 +686,7 @@ def _parse_redox_pack(
     except (TypeError, ValueError) as exc:
         raise RedoxInputError(str(exc)) from exc
     try:
-        digest = (
-            _default_redox_digest(text, default_digest)
-            if default_digest is not None else canonical_redox_digest(content)
-        )
+        digest = _pack_digest(text, content, default)
     except ValueError as exc:
         raise RedoxInputError(str(exc)) from exc
     if content.get("canonical_content_digest") != digest:

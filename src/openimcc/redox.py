@@ -2461,10 +2461,11 @@ def _evaluate_redox_with_packs(
         redox_pack = loaded_redox_pack
     elif redox_pack_path is None:
         try:
-            if load_redox_pack is _redox_data.load_redox_pack:
-                redox_pack = _solver_redox_pack(
-                    _redox_data._read_redox_pack(None), _redox_data.canonical_redox_digest
-                )
+            if (
+                load_redox_pack is _redox_data.load_redox_pack
+                and _redox_data.canonical_redox_digest is _redox_data._ORIGINAL_DIGEST
+            ):
+                redox_pack = _solver_redox_pack(_redox_data._read_redox_pack(None))
             else:
                 redox_pack = load_redox_pack()
         except (OSError, RuntimeError) as exc:
