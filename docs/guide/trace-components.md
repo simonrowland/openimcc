@@ -65,3 +65,46 @@ value is an amount on the oxide basis, not an activity; use the melt model to
 obtain the oxide activity.
 
 The reported derived-property checks are documented in [Diagnostics](../data/diagnostics.md).
+
+## Chromium: which rule applies, and what is untested
+
+With iron present, the default redox solve gives both a(Cr₂O₃) and the
+Cr(II)/Cr(III) split. If you know the oxygen fugacity, these calls use that
+split even without iron:
+
+- `evaluate_redox()` with an imposed oxygen fugacity returns the split.
+- `openimcc.trace_components.resolve_trace_activity(..., fO2_bar=...)`
+  returns a(Cr₂O₃).
+- `evaluate_gas()` returns the vapour pressures when you pass `fO2`,
+  `composition_wt_pct` and a datapack or profile.
+
+`evaluate()` takes no oxygen fugacity. Without iron it counts all chromium
+as Cr(III) and uses (31.1 × x(CrO₁.₅))². This switch can cause a jump.
+At 1873 K in a melt with 49.6 wt% SiO₂, 20 CaO, 15 MgO, 15 Al₂O₃ and
+0.4 Cr₂O₃, replacing just 0.000001 wt% SiO₂ with FeO lowered a(Cr₂O₃)
+from 0.00920 to 0.00367, a factor of 2.5.
+
+In one iron-free magnesian basalt at 1773 K, predicted Cr(II) shares
+were within six percentage points of all four measurements at different
+oxygen pressures (Schreiber & Haskin, 1976, Proc. 7th Lunar Science
+Conference, p. 1221, Figure 4 on p. 1229). These data were independent of the
+fit. The sample in pure oxygen also contained about 10% Cr(VI), which the model
+omits, so that point tests only the small Cr(II) share. In
+CaO–SiO₂–CrOₓ slags at 1803–1923 K, the model overpredicted
+log₁₀(Cr(II)/Cr(III)) by 1.6 on average at up to 5 mol% total Cr
+on a cation basis and 1.9 above that. These Ca-rich or Cr-rich slags
+exceed the calibration range in composition and temperature
+([Morita et al., 1999](https://doi.org/10.1002/srin.199905647), steel research
+70, 319–324, and [Xiao et al., 2002](https://doi.org/10.1007/s11663-002-0039-9)).
+
+At fixed oxygen fugacity and low loading, the redox activity rises almost
+linearly with Cr₂O₃ content. The 1873 K slag series of Morita et al., which
+starts at 1.6 mol% CrO₁.₅, favours this dependence over a square law. The
+available data cannot distinguish the two at lower, lunar abundances. These checks
+included no iron-bearing melts.
+
+For a low-Ti mare melt with 0.4 wt% Cr₂O₃ at log₁₀(fO₂/bar) = −10.2,
+applying the square law to just the predicted Cr(III) would lower the
+partial pressures of Cr, CrO, CrO₂ and CrO₃ by a factor of 2.6 at
+1873 K and 5.7 at 2100 K. These factors illustrate how much the choice
+of law matters. The full uncertainty in chromium vapour remains unknown.

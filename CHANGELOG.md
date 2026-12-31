@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Explain when chromium activity changes with the first trace of iron and how
+  the choice of activity law affects predicted vapour pressures.
+
 - Speed up melt evaluations with trace oxides by reusing the default pack and
   fixed stoichiometry within redox solves.
 

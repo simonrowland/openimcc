@@ -82,6 +82,8 @@ is returned as `melt_pack_binding_digest`.
 
 ## Chromium redox default
 
+See [which chromium rule applies and what remains untested](trace-components.md#chromium-which-rule-applies-and-what-is-untested) for the limits of the split and its effect on vapour pressures.
+
 `src/openimcc/data/packs/openimcc-redox-v6.json` (`1.8.0`) is the default
 redox pack. It retains the Cr correction and adds the Sr, Li, Zn, and Yb
 association rows. The v5 file remains byte-immutable and loadable for
